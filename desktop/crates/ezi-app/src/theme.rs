@@ -1,7 +1,7 @@
 //! Puts the EZI palette into the component library's theme, so its buttons, inputs, dialogs and toasts
 //! use the same colours as our own widgets.
 
-use ezi_core::theme::{Mode, Palette, Token::*};
+use ezi_core::theme::{FONT_MONO, FONT_SANS, Mode, Palette, Token::*};
 use gpui_kit::component::theme::{Theme, ThemeMode};
 use gpui_kit::*;
 
@@ -15,6 +15,8 @@ pub fn apply(cx: &mut App) {
     let c = |t| hsla(p.color(t));
     // Edit colours in `update` (after `change`): it brings the library's derived tokens in step with them.
     Theme::update(cx, |theme| {
+    theme.font_family = FONT_SANS.into();
+    theme.mono_font_family = FONT_MONO.into();
     let k = &mut theme.colors;
     k.background = c(Background);
     k.foreground = c(Foreground);

@@ -625,6 +625,8 @@ impl RenderOnce for DataTable {
             .h(px(theme::TABLE_HEADER_HEIGHT))
             .items_center()
             .bg(color(cx, Token::Muted))
+            // GPUI does not clip children to the card's rounded corners (1 px: inside the border).
+            .rounded_t(px(theme::RADIUS_CARD - 1.0))
             .border_b_1()
             .border_color(line)
             .text_size(px(theme::TEXT_TABLE))

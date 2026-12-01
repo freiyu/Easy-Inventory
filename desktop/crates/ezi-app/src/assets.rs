@@ -15,6 +15,17 @@ gpui_kit::assets::icon_assets!(
 pub const MARK: &str = "ezi/mark.svg";
 const MARK_SVG: &[u8] = include_bytes!("../assets/ezi-mark.svg");
 
+/// Plus Jakarta Sans and JetBrains Mono (SIL Open Font License, texts next to the files), compiled in like the pictures.
+pub fn fonts() -> Vec<Cow<'static, [u8]>> {
+    macro_rules! font {
+        ($($file:literal),*) => { vec![$(Cow::Borrowed(include_bytes!(concat!("../assets/fonts/", $file)).as_slice())),*] };
+    }
+    font!(
+        "PlusJakartaSans-Regular.ttf", "PlusJakartaSans-Medium.ttf", "PlusJakartaSans-SemiBold.ttf", "PlusJakartaSans-Bold.ttf",
+        "PlusJakartaSans-ExtraBold.ttf", "JetBrainsMono-Regular.ttf", "JetBrainsMono-Medium.ttf"
+    )
+}
+
 pub struct EziAssets;
 
 impl AssetSource for EziAssets {

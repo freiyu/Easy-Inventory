@@ -86,6 +86,7 @@ fn main() {
     // Lucide icons are embedded in the program (no network): the component library draws toast and spinner icons from them.
     gpui_kit::application().with_assets(assets::EziAssets).run(move |cx| {
         gpui_kit::init(cx);
+        cx.text_system().add_fonts(assets::fonts()).expect("the bundled fonts are valid");
 
         let pref = match dev("EZI_THEME").as_deref() {
             Some("light") => ThemePref::Light,

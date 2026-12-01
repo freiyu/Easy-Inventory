@@ -1,4 +1,4 @@
-//! The colour tokens of the web app (Kanagawa Lotus for light, Wave for dark), defined once for the desktop client.
+//! The colour tokens of the web app (Kanagawa Lotus for light, Dragon for dark), defined once for the desktop client.
 //! A test reads `frontend/src/app/globals.css` and fails when a value here differs, so the two cannot drift apart.
 //! Sizes (sidebar width, row height, text sizes) follow `docs/DESIGN.md` and are the constants at the bottom.
 
@@ -64,42 +64,58 @@ macro_rules! tokens {
 }
 
 tokens! {
-    Background => "background", "#f4f2ec", "#1f1f28";
-    Foreground => "foreground", "#545464", "#dcd7ba";
-    Card => "card", "#f4f2ec", "#1f1f28";
-    CardForeground => "card-foreground", "#545464", "#dcd7ba";
-    Popover => "popover", "#f4f2ec", "#2a2a37";
-    PopoverForeground => "popover-foreground", "#545464", "#dcd7ba";
+    Background => "background", "#e9e7de", "#181616";
+    Foreground => "foreground", "#545464", "#c5c9c5";
+    Heading => "heading", "#43436c", "#dcd7ba";
+    Card => "card", "#f4f2ec", "#1d1c19";
+    CardForeground => "card-foreground", "#545464", "#c5c9c5";
+    Popover => "popover", "#f4f2ec", "#1d1c19";
+    PopoverForeground => "popover-foreground", "#545464", "#c5c9c5";
     Primary => "primary", "#4d699b", "#7e9cd8";
-    PrimaryForeground => "primary-foreground", "#ffffff", "#16161d";
+    PrimaryForeground => "primary-foreground", "#ffffff", "#181616";
     PrimaryHover => "primary-hover", "#445c88", "#8ba7dc";
     Link => "link", "#405781", "#7e9cd8";
-    Secondary => "secondary", "#e9e7de", "#2a2a37";
-    SecondaryForeground => "secondary-foreground", "#545464", "#dcd7ba";
-    Muted => "muted", "#e9e7de", "#2a2a37";
-    MutedForeground => "muted-foreground", "#605e52", "#a8a493";
-    Accent => "accent", "#dfddd2", "#2a2a37";
-    AccentForeground => "accent-foreground", "#545464", "#dcd7ba";
-    Destructive => "destructive", "#c84053", "#ff5d62";
-    DestructiveForeground => "destructive-foreground", "#ffffff", "#16161d";
-    DestructiveHover => "destructive-hover", "#b93a4c", "#ff7378";
-    DestructiveActive => "destructive-active", "#a93445", "#ff898d";
-    Border => "border", "#d3d1c4", "#363646";
-    Input => "input", "#83827a", "#7a7a8a";
-    Ring => "ring", "#4d699b", "#7fb4ca";
-    SuccessSoft => "success-soft", "#d3d8c4", "#323833";
+    Secondary => "secondary", "#dfddd2", "#282727";
+    SecondaryForeground => "secondary-foreground", "#545464", "#c5c9c5";
+    Muted => "muted", "#dfddd2", "#282727";
+    MutedForeground => "muted-foreground", "#605e52", "#a6a69c";
+    Accent => "accent", "#dfddd2", "#282727";
+    AccentForeground => "accent-foreground", "#545464", "#c5c9c5";
+    Destructive => "destructive", "#98313f", "#ff5d62";
+    DestructiveForeground => "destructive-foreground", "#ffffff", "#181616";
+    DestructiveHover => "destructive-hover", "#872c38", "#ff7378";
+    DestructiveActive => "destructive-active", "#772631", "#ff898d";
+    Border => "border", "#d3d1c4", "#393836";
+    Input => "input", "#83827a", "#625e5a";
+    Ring => "ring", "#4d699b", "#7e9cd8";
+    Ghost => "ghost", "#b9b7aa", "#4a4846";
+    SuccessSoft => "success-soft", "#d3d8c4", "#232b1d";
     SuccessIcon => "success-icon", "#4d5f36", "#98bb6c";
-    WarningSoft => "warning-soft", "#eedcb1", "#3f3937";
+    WarningSoft => "warning-soft", "#eedcb1", "#33291a";
     WarningIcon => "warning-icon", "#7c5500", "#e6c384";
-    DangerSoft => "danger-soft", "#ebcecd", "#432931";
+    DangerSoft => "danger-soft", "#ebcecd", "#3a2326";
     DangerIcon => "danger-icon", "#98313f", "#ff5d62";
-    InfoSoft => "info-soft", "#d3d7dc", "#2e3344";
+    InfoSoft => "info-soft", "#d3d7dc", "#1e2433";
     InfoIcon => "info-icon", "#405781", "#7e9cd8";
-    Sidebar => "sidebar", "#e9e7de", "#16161d";
-    SidebarForeground => "sidebar-foreground", "#545464", "#dcd7ba";
-    SidebarActive => "sidebar-active", "#d3d8c4", "#2d342b";
+    Violet => "violet", "#624c83", "#957fb8";
+    VioletSoft => "violet-soft", "#dad3e3", "#2a2433";
+    FillSafe => "fill-safe", "#6f894e", "#98bb6c";
+    FillLow => "fill-low", "#de9800", "#e6c384";
+    FillOut => "fill-out", "#c84053", "#ff5d62";
+    BoxRight => "box-right", "#5b6f42", "#758f52";
+    Hero => "hero", "#3d3d66", "#1e2433";
+    HeroForeground => "hero-foreground", "#faf8f1", "#dcd7ba";
+    HeroMuted => "hero-muted", "#c9c7dd", "#a6a69c";
+    SegSafe => "seg-safe", "#98bb6c", "#98bb6c";
+    SegLow => "seg-low", "#e6c384", "#e6c384";
+    SegOut => "seg-out", "#ff5d62", "#ff5d62";
+    QrBg => "qr-bg", "#f8f6ef", "#f8f6ef";
+    QrModule => "qr-module", "#1f1f28", "#1f1f28";
+    Sidebar => "sidebar", "#e9e7de", "#181616";
+    SidebarForeground => "sidebar-foreground", "#545464", "#c5c9c5";
+    SidebarActive => "sidebar-active", "#d3d8c4", "#232b1d";
     SidebarActiveIcon => "sidebar-active-icon", "#4d5f36", "#98bb6c";
-    SidebarBorder => "sidebar-border", "#d3d1c4", "#363646";
+    SidebarBorder => "sidebar-border", "#d3d1c4", "#393836";
 }
 
 /// The colours of one mode.
@@ -131,21 +147,28 @@ impl Palette {
 }
 
 // Sizes in logical pixels, from `docs/DESIGN.md` and the layout tokens of globals.css.
-pub const SIDEBAR_WIDTH: f32 = 224.0;
-pub const CONTENT_MAX: f32 = 960.0;
-pub const TABLE_ROW_HEIGHT: f32 = 40.0;
-pub const TABLE_HEADER_HEIGHT: f32 = 36.0;
-pub const CONTROL_HEIGHT: f32 = 36.0;
-pub const NAV_ITEM_HEIGHT: f32 = 32.0;
+pub const SIDEBAR_WIDTH: f32 = 248.0;
+pub const CONTENT_MAX: f32 = 1112.0;
+pub const TABLE_ROW_HEIGHT: f32 = 72.0;
+pub const TABLE_HEADER_HEIGHT: f32 = 40.0;
+pub const CONTROL_HEIGHT: f32 = 44.0;
+pub const INPUT_HEIGHT: f32 = 48.0;
+pub const NAV_ITEM_HEIGHT: f32 = 44.0;
 pub const NAV_GROUP_HEIGHT: f32 = 24.0;
-pub const TEXT_TITLE: f32 = 22.0;
-pub const TEXT_SECTION: f32 = 16.0;
-pub const TEXT_KPI: f32 = 32.0;
+pub const TEXT_TITLE: f32 = 38.0;
+pub const TEXT_SECTION: f32 = 20.0;
+pub const TEXT_HERO: f32 = 82.0;
+pub const TEXT_BIG: f32 = 56.0;
+pub const TEXT_KPI: f32 = 34.0;
 pub const TEXT_BODY: f32 = 15.0;
 pub const TEXT_LABEL: f32 = 14.0;
 pub const TEXT_TABLE: f32 = 14.0;
-pub const RADIUS: f32 = 8.0;
-pub const RADIUS_CARD: f32 = 12.0;
+pub const TEXT_META: f32 = 13.0;
+pub const RADIUS: f32 = 12.0;
+pub const RADIUS_CARD: f32 = 28.0;
+/// The bundled fonts (`ezi-app/assets/fonts`): the interface, and item codes and reference numbers.
+pub const FONT_SANS: &str = "Plus Jakarta Sans";
+pub const FONT_MONO: &str = "JetBrains Mono";
 
 /// A QR code is always dark modules on a light field, in both themes: phone cameras need that contrast.
 pub const QR_INK: Rgb = Rgb(0, 0, 0);
@@ -177,7 +200,7 @@ pub const SPACE_4: f32 = 16.0;
 pub const SPACE_6: f32 = 24.0;
 pub const SPACE_8: f32 = 32.0;
 // Fixed sizes of single widgets.
-pub const BADGE_HEIGHT: f32 = 24.0;
+pub const BADGE_HEIGHT: f32 = 30.0;
 pub const TABLE_FOOTER_HEIGHT: f32 = 48.0;
 pub const USER_ROW_HEIGHT: f32 = 64.0;
 /// Width of the green bar on the active sidebar item.
@@ -252,7 +275,7 @@ mod tests {
         let block = css_block(&globals(), ":root");
         for (name, value) in [
             ("sidebar-width", SIDEBAR_WIDTH), ("content-max", CONTENT_MAX), ("table-row-height", TABLE_ROW_HEIGHT), ("table-header-height", TABLE_HEADER_HEIGHT),
-            ("control-height", CONTROL_HEIGHT), ("nav-item-height", NAV_ITEM_HEIGHT), ("nav-group-height", NAV_GROUP_HEIGHT), ("text-title", TEXT_TITLE),
+            ("control-height", CONTROL_HEIGHT), ("input-height", INPUT_HEIGHT), ("badge-height", BADGE_HEIGHT), ("text-hero", TEXT_HERO), ("text-big", TEXT_BIG), ("text-meta", TEXT_META), ("nav-item-height", NAV_ITEM_HEIGHT), ("nav-group-height", NAV_GROUP_HEIGHT), ("text-title", TEXT_TITLE),
             ("text-section", TEXT_SECTION), ("text-kpi", TEXT_KPI), ("text-body", TEXT_BODY), ("text-label", TEXT_LABEL), ("text-table", TEXT_TABLE),
         ] {
             let css = block.get(name).unwrap_or_else(|| panic!("--{name} missing"));
@@ -276,6 +299,7 @@ mod tests {
             (MutedForeground, Background), (MutedForeground, Muted), (SecondaryForeground, Secondary), (AccentForeground, Accent), (Link, Background),
             (SidebarForeground, Sidebar), (SuccessIcon, SuccessSoft), (WarningIcon, WarningSoft), (DangerIcon, DangerSoft), (InfoIcon, InfoSoft),
             (SidebarActiveIcon, SidebarActive), (DangerIcon, Background), (DestructiveHover, Background),
+            (Heading, Background), (Heading, Card), (HeroForeground, Hero), (HeroMuted, Hero), (QrModule, QrBg),
         ];
         let mut failures = Vec::new();
         for palette in [Palette::LIGHT, Palette::DARK] {
@@ -286,9 +310,7 @@ mod tests {
                 }
             }
         }
-        // Known gap in the web palette itself (docs/DESIGN.md Kanagawa, approved in v1.1), found by this test on 2026-11-22:
-        // the red text of a danger badge in dark mode. Not changed here; the test fails if any other pair slips below 4.5.
-        assert_eq!(failures, ["Dark danger-icon on danger-soft: 4.37"], "text pairs below 4.5:1");
+        assert!(failures.is_empty(), "text pairs below 4.5:1: {failures:#?}");
     }
 
     #[test]
@@ -302,7 +324,8 @@ mod tests {
                 }
             }
         }
-        assert!(failures.is_empty(), "UI edges below 3:1: {failures:#?}");
+        // Known gaps of the 1.3 palette, kept exactly as designed (docs/DESIGN.md "Contrast"); any other failure is new.
+        assert_eq!(failures, ["Dark input on background: 2.80", "Dark input on card: 2.65"], "UI edges below 3:1");
     }
 
     #[test]
