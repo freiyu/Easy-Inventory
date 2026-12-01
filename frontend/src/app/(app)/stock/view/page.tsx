@@ -70,18 +70,6 @@ function TransactionDetail({ tx }: { tx: StockTxDto }) {
 
       <Card size="sm" className="mt-(--panel-gap) gap-0 overflow-hidden p-0">
         <h2 className="px-5 py-4 sm:px-7 text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{t.stock.linesCard}</h2>
-        <ul className="flex flex-col divide-y border-t sm:hidden" aria-label={t.stock.linesCard}>
-          {tx.lines.map((l) => (
-            <li key={l.itemId} className="flex flex-col gap-1 px-5 py-3.5">
-              <span className="flex items-baseline justify-between gap-3">
-                <ItemName line={l} />
-                <Change value={l.quantityChange} />
-              </span>
-              <span className="tabular text-(length:--text-meta) text-muted-foreground">{t.stock.colBalance}: {formatNumber(l.balanceAfter)}</span>
-              {isIn && <span className="tabular text-(length:--text-meta) text-muted-foreground">{formatIDR(l.unitPrice ?? 0)} · {t.stock.colLineTotal} {formatIDR(l.total ?? 0)}</span>}
-            </li>
-          ))}
-        </ul>
         <div className="hidden sm:block">
         <Table>
           <TableHeader>
@@ -106,6 +94,18 @@ function TransactionDetail({ tx }: { tx: StockTxDto }) {
           </TableBody>
         </Table>
         </div>
+        <ul className="flex flex-col divide-y border-t sm:hidden" aria-label={t.stock.linesCard}>
+          {tx.lines.map((l) => (
+            <li key={l.itemId} className="flex flex-col gap-1 px-5 py-3.5">
+              <span className="flex items-baseline justify-between gap-3">
+                <ItemName line={l} />
+                <Change value={l.quantityChange} />
+              </span>
+              <span className="tabular text-(length:--text-meta) text-muted-foreground">{t.stock.colBalance}: {formatNumber(l.balanceAfter)}</span>
+              {isIn && <span className="tabular text-(length:--text-meta) text-muted-foreground">{formatIDR(l.unitPrice ?? 0)} · {t.stock.colLineTotal} {formatIDR(l.total ?? 0)}</span>}
+            </li>
+          ))}
+        </ul>
       </Card>
 
       {voiding && (

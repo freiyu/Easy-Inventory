@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/shared/form-field";
+import { InlineAlert } from "@/components/shared/inline-alert";
 import { LinesEditor, newLine, type LineDraft } from "@/components/shared/lines-editor";
 import { SelectField } from "@/components/shared/select-field";
 import { daysFromToday, today } from "@/lib/format";
@@ -49,7 +50,7 @@ export function LoanForm({ loan }: { loan?: LoanDto }) {
   return (
     <div>
       <form onSubmit={(e) => { e.preventDefault(); void save(true); }} noValidate>
-        <Card className="max-w-3xl gap-6">
+        <Card className="max-w-225 gap-6">
           {isAdmin && (
             <div className="px-(--card-spacing)">
               <Field label={t.fields.borrower} required error={errors.borrowerId} hint={t.loans.borrowerHint}>
@@ -83,7 +84,7 @@ export function LoanForm({ loan }: { loan?: LoanDto }) {
               {(p) => <Textarea {...p} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />}
             </Field>
           </section>
-          {errors._form && <p role="alert" className="ezi-field-error mx-6 rounded-lg bg-danger-soft px-3 py-2 text-(length:--text-table) font-(weight:--weight-strong) text-foreground">{errors._form}</p>}
+          {errors._form && <div className="px-(--card-spacing)"><InlineAlert>{errors._form}</InlineAlert></div>}
           <div className="flex flex-wrap justify-end gap-2 border-t px-(--card-spacing) pt-6">
             <Button type="button" variant="outline" disabled={busy} onClick={() => router.back()}>{t.common.cancel}</Button>
             <Button type="button" variant="outline" disabled={busy} onClick={() => void save(false)}>{pending === "draft" ? t.common.saving : t.loans.saveDraft}</Button>

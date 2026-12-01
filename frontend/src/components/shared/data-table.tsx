@@ -49,7 +49,7 @@ const PAGE_SIZES = [10, 25, 50, 100];
  * buttons, the pager and the mobile card layout, and reports clicks through the on* callbacks.
  */
 export function DataTable<T>({
-  rows, meta, sort, onSortChange, onPageChange, onPageSizeChange, columns: allColumns, rowKey, rowLabel, actions, empty, caption, minWidth, busy, columnsKey, toolbar, summary, mobileRow,
+  rows, meta, sort, onSortChange, onPageChange, onPageSizeChange, columns: allColumns, rowKey, rowLabel, actions, empty, caption, minWidth, busy, columnsKey, toolbar, summary, mobileRow, rowClassName,
 }: {
   rows: T[];
   meta: ListMeta;
@@ -75,6 +75,8 @@ export function DataTable<T>({
   summary?: string;
   /** Draws one row on phones instead of the label and value pairs. `menu` holds the row actions. */
   mobileRow?: (row: T, menu: React.ReactNode) => React.ReactNode;
+  /** Extra classes of one row, for example the tint of an overdue loan. */
+  rowClassName?: (row: T) => string | undefined;
 }) {
   const [hidden, setHidden] = useHiddenColumns(columnsKey, allColumns.filter((c) => c.defaultHidden).map((c) => c.id));
   if (meta.total === 0) return <>{empty}</>;
@@ -131,7 +133,7 @@ export function DataTable<T>({
             </TableHeader>
             <TableBody>
               {rows.map((row) => (
-                <TableRow key={rowKey(row)}>
+                <TableRow key={rowKey(row)} className={rowClassName?.(row)}>
                   {columns.map((c) => (
                     <TableCell key={c.id} className={cn(c.numeric && "tabular text-right", c.className)}>{c.cell(row)}</TableCell>
                   ))}
@@ -149,7 +151,7 @@ export function DataTable<T>({
             const first = columns.find((c) => c.primary) ?? columns[0];
             const rest = columns.filter((c) => c !== first);
             const menu = actions && <RowMenu label={rowLabel(row)} actions={actions(row)} />;
-            if (mobileRow) return <li key={rowKey(row)}>{mobileRow(row, menu)}</li>;
+            if (mobileRow) return <li key={rowKey(row)} className={rowClassName?.(row)}>{mobileRow(row, menu)}</li>;
             return (
               <li key={rowKey(row)}>
                 <div className="flex flex-col gap-2.5 py-3.5">

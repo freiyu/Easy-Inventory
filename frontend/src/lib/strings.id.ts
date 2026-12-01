@@ -727,6 +727,7 @@ export const id: Strings = {
     addLine: "Tambah barang lain",
     saveDraft: "Simpan sebagai draf",
     notFoundBack: "Kembali ke peminjaman",
+    daysLate: (days: number) => `Terlambat ${days} hari`,
   },
 
   purchases: {

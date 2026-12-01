@@ -726,6 +726,7 @@ export const en = {
     addLine: "Add another item",
     saveDraft: "Save as draft",
     notFoundBack: "Back to loans",
+    daysLate: (days: number) => `${days} ${days === 1 ? "day" : "days"} overdue`,
   },
 
   purchases: {

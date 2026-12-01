@@ -2,7 +2,6 @@
 
 import { Suspense, useState } from "react";
 import Link from "next/link";
-import { Check, Circle, CircleAlert, Info } from "lucide-react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -11,6 +10,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ConfirmDialog, FormDialog, ReasonDialog } from "@/components/shared/dialogs";
 import { Field } from "@/components/shared/form-field";
+import { InlineAlert } from "@/components/shared/inline-alert";
+import { ProgressCard } from "@/components/shared/progress-card";
 import { PageHeader } from "@/components/shared/page-header";
 import { SelectField } from "@/components/shared/select-field";
 import { LoadGate, RecordNotFound, TableSkeleton } from "@/components/shared/states";
@@ -23,13 +24,12 @@ import { formatDate, formatDateTime, formatIDR, formatNumber, today } from "@/li
 import { purchaseStep } from "@/lib/steps";
 import { receiveSchema, validate, type FieldErrors } from "@/lib/schemas";
 import { t } from "@/lib/strings";
-import { cn } from "@/lib/utils";
 
 function Detail({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <dt className="text-(length:--text-table) text-muted-foreground">{label}</dt>
-      <dd className="text-(length:--text-body) font-(weight:--weight-strong)">{children}</dd>
+      <dt className="text-(length:--text-meta) text-muted-foreground">{label}</dt>
+      <dd className="text-(length:--text-body) font-(weight:--weight-bold) text-heading">{children}</dd>
     </div>
   );
 }
@@ -79,20 +79,14 @@ function PurchaseDetail({ request, userId, isAdmin }: { request: PurchaseDto; us
       />
 
       {isAdmin && request.status === "Pending Approval" && own && (
-        <p role="note" className="mb-6 flex items-start gap-2 rounded-lg bg-warning-soft px-5 py-3 sm:px-7 text-(length:--text-body) text-foreground">
-          <CircleAlert className="mt-0.5 size-5 shrink-0 text-warning-icon" aria-hidden="true" />
-          {t.purchases.ownRequest}
-        </p>
+        <InlineAlert tone="warning" role="note" className="mb-(--panel-gap)">{t.purchases.ownRequest}</InlineAlert>
       )}
       {isAdmin && request.receiptVoided && (
-        <p role="note" className="mb-6 flex items-start gap-2 rounded-lg bg-warning-soft px-5 py-3 sm:px-7 text-(length:--text-body) text-foreground">
-          <CircleAlert className="mt-0.5 size-5 shrink-0 text-warning-icon" aria-hidden="true" />
-          {t.purchases.receiptVoided}
-        </p>
+        <InlineAlert tone="warning" role="note" className="mb-(--panel-gap)">{t.purchases.receiptVoided}</InlineAlert>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
+      <div className="grid items-start gap-(--panel-gap) lg:grid-cols-[minmax(0,1fr)_21rem]">
+        <div className="flex min-w-0 flex-col gap-(--panel-gap)">
           <Card size="sm" className="gap-4">
             <h2 className="px-(--card-spacing) text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{t.purchases.detailTitle}</h2>
             <dl className="grid gap-x-6 gap-y-4 px-(--card-spacing) sm:grid-cols-2">
@@ -115,46 +109,56 @@ function PurchaseDetail({ request, userId, isAdmin }: { request: PurchaseDto; us
 
           <Card size="sm" className="gap-0 overflow-hidden p-0">
             <h2 className="px-5 py-4 sm:px-7 text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{t.purchases.itemsCard}</h2>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t.purchases.colItem}</TableHead>
-                  <TableHead className="text-right">{t.purchases.colQty}</TableHead>
-                  {isAdmin && <TableHead className="text-right">{t.purchases.colStockNow}</TableHead>}
-                  {isAdmin && <TableHead className="text-right">{t.purchases.colMinimum}</TableHead>}
-                  {isAdmin && <TableHead className="text-right">{t.purchases.colLastPrice}</TableHead>}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {request.lines.map((l, i) => (
-                  <TableRow key={i}>
-                    <TableCell className="font-(weight:--weight-strong)">
-                      {l.itemName}
-                      {l.itemId === null && <span className="ml-2 text-(length:--text-table) font-(weight:--weight-regular) text-muted-foreground">{t.purchases.newItemTag}</span>}
-                      {l.newItem && (
-                        <span className="block text-(length:--text-table) font-(weight:--weight-regular) text-muted-foreground">
-                          {l.newItem.categoryName}{l.newItem.subcategoryName && ` · ${l.newItem.subcategoryName}`}
-                        </span>
-                      )}
-                    </TableCell>
-                    <TableCell className="tabular text-right">{formatNumber(l.quantity)} {l.unit}</TableCell>
-                    {isAdmin && <TableCell className="tabular text-right">{l.currentStock !== undefined ? formatNumber(l.currentStock) : "-"}</TableCell>}
-                    {isAdmin && <TableCell className="tabular text-right">{l.minimumStock !== undefined ? formatNumber(l.minimumStock) : "-"}</TableCell>}
-                    {isAdmin && <TableCell className="tabular text-right">{l.lastPurchasePrice !== undefined ? formatIDR(l.lastPurchasePrice) : "-"}</TableCell>}
+            <div className="hidden sm:block">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t.purchases.colItem}</TableHead>
+                    <TableHead className="text-right">{t.purchases.colQty}</TableHead>
+                    {isAdmin && <TableHead className="text-right">{t.purchases.colStockNow}</TableHead>}
+                    {isAdmin && <TableHead className="text-right">{t.purchases.colMinimum}</TableHead>}
+                    {isAdmin && <TableHead className="text-right">{t.purchases.colLastPrice}</TableHead>}
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {request.lines.map((l, i) => (
+                    <TableRow key={i}>
+                      <TableCell className="font-(weight:--weight-strong)">
+                        {l.itemName}
+                        {l.itemId === null && <span className="ml-2 text-(length:--text-table) font-(weight:--weight-regular) text-muted-foreground">{t.purchases.newItemTag}</span>}
+                        {l.newItem && (
+                          <span className="block text-(length:--text-table) font-(weight:--weight-regular) text-muted-foreground">
+                            {l.newItem.categoryName}{l.newItem.subcategoryName && ` · ${l.newItem.subcategoryName}`}
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell className="tabular text-right">{formatNumber(l.quantity)} {l.unit}</TableCell>
+                      {isAdmin && <TableCell className="tabular text-right">{l.currentStock !== undefined ? formatNumber(l.currentStock) : "-"}</TableCell>}
+                      {isAdmin && <TableCell className="tabular text-right">{l.minimumStock !== undefined ? formatNumber(l.minimumStock) : "-"}</TableCell>}
+                      {isAdmin && <TableCell className="tabular text-right">{l.lastPurchasePrice !== undefined ? formatIDR(l.lastPurchasePrice) : "-"}</TableCell>}
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+            <ul className="flex flex-col divide-y border-t sm:hidden" aria-label={t.purchases.itemsCard}>
+              {request.lines.map((l, i) => (
+                <li key={i} className="flex flex-col gap-1 px-5 py-3.5">
+                  <span className="flex items-baseline justify-between gap-3">
+                    <span className="font-(weight:--weight-bold) text-heading">{l.itemName}{l.itemId === null && ` (${t.purchases.newItemTag})`}</span>
+                    <span className="tabular">{formatNumber(l.quantity)} {l.unit}</span>
+                  </span>
+                  {isAdmin && <span className="tabular text-(length:--text-meta) text-muted-foreground">{t.purchases.colStockNow}: {l.currentStock !== undefined ? formatNumber(l.currentStock) : "-"} · {t.purchases.colMinimum}: {l.minimumStock !== undefined ? formatNumber(l.minimumStock) : "-"} · {t.purchases.colLastPrice}: {l.lastPurchasePrice !== undefined ? formatIDR(l.lastPurchasePrice) : "-"}</span>}
+                </li>
+              ))}
+            </ul>
           </Card>
         </div>
 
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-(--panel-gap)">
           <Progress request={request} who={request.requesterName} />
           {can("approve") && (
-            <p className="flex items-start gap-2 rounded-lg bg-info-soft px-5 py-3 sm:px-7 text-(length:--text-body) text-foreground">
-              <Info className="mt-0.5 size-5 shrink-0 text-info-icon" aria-hidden="true" />
-              {t.purchases.approveInfo}
-            </p>
+            <InlineAlert tone="info">{t.purchases.approveInfo}</InlineAlert>
           )}
         </div>
       </div>
@@ -245,13 +249,10 @@ function ReceiveDialog({ request, onClose }: { request: PurchaseDto; onClose: ()
         </Field>
       </div>
       {hasNew && (
-        <p className="flex items-start gap-2 rounded-lg bg-info-soft px-5 py-3 sm:px-7 text-(length:--text-body) text-foreground">
-          <Info className="mt-0.5 size-5 shrink-0 text-info-icon" aria-hidden="true" />
-          {t.purchases.receiveNewItemsNote}
-        </p>
+        <InlineAlert tone="info">{t.purchases.receiveNewItemsNote}</InlineAlert>
       )}
       {request.lines.map((l, i) => (
-        <fieldset key={i} className="flex flex-col gap-3 rounded-lg border p-3">
+        <fieldset key={i} className="flex flex-col gap-3 rounded-2xl border p-3.5">
           <legend className="px-1 text-(length:--text-body) font-(weight:--weight-strong)">{t.purchases.receiveLineName(l.itemName, l.quantity, l.unit)}</legend>
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
             {l.newItem && (
@@ -265,9 +266,9 @@ function ReceiveDialog({ request, onClose }: { request: PurchaseDto; onClose: ()
           </div>
         </fieldset>
       ))}
-      <p className="flex justify-between rounded-lg bg-muted px-5 py-3 sm:px-7 text-(length:--text-body)">
+      <p className="flex justify-between rounded-xl bg-muted p-3.5 text-(length:--text-body)">
         <span className="text-muted-foreground">{t.purchases.receiveTotal}</span>
-        <span className="tabular font-(weight:--weight-strong)">{formatIDR(total)}</span>
+        <span className="tabular font-(weight:--weight-heavy) text-heading">{formatIDR(total)}</span>
       </p>
       <Field label={t.common.notes}>
         {(p) => <Textarea {...p} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />}
@@ -289,35 +290,15 @@ function Progress({ request, who }: { request: PurchaseDto; who: string }) {
   const note = request.status === "Rejected" ? t.purchases.rejectedNote : request.status === "Cancelled" ? t.purchases.cancelledNote : request.status === "Draft" ? t.purchases.draftNote : null;
 
   return (
-    <Card size="sm" className="gap-4">
-      <h2 className="px-(--card-spacing) text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{t.purchases.progress}</h2>
-      <ol className="flex flex-col gap-4 px-(--card-spacing)">
-        {steps.map((s, i) => {
-          const isDone = done(i);
-          const current = !closed && !isDone && step === i;
-          return (
-            <li key={s.title} className="flex gap-3" aria-current={current ? "step" : undefined}>
-              <span
-                className={cn(
-                  "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border-2",
-                  isDone ? "border-success-icon bg-success-soft text-success-icon" : current ? "border-primary text-primary" : "border-border text-muted-foreground",
-                )}
-              >
-                {isDone ? <Check className="size-3.5" aria-hidden="true" /> : <Circle className="size-2 fill-current" aria-hidden="true" />}
-              </span>
-              <div>
-                <p className={cn("text-(length:--text-body) font-(weight:--weight-strong)", !isDone && !current && "text-muted-foreground")}>
-                  {s.title}
-                  <span className="sr-only">{isDone ? t.purchases.stepDone : current ? t.purchases.stepCurrent : t.purchases.stepUpcoming}</span>
-                </p>
-                <p className="text-(length:--text-table) text-muted-foreground">{s.body}</p>
-              </div>
-            </li>
-          );
-        })}
-      </ol>
-      {note && <p className="mx-4 rounded-lg bg-muted px-3 py-2 text-(length:--text-table) text-foreground">{note}</p>}
-    </Card>
+    <ProgressCard
+      title={t.purchases.progress}
+      note={note}
+      steps={steps.map((s, i) => {
+        const isDone = done(i);
+        const current = !closed && !isDone && step === i;
+        return { ...s, done: isDone, current, state: isDone ? t.purchases.stepDone : current ? t.purchases.stepCurrent : t.purchases.stepUpcoming };
+      })}
+    />
   );
 }
 

@@ -2,7 +2,6 @@
 
 import { Suspense, useState } from "react";
 import Link from "next/link";
-import { Check, Circle, CircleAlert, Info } from "lucide-react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -11,6 +10,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ConfirmDialog, FormDialog, ReasonDialog } from "@/components/shared/dialogs";
 import { Field } from "@/components/shared/form-field";
+import { InlineAlert } from "@/components/shared/inline-alert";
+import { ProgressCard } from "@/components/shared/progress-card";
 import { PageHeader } from "@/components/shared/page-header";
 import { LoadGate, RecordNotFound, TableSkeleton } from "@/components/shared/states";
 import { LoanBadge } from "@/components/shared/status-badge";
@@ -21,13 +22,12 @@ import { formatDate, formatDateTime, formatNumber, today } from "@/lib/format";
 import { loanStep } from "@/lib/steps";
 import { returnSchema, validate, type FieldErrors } from "@/lib/schemas";
 import { t } from "@/lib/strings";
-import { cn } from "@/lib/utils";
 
 function Detail({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <dt className="text-(length:--text-table) text-muted-foreground">{label}</dt>
-      <dd className="text-(length:--text-body) font-(weight:--weight-strong)">{children}</dd>
+      <dt className="text-(length:--text-meta) text-muted-foreground">{label}</dt>
+      <dd className="text-(length:--text-body) font-(weight:--weight-bold) text-heading">{children}</dd>
     </div>
   );
 }
@@ -91,20 +91,14 @@ function LoanDetail({ loan, userId, userName, isAdmin }: { loan: LoanDto; userId
       />
 
       {isAdmin && loan.status === "Pending Approval" && own && (
-        <p role="note" className="mb-6 flex items-start gap-2 rounded-lg bg-warning-soft px-5 py-3 sm:px-7 text-(length:--text-body) text-foreground">
-          <CircleAlert className="mt-0.5 size-5 shrink-0 text-warning-icon" aria-hidden="true" />
-          {t.loans.ownRequest}
-        </p>
+        <InlineAlert tone="warning" role="note" className="mb-(--panel-gap)">{t.loans.ownRequest}</InlineAlert>
       )}
       {status === "Overdue" && (
-        <p role="note" className="mb-6 flex items-start gap-2 rounded-lg bg-danger-soft px-5 py-3 sm:px-7 text-(length:--text-body) text-foreground">
-          <CircleAlert className="mt-0.5 size-5 shrink-0 text-danger-icon" aria-hidden="true" />
-          {t.loans.overdueNote(loan.daysOverdue)}
-        </p>
+        <InlineAlert tone="danger" role="note" className="mb-(--panel-gap)">{t.loans.overdueNote(loan.daysOverdue)}</InlineAlert>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
+      <div className="grid items-start gap-(--panel-gap) lg:grid-cols-[minmax(0,1fr)_21rem]">
+        <div className="flex min-w-0 flex-col gap-(--panel-gap)">
           <Card size="sm" className="gap-4">
             <h2 className="px-(--card-spacing) text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{t.loans.detailTitle}</h2>
             <dl className="grid gap-x-6 gap-y-4 px-(--card-spacing) sm:grid-cols-2">
@@ -125,36 +119,46 @@ function LoanDetail({ loan, userId, userName, isAdmin }: { loan: LoanDto; userId
 
           <Card size="sm" className="gap-0 overflow-hidden p-0">
             <h2 className="px-5 py-4 sm:px-7 text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{t.loans.itemsCard}</h2>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t.loans.colItem}</TableHead>
-                  <TableHead className="text-right">{t.loans.colQty}</TableHead>
-                  {isAdmin && <TableHead className="text-right">{t.loans.colStockNow}</TableHead>}
-                  {isAdmin && <TableHead className="text-right">{t.loans.colAvailable}</TableHead>}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {loan.lines.map((l) => (
-                  <TableRow key={l.itemId}>
-                    <TableCell className="font-(weight:--weight-strong)">{l.itemName}</TableCell>
-                    <TableCell className="tabular text-right">{formatNumber(l.quantity)} {l.unit}</TableCell>
-                    {isAdmin && <TableCell className="tabular text-right">{l.currentStock !== undefined ? formatNumber(l.currentStock) : "-"}</TableCell>}
-                    {isAdmin && <TableCell className="tabular text-right">{l.availableForLoan !== undefined ? formatNumber(l.availableForLoan) : "-"}</TableCell>}
+            <div className="hidden sm:block">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t.loans.colItem}</TableHead>
+                    <TableHead className="text-right">{t.loans.colQty}</TableHead>
+                    {isAdmin && <TableHead className="text-right">{t.loans.colStockNow}</TableHead>}
+                    {isAdmin && <TableHead className="text-right">{t.loans.colAvailable}</TableHead>}
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {loan.lines.map((l) => (
+                    <TableRow key={l.itemId}>
+                      <TableCell className="font-(weight:--weight-strong)">{l.itemName}</TableCell>
+                      <TableCell className="tabular text-right">{formatNumber(l.quantity)} {l.unit}</TableCell>
+                      {isAdmin && <TableCell className="tabular text-right">{l.currentStock !== undefined ? formatNumber(l.currentStock) : "-"}</TableCell>}
+                      {isAdmin && <TableCell className="tabular text-right">{l.availableForLoan !== undefined ? formatNumber(l.availableForLoan) : "-"}</TableCell>}
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+            <ul className="flex flex-col divide-y border-t sm:hidden" aria-label={t.loans.itemsCard}>
+              {loan.lines.map((l) => (
+                <li key={l.itemId} className="flex flex-col gap-1 px-5 py-3.5">
+                  <span className="flex items-baseline justify-between gap-3">
+                    <span className="font-(weight:--weight-bold) text-heading">{l.itemName}</span>
+                    <span className="tabular">{formatNumber(l.quantity)} {l.unit}</span>
+                  </span>
+                  {isAdmin && <span className="tabular text-(length:--text-meta) text-muted-foreground">{t.loans.colStockNow}: {l.currentStock !== undefined ? formatNumber(l.currentStock) : "-"} · {t.loans.colAvailable}: {l.availableForLoan !== undefined ? formatNumber(l.availableForLoan) : "-"}</span>}
+                </li>
+              ))}
+            </ul>
           </Card>
         </div>
 
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-(--panel-gap)">
           <Progress loan={loan} who={loan.borrowerName} />
           {can("approve") && (
-            <p className="flex items-start gap-2 rounded-lg bg-info-soft px-5 py-3 sm:px-7 text-(length:--text-body) text-foreground">
-              <Info className="mt-0.5 size-5 shrink-0 text-info-icon" aria-hidden="true" />
-              {t.loans.approveInfo(totalQty)}
-            </p>
+            <InlineAlert tone="info">{t.loans.approveInfo(totalQty)}</InlineAlert>
           )}
         </div>
       </div>
@@ -186,7 +190,7 @@ function LoanDetail({ loan, userId, userName, isAdmin }: { loan: LoanDto; userId
             return r;
           }}
         >
-          <ul className="rounded-lg bg-muted px-5 py-3 sm:px-7 text-(length:--text-body)">
+          <ul className="rounded-xl bg-muted p-3.5 text-(length:--text-body)">
             {loan.lines.map((l) => <li key={l.itemId}>{l.itemName} × {l.quantity}</li>)}
           </ul>
         </ConfirmDialog>
@@ -269,35 +273,15 @@ function Progress({ loan, who }: { loan: LoanDto; who: string }) {
   const note = loan.status === "Rejected" ? t.loans.rejectedNote : loan.status === "Cancelled" ? t.loans.cancelledNote : loan.status === "Draft" ? t.loans.draftNote : null;
 
   return (
-    <Card size="sm" className="gap-4">
-      <h2 className="px-(--card-spacing) text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{t.loans.progress}</h2>
-      <ol className="flex flex-col gap-4 px-(--card-spacing)">
-        {steps.map((s, i) => {
-          const isDone = done(i) || (loan.status === "Completed" && i === 3);
-          const current = !closed && !isDone && step === i;
-          return (
-            <li key={s.title} className="flex gap-3" aria-current={current ? "step" : undefined}>
-              <span
-                className={cn(
-                  "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border-2",
-                  isDone ? "border-success-icon bg-success-soft text-success-icon" : current ? "border-primary text-primary" : "border-border text-muted-foreground",
-                )}
-              >
-                {isDone ? <Check className="size-3.5" aria-hidden="true" /> : <Circle className="size-2 fill-current" aria-hidden="true" />}
-              </span>
-              <div>
-                <p className={cn("text-(length:--text-body) font-(weight:--weight-strong)", !isDone && !current && "text-muted-foreground")}>
-                  {s.title}
-                  <span className="sr-only">{isDone ? t.loans.stepDone : current ? t.loans.stepCurrent : t.loans.stepUpcoming}</span>
-                </p>
-                <p className="text-(length:--text-table) text-muted-foreground">{s.body}</p>
-              </div>
-            </li>
-          );
-        })}
-      </ol>
-      {note && <p className="mx-4 rounded-lg bg-muted px-3 py-2 text-(length:--text-table) text-foreground">{note}</p>}
-    </Card>
+    <ProgressCard
+      title={t.loans.progress}
+      note={note}
+      steps={steps.map((s, i) => {
+        const isDone = done(i) || (loan.status === "Completed" && i === 3);
+        const current = !closed && !isDone && step === i;
+        return { ...s, done: isDone, current, state: isDone ? t.loans.stepDone : current ? t.loans.stepCurrent : t.loans.stepUpcoming };
+      })}
+    />
   );
 }
 
