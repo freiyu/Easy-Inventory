@@ -59,12 +59,12 @@ export function LoanForm({ loan }: { loan?: LoanDto }) {
             </div>
           )}
           <section className="flex flex-col gap-3 px-(--card-spacing)">
-            <h2 className="text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.loans.sectionItems}</h2>
+            <h2 className="text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{t.loans.sectionItems}</h2>
             <LinesEditor mode="loan" lines={lines} onChange={setLines} errors={errors}
               addLabel={t.loans.addLine} />
           </section>
           <section className="flex flex-col gap-3 border-t px-(--card-spacing) pt-6">
-            <h2 className="text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.loans.sectionWhen}</h2>
+            <h2 className="text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{t.loans.sectionWhen}</h2>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label={t.fields.loanDate} required error={errors.loanDate}>
                 {(p) => <Input {...p} type="date" value={loanDate} onChange={(e) => setLoanDate(e.target.value)} />}
@@ -75,7 +75,7 @@ export function LoanForm({ loan }: { loan?: LoanDto }) {
             </div>
           </section>
           <section className="flex flex-col gap-3 border-t px-(--card-spacing) pt-6">
-            <h2 className="text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.loans.sectionWhy}</h2>
+            <h2 className="text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{t.loans.sectionWhy}</h2>
             <Field label={t.fields.purpose} required error={errors.purpose}>
               {(p) => <Input {...p} value={purpose} onChange={(e) => setPurpose(e.target.value)} />}
             </Field>

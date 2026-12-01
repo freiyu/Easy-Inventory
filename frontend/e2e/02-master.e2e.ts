@@ -6,14 +6,14 @@ test.use({ storageState: ADMIN_STATE });
 
 test("categories and subcategories: create, duplicate code rejected", async ({ page }) => {
   await page.goto("/categories");
-  await page.getByRole("button", { name: "+ Add category" }).first().click();
+  await page.getByRole("button", { name: "Add category" }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("textbox", { name: "Name", exact: true }).fill("Ruang Rapat");
   await dialog.getByRole("textbox", { name: "Code", exact: true }).fill("RRP");
   await dialog.getByRole("button", { name: "Save category" }).click();
   await expect(page.getByRole("row", { name: /Ruang Rapat/ })).toBeVisible();
 
-  await page.getByRole("button", { name: "+ Add category" }).first().click();
+  await page.getByRole("button", { name: "Add category" }).first().click();
   await dialog.getByRole("textbox", { name: "Name", exact: true }).fill("Gudang Lain");
   await dialog.getByRole("textbox", { name: "Code", exact: true }).fill("RRP");
   await dialog.getByRole("button", { name: "Save category" }).click();
@@ -22,7 +22,7 @@ test("categories and subcategories: create, duplicate code rejected", async ({ p
   await dialog.getByRole("button", { name: "Cancel" }).click();
 
   await page.getByRole("tab", { name: "Subcategories" }).click();
-  await page.getByRole("button", { name: "+ Add subcategory" }).first().click();
+  await page.getByRole("button", { name: "Add subcategory" }).first().click();
   await dialog.getByRole("textbox", { name: "Name", exact: true }).fill("Furnitur");
   await dialog.getByRole("textbox", { name: "Code", exact: true }).fill("FRN");
   await dialog.getByRole("button", { name: "Save subcategory" }).click();
@@ -45,7 +45,7 @@ test("a category used by items cannot be deleted", async ({ page }) => {
 
 test("suppliers: create, deactivate and activate", async ({ page }) => {
   await page.goto("/suppliers");
-  await page.getByRole("button", { name: "+ Add supplier" }).first().click();
+  await page.getByRole("button", { name: "Add supplier" }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("textbox", { name: "Name", exact: true }).fill("CV Uji Jaya");
   await dialog.getByRole("textbox", { name: "Phone", exact: true }).fill("0210000000");

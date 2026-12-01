@@ -465,6 +465,8 @@ export const id: Strings = {
     activated: "Barang diaktifkan.",
     deleted: "Barang dihapus.",
     notFoundBack: "Kembali ke daftar barang",
+    allPill: "Semua",
+    count: (n: number) => `${n} barang`,
   },
 
   categories: {

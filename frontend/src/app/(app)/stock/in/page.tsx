@@ -59,7 +59,7 @@ export default function IncomingStockPage() {
             </Field>
           </div>
           <section className="flex flex-col gap-3 border-t px-(--card-spacing) pt-6">
-            <h2 className="text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.stock.itemsSection}</h2>
+            <h2 className="text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{t.stock.itemsSection}</h2>
             <LinesEditor mode="in" lines={lines} onChange={setLines} errors={errors} />
             <p className="flex justify-end gap-3 text-(length:--text-body)">
               <span className="text-muted-foreground">{t.stock.totalPurchase}</span>

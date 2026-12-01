@@ -464,6 +464,8 @@ export const en = {
     activated: "Item activated.",
     deleted: "Item deleted.",
     notFoundBack: "Back to items",
+    allPill: "All",
+    count: (n: number) => `${n} ${n === 1 ? "item" : "items"}`,
   },
 
   categories: {

@@ -99,7 +99,7 @@ export default function ImportItemsPage() {
       <div className="flex flex-col gap-6">
         <Card size="sm" className="gap-4">
           <div className="flex flex-col gap-1 px-(--card-spacing)">
-            <h2 className="text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{c.howTitle}</h2>
+            <h2 className="text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{c.howTitle}</h2>
             <p className="text-(length:--text-body) text-muted-foreground">{c.howBody}</p>
             <p className="text-(length:--text-table) text-muted-foreground">{c.required}</p>
           </div>
@@ -112,7 +112,7 @@ export default function ImportItemsPage() {
         </Card>
 
         <Card size="sm" className="gap-4">
-          <h2 className="px-(--card-spacing) text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{c.chooseTitle}</h2>
+          <h2 className="px-(--card-spacing) text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{c.chooseTitle}</h2>
           <div className="flex flex-col gap-3 px-(--card-spacing)">
             <Field label={c.fileLabel} error={error}>
               {(p) => <Input {...p} ref={input} type="file" accept=".csv,text/csv" disabled={busy !== null || done} onChange={choose} className="max-w-md" />}
@@ -125,7 +125,7 @@ export default function ImportItemsPage() {
           <div className="flex flex-col gap-(--panel-gap)">
             <Card size="sm" className="gap-4">
               <div className="flex flex-col gap-3 px-(--card-spacing)">
-                <h2 className="text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{c.previewTitle}</h2>
+                <h2 className="text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{c.previewTitle}</h2>
                 <p role="status" className="flex flex-wrap items-center gap-2 text-(length:--text-body)">
                   {done
                     ? <StatusBadge tone="success" icon={CircleCheck}>{c.done(report.created)}</StatusBadge>

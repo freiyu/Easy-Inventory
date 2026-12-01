@@ -67,19 +67,19 @@ export function PurchaseForm({ request }: { request?: PurchaseDto }) {
             </div>
           )}
           <section className="flex flex-col gap-3 px-(--card-spacing)">
-            <h2 className="text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.purchases.sectionItems}</h2>
+            <h2 className="text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{t.purchases.sectionItems}</h2>
             <p className="text-(length:--text-table) text-muted-foreground">{t.purchases.howNew}</p>
             <LinesEditor mode="purchase" lines={lines} onChange={setLines} errors={errors}
               categories={categories.data ?? []} subcategories={subcategories.data ?? []} addLabel={t.purchases.addLine} />
           </section>
           <section className="flex flex-col gap-3 border-t px-(--card-spacing) pt-6">
-            <h2 className="text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.purchases.sectionWhen}</h2>
+            <h2 className="text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{t.purchases.sectionWhen}</h2>
             <Field label={t.fields.neededBy} required error={errors.neededBy} className="sm:max-w-xs">
               {(p) => <Input {...p} type="date" value={neededBy} onChange={(e) => setNeededBy(e.target.value)} />}
             </Field>
           </section>
           <section className="flex flex-col gap-3 border-t px-(--card-spacing) pt-6">
-            <h2 className="text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.purchases.sectionWhy}</h2>
+            <h2 className="text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{t.purchases.sectionWhy}</h2>
             <Field label={t.fields.reason} required error={errors.reason}>
               {(p) => <Input {...p} value={reason} onChange={(e) => setReason(e.target.value)} />}
             </Field>
@@ -97,7 +97,7 @@ export function PurchaseForm({ request }: { request?: PurchaseDto }) {
       </form>
 
       <Card className="h-fit gap-3">
-        <h2 className="px-(--card-spacing) text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.purchases.howTitle}</h2>
+        <h2 className="px-(--card-spacing) text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{t.purchases.howTitle}</h2>
         <ol className="flex list-decimal flex-col gap-2 pr-6 pl-10 text-(length:--text-body) text-muted-foreground">
           {[t.purchases.how1, t.purchases.how2, t.purchases.how3, t.purchases.how4].map((s) => <li key={s}>{s}</li>)}
         </ol>

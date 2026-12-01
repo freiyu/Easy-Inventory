@@ -49,7 +49,7 @@ const PAGE_SIZES = [10, 25, 50, 100];
  * buttons, the pager and the mobile card layout, and reports clicks through the on* callbacks.
  */
 export function DataTable<T>({
-  rows, meta, sort, onSortChange, onPageChange, onPageSizeChange, columns: allColumns, rowKey, rowLabel, actions, empty, caption, minWidth, busy, columnsKey, toolbar,
+  rows, meta, sort, onSortChange, onPageChange, onPageSizeChange, columns: allColumns, rowKey, rowLabel, actions, empty, caption, minWidth, busy, columnsKey, toolbar, summary, mobileRow,
 }: {
   rows: T[];
   meta: ListMeta;
@@ -71,6 +71,10 @@ export function DataTable<T>({
   columnsKey?: string;
   /** Extra controls (for example Export) shown next to the column picker above the table. */
   toolbar?: React.ReactNode;
+  /** A short line at the left of the toolbar, for example the number of results. */
+  summary?: string;
+  /** Draws one row on phones instead of the label and value pairs. `menu` holds the row actions. */
+  mobileRow?: (row: T, menu: React.ReactNode) => React.ReactNode;
 }) {
   const [hidden, setHidden] = useHiddenColumns(columnsKey, allColumns.filter((c) => c.defaultHidden).map((c) => c.id));
   if (meta.total === 0) return <>{empty}</>;
@@ -91,8 +95,9 @@ export function DataTable<T>({
   return (
     <div className={cn("flex flex-col gap-3", busy && "opacity-60 transition-opacity duration-(--duration-hover) ease-(--ease-out)")} aria-busy={busy}>
       <Card className="gap-0 pt-2 pb-1">
-        {(columnsKey || toolbar) && (
+        {(columnsKey || toolbar || summary) && (
           <div className="flex flex-wrap items-center justify-end gap-2 px-3 py-2 sm:px-5">
+            {summary && <p className="mr-auto px-2 text-(length:--text-label) text-muted-foreground">{summary}</p>}
             {toolbar}
             {columnsKey && <ColumnPicker columns={allColumns} hidden={hidden} onChange={setHidden} />}
           </div>
@@ -139,16 +144,18 @@ export function DataTable<T>({
           </Table>
         </div>
 
-        <ul className={cn("flex flex-col divide-y md:hidden", (columnsKey || toolbar) && "border-t")} aria-label={caption}>
+        <ul className={cn("flex flex-col divide-y md:hidden", (columnsKey || toolbar || summary) && "border-t")} aria-label={caption}>
           {rows.map((row) => {
             const first = columns.find((c) => c.primary) ?? columns[0];
             const rest = columns.filter((c) => c !== first);
+            const menu = actions && <RowMenu label={rowLabel(row)} actions={actions(row)} />;
+            if (mobileRow) return <li key={rowKey(row)}>{mobileRow(row, menu)}</li>;
             return (
               <li key={rowKey(row)}>
                 <div className="flex flex-col gap-2.5 py-3.5">
                   <div className="flex items-center justify-between gap-2 px-5">
                     <div className="min-w-0 font-(weight:--weight-bold) text-heading">{first.cell(row)}</div>
-                    {actions && <RowMenu label={rowLabel(row)} actions={actions(row)} />}
+                    {menu}
                   </div>
                   <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 px-5 text-(length:--text-table)">
                     {rest.filter((c) => !c.hideOnMobile).map((c) => (

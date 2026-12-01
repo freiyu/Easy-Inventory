@@ -10,6 +10,7 @@ import { MasterConfirm, type MasterAction } from "@/components/master/status-act
 import { DataTable, type Column, type RowAction } from "@/components/shared/data-table";
 import { FormDialog } from "@/components/shared/dialogs";
 import { FilterBar, SearchBox } from "@/components/shared/filter-bar";
+import { PlusLabel } from "@/components/shared/plus-label";
 import { Field } from "@/components/shared/form-field";
 import { PageHeader } from "@/components/shared/page-header";
 import { SelectField } from "@/components/shared/select-field";
@@ -69,7 +70,7 @@ export default function SuppliersPage() {
 
   return (
     <>
-      <PageHeader title={t.suppliers.title} description={t.suppliers.description} actions={<Button onClick={() => open("new")}>{t.suppliers.add}</Button>} />
+      <PageHeader title={t.suppliers.title} description={t.suppliers.description} actions={<Button onClick={() => open("new")}><PlusLabel text={t.suppliers.add} /></Button>} />
       <FilterBar dirty={lp.dirty} onClear={lp.clear}>
         <SearchBox value={lp.search} onChange={lp.setSearch} placeholder={t.suppliers.searchPlaceholder} />
         <SelectField className="w-44" aria-label={t.common.status} value={lp.filters.status} onChange={(v) => lp.set({ status: v })}
@@ -83,7 +84,19 @@ export default function SuppliersPage() {
           rowKey={(s) => s.id}
           rowLabel={(s) => s.name}
           actions={actions}
-          empty={<EmptyState title={t.suppliers.emptyTitle} body={t.suppliers.emptyBody} action={<Button onClick={() => open("new")}>{t.suppliers.add}</Button>} />}
+          empty={<EmptyState title={t.suppliers.emptyTitle} body={t.suppliers.emptyBody} action={<Button onClick={() => open("new")}><PlusLabel text={t.suppliers.add} /></Button>} />}
+          mobileRow={(s, menu) => (
+            <div className="flex flex-col gap-2.5 px-5 py-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="min-w-0">
+                  <span className="block font-(weight:--weight-bold) text-heading">{s.name}</span>
+                  <span className="block text-(length:--text-meta) break-words text-muted-foreground">{[s.contactPerson, s.phone, s.email].filter(Boolean).join(" · ") || "-"}</span>
+                </span>
+                {menu}
+              </div>
+              <span><ActiveBadge status={s.status} /></span>
+            </div>
+          )}
         />
       </LoadGate>
 

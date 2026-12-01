@@ -62,7 +62,7 @@ export default function ExpensesPage() {
               <EmptyState title={t.expenses.emptyTitle} body={t.expenses.emptyBody} action={<Link href="/stock/in" className={buttonVariants()}>{t.expenses.emptyAction}</Link>} />
             ) : (
               <Card size="sm" className="gap-0 overflow-hidden p-0">
-                <h2 className="px-5 py-4 sm:px-7 text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.expenses.byMonth}</h2>
+                <h2 className="px-5 py-4 sm:px-7 text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{t.expenses.byMonth}</h2>
                 <Table>
                   <caption className="sr-only">{t.expenses.caption}</caption>
                   <TableHeader>

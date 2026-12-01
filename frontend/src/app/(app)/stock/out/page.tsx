@@ -53,7 +53,7 @@ export default function OutgoingStockPage() {
             </Field>
           </div>
           <section className="flex flex-col gap-3 border-t px-(--card-spacing) pt-6">
-            <h2 className="text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.stock.outItemsSection}</h2>
+            <h2 className="text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{t.stock.outItemsSection}</h2>
             <LinesEditor mode="out" lines={lines} onChange={setLines} errors={errors} />
           </section>
           <div className="px-(--card-spacing)">

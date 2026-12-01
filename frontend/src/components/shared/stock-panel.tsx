@@ -70,13 +70,13 @@ export function ItemStockPanel({
   const width = stockFill(stock, minimum);
   return (
     <section className={cn(panel, "gap-5", className)}>
-      <div>
-        <p className="text-(length:--text-label) text-hero-muted">{label}</p>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:gap-5">
-          <p className="flex items-end gap-2.5">
-            <span className={cn(big, segments[status].text)}>{value}</span>
-            <span className="text-(length:--text-body) text-hero-muted">{unit}</span>
-          </p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:gap-5">
+          <dl>
+            <dt className="text-(length:--text-label) text-hero-muted">{label}</dt>
+            <dd>
+              <span className={cn(big, segments[status].text)}>{value}</span> <span className="text-(length:--text-body) text-hero-muted">{unit}</span>
+            </dd>
+          </dl>
           <div className="flex flex-1 flex-col gap-1.5">
             <div className="relative h-6" aria-hidden="true">
               <span className="absolute inset-x-0 top-1.5 h-3 rounded-full bg-hero-line" />
@@ -88,7 +88,6 @@ export function ItemStockPanel({
               <span>{minimumLabel}</span>
             </p>
           </div>
-        </div>
       </div>
       <dl className="flex flex-wrap gap-x-11 gap-y-4 border-t border-hero-line pt-5">
         {figures.map((f) => (

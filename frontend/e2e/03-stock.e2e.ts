@@ -106,5 +106,5 @@ test("voiding the adjustment posts a reversal and restores the stock", async ({ 
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("row", { name: new RegExp(number) }).first()).toContainText("Voided");
   expect(await stockOf(page, "Proyektor Uji")).toBe("5 pcs");
-  await expect(page.getByRole("row", { name: /Reversal .*REV-/ }).first()).toBeVisible();
+  await expect(page.getByRole("list", { name: "Recent stock movements" }).getByRole("listitem").filter({ hasText: /Reversal.*REV-/ }).first()).toBeVisible();
 });

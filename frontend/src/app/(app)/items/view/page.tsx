@@ -3,30 +3,31 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Download, Printer } from "lucide-react";
+import { Download, Pencil, Power, PowerOff, Printer, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { QrCode } from "@/components/shared/qr-code";
 import { ItemPhoto } from "@/components/items/item-photo";
 import { ConfirmDialog } from "@/components/shared/dialogs";
 import { PageHeader } from "@/components/shared/page-header";
-import { ActiveBadge, StockBadge, TxTypeBadge } from "@/components/shared/status-badge";
+import { ActiveBadge, StockBadge } from "@/components/shared/status-badge";
+import { MovementTimeline } from "@/components/shared/movement-timeline";
+import { ItemStockPanel } from "@/components/shared/stock-panel";
 import { LoadGate, RecordNotFound, TableSkeleton } from "@/components/shared/states";
 import { useQueryId } from "@/hooks/use-query-id";
 import { api, useCurrentUser, useGet } from "@/lib/api";
 import type { ItemDto } from "@/lib/api/master";
 import { downloadQrPng } from "@/lib/qr-png";
-import { formatDate, formatDateTime, formatIDR, formatNumber } from "@/lib/format";
+import { formatDateTime, formatIDR, formatNumber } from "@/lib/format";
 import { t } from "@/lib/strings";
 import type { Role } from "@/lib/types";
 
 function Detail({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <dt className="text-(length:--text-table) text-muted-foreground">{label}</dt>
-      <dd className="text-(length:--text-body) font-(weight:--weight-strong)">{children}</dd>
+      <dt className="text-(length:--text-meta) text-muted-foreground">{label}</dt>
+      <dd className="text-(length:--text-body) font-(weight:--weight-bold) text-heading">{children}</dd>
     </div>
   );
 }
@@ -58,36 +59,57 @@ function ItemDetail({ item, role }: { item: ItemDto; role: Role }) {
         description={isAdmin ? `${item.code} · ${item.categoryName}` : item.categoryName}
         actions={isAdmin && (
           <>
-            <Link href={`/items/edit?id=${item.id}`} className={buttonVariants({ variant: "outline" })}>{t.items.edit}</Link>
-            <Button variant="outline" onClick={() => setConfirm("toggle")}>{active ? t.items.deactivate : t.items.activate}</Button>
-            <Button variant="destructive" onClick={() => setConfirm("delete")}>{t.items.delete}</Button>
+            <Link href={`/items/edit?id=${item.id}`} className={buttonVariants({ variant: "outline" })}><Pencil aria-hidden="true" />{t.items.edit}</Link>
+            <Button variant="outline" onClick={() => setConfirm("toggle")}>{active ? <PowerOff aria-hidden="true" /> : <Power aria-hidden="true" />}{active ? t.items.deactivate : t.items.activate}</Button>
+            <Button variant="destructive" onClick={() => setConfirm("delete")}><Trash2 aria-hidden="true" />{t.items.delete}</Button>
           </>
         )}
       />
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card size="sm" className="gap-4 lg:col-span-2">
-          <h2 className="px-(--card-spacing) text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.items.detailsCard}</h2>
-          <div className="flex flex-col gap-4 px-(--card-spacing) sm:flex-row sm:items-start">
-          <div className="flex w-36 shrink-0 flex-col gap-2 sm:order-2">
-            <ItemPhoto id={item.id} name={item.name} version={item.photoVersion} emptyLabel={t.items.photoNone} />
-            {qrValue && (
-              <div className="flex flex-col gap-2">
-                {/* The label to print is the name and the QR code alone; the buttons are not part of it. */}
-                <div className="print-label">
-                  <p className="hidden text-(length:--text-body) font-(weight:--weight-strong) print:block print:text-black">{item.name}</p>
-                  {/* Staff scan the QR but never read the code: no printed code line for them. */}
-                  <QrCode value={qrValue} showText={isAdmin} label={`${t.items.qrCard}: ${item.name}`} className="w-full border print:border-0" />
-                </div>
-                <div className="flex flex-col gap-2 print:hidden">
-                  {/* The file name uses the item name, never the code: Staff must not learn the code from it. */}
-                  <Button size="sm" variant="outline" aria-label={`${t.items.qrDownload}: ${item.name}`} onClick={() => downloadQrPng(qrValue, `qr-${item.name}.png`, isAdmin ? qrValue : undefined)}><Download aria-hidden="true" />{t.items.qrDownload}</Button>
-                  <Button size="sm" variant="outline" onClick={() => window.print()}><Printer aria-hidden="true" />{t.items.printLabel}</Button>
-                </div>
+      {/* Phones read stock, photo and QR, then details; from 1024 px the photo column sits at the right. */}
+      <div className="grid items-start gap-(--panel-gap) lg:grid-cols-[minmax(0,1fr)_21rem] lg:grid-rows-[auto_1fr]">
+        {isAdmin ? (
+          <ItemStockPanel
+            label={t.items.currentStock} stock={item.currentStock ?? 0} value={formatNumber(item.currentStock ?? 0)} unit={item.unit}
+            minimum={item.minimumStock ?? 0} status={item.stockStatus} minimumLabel={`${t.items.colMinimum} ${formatNumber(item.minimumStock ?? 0)}`}
+            figures={[
+              { label: t.items.minimumStock, value: formatNumber(item.minimumStock ?? 0) },
+              { label: t.items.reserved, value: formatNumber(reserved) },
+              { label: t.items.availableForLoan, value: formatNumber(item.availableForLoan) },
+            ]}
+          />
+        ) : (
+          <Card size="sm" className="gap-3">
+            <h2 className="px-(--card-spacing) text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{t.items.stockCard}</h2>
+            <p className="flex flex-col items-start gap-3 px-(--card-spacing) text-(length:--text-body) text-muted-foreground">
+              <StockBadge status={item.stockStatus} role={role} />
+              {t.items.staffStockNote}
+            </p>
+          </Card>
+        )}
+
+        <Card size="sm" className="gap-3 px-(--card-spacing) lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <ItemPhoto id={item.id} name={item.name} version={item.photoVersion} emptyLabel={t.items.photoNone} className="h-45 w-full rounded-2xl border-0" />
+          {qrValue && (
+            <>
+              {/* The label to print is the name and the QR code alone; the buttons are not part of it. */}
+              <div className="print-label">
+                <p className="hidden text-(length:--text-body) font-(weight:--weight-bold) print:block print:text-black">{item.name}</p>
+                {/* Staff scan the QR but never read the code: no printed code line for them. */}
+                <QrCode value={qrValue} showText={isAdmin} label={`${t.items.qrCard}: ${item.name}`} className="w-full px-6 py-5 print:border-0 print:p-2 [&_svg]:max-w-45" />
               </div>
-            )}
-          </div>
-          <dl className="grid min-w-0 flex-1 gap-x-6 gap-y-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-3 print:hidden">
+                {/* The file name uses the item name, never the code: Staff must not learn the code from it. */}
+                <Button variant="outline" aria-label={`${t.items.qrDownload}: ${item.name}`} onClick={() => downloadQrPng(qrValue, `qr-${item.name}.png`, isAdmin ? qrValue : undefined)}><Download aria-hidden="true" />{t.items.qrDownload}</Button>
+                <Button variant="outline" onClick={() => window.print()}><Printer aria-hidden="true" />{t.items.printLabel}</Button>
+              </div>
+            </>
+          )}
+        </Card>
+
+        <Card size="sm" className="gap-4">
+          <h2 className="px-(--card-spacing) text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{t.items.detailsCard}</h2>
+          <dl className="grid gap-x-6 gap-y-4 px-(--card-spacing) sm:grid-cols-2">
             <Detail label={t.fields.category}>{item.categoryName}</Detail>
             <Detail label={t.fields.subcategory}>{item.subcategoryName}</Detail>
             <Detail label={t.fields.unit}>{item.unit}</Detail>
@@ -103,63 +125,17 @@ function ItemDetail({ item, role }: { item: ItemDto; role: Role }) {
               </>
             )}
           </dl>
-          </div>
         </Card>
-
-        <div className="flex flex-col gap-6">
-        <Card size="sm" className="gap-4">
-          <h2 className="px-(--card-spacing) text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.items.stockCard}</h2>
-          {isAdmin ? (
-            <dl className="flex flex-col gap-3 px-(--card-spacing)">
-              <div>
-                <dt className="text-(length:--text-table) text-muted-foreground">{t.items.currentStock}</dt>
-                <dd className="tabular text-(length:--text-kpi) font-(weight:--weight-strong)">{formatNumber(item.currentStock ?? 0)} <span className="text-(length:--text-body) font-(weight:--weight-regular) text-muted-foreground">{item.unit}</span></dd>
-              </div>
-              <Detail label={t.items.minimumStock}>{formatNumber(item.minimumStock ?? 0)}</Detail>
-              <Detail label={t.items.reserved}>{formatNumber(reserved)}</Detail>
-              <Detail label={t.items.availableForLoan}>{formatNumber(item.availableForLoan)}</Detail>
-            </dl>
-          ) : (
-            <p className="px-(--card-spacing) text-(length:--text-body) text-muted-foreground">{t.items.staffStockNote}</p>
-          )}
-        </Card>
-
-        </div>
       </div>
 
       {isAdmin && (
-        <Card size="sm" className="mt-6 gap-0 overflow-hidden p-0">
-          <h2 className="px-5 py-4 sm:px-7 text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.items.movements}</h2>
-          {lines.length === 0 ? (
-            <p className="border-t px-5 py-8 sm:px-7 text-center text-(length:--text-body) text-muted-foreground">{t.items.movementsEmpty}</p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t.items.colDate}</TableHead>
-                  <TableHead>{t.items.colType}</TableHead>
-                  <TableHead className="text-right">{t.items.colChange}</TableHead>
-                  <TableHead className="text-right">{t.items.colBalance}</TableHead>
-                  <TableHead>{t.items.colRef}</TableHead>
-                  <TableHead className="hidden md:table-cell">{t.items.colUser}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {lines.map((x) => (
-                  <TableRow key={x.id}>
-                    <TableCell className="tabular">{formatDate(x.date)}</TableCell>
-                    <TableCell><TxTypeBadge type={x.type} /></TableCell>
-                    <TableCell className={`tabular text-right font-(weight:--weight-strong) ${x.quantityChange < 0 ? "text-danger-icon" : "text-success-icon"}`}>
-                      {x.quantityChange > 0 ? "+" : ""}{formatNumber(x.quantityChange)}
-                    </TableCell>
-                    <TableCell className="tabular text-right">{formatNumber(x.balanceAfter)}</TableCell>
-                    <TableCell><Link href={`/stock/view?id=${x.id}`} className="text-link hover:underline">{x.number}</Link></TableCell>
-                    <TableCell className="hidden md:table-cell">{x.userName}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
+        <Card size="sm" className="mt-(--panel-gap) gap-3">
+          <h2 className="px-(--card-spacing) text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{t.items.movements}</h2>
+          <div className="px-(--card-spacing)">
+            {lines.length === 0
+              ? <p className="border-t py-6 text-(length:--text-body) text-muted-foreground">{t.items.movementsEmpty}</p>
+              : <MovementTimeline movements={lines} />}
+          </div>
         </Card>
       )}
 

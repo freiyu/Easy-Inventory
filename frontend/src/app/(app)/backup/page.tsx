@@ -36,7 +36,7 @@ function UpdateCard() {
   };
   return (
     <Card size="sm" className="mb-6 gap-3">
-      <h2 className="px-(--card-spacing) text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.update.cardTitle}</h2>
+      <h2 className="px-(--card-spacing) text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{t.update.cardTitle}</h2>
       <dl className="grid gap-x-6 gap-y-3 px-(--card-spacing) sm:grid-cols-3">
         <div>
           <dt className="text-(length:--text-table) text-muted-foreground">{t.update.installed}</dt>
@@ -107,7 +107,7 @@ export default function BackupPage() {
           <KpiCard label={t.backup.lastBackup} value={latest ? formatDateTime(latest.createdAt) : "-"} caption={t.backup.lastCaption} icon={CalendarClock} />
           <KpiCard label={t.backup.kept} value={t.backup.keptValue(total, BACKUP_RETENTION)} caption={t.backup.keptCaption(BACKUP_RETENTION)} icon={Archive} />
         </div>
-        <h2 className="mb-3 text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.backup.available}</h2>
+        <h2 className="mb-3 text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{t.backup.available}</h2>
         <DataTable
           caption={t.backup.available}
           {...tableProps(list, lp)}

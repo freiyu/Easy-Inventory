@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronRight, CircleCheck, HandHelping, Package, Plus, ShoppingCart, TriangleAlert, type LucideIcon } from "lucide-react";
+import { ChevronRight, CircleCheck, HandHelping, Package, ShoppingCart, TriangleAlert, type LucideIcon } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -9,6 +9,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { DownloadButton } from "@/components/shared/download-button";
 import { KpiCard } from "@/components/shared/kpi-card";
 import { PageHeader } from "@/components/shared/page-header";
+import { ItemTile } from "@/components/shared/item-tile";
+import { PlusLabel } from "@/components/shared/plus-label";
 import { LoanBadge, StockBadge } from "@/components/shared/status-badge";
 import { EmptyState, LoadGate, TableSkeleton } from "@/components/shared/states";
 import { StockBar } from "@/components/shared/stock-bar";
@@ -52,12 +54,11 @@ export default function DashboardPage() {
   );
 }
 
-/** A "new ..." link as a button. The texts start with "+ " (shared with the desktop app); here an icon draws the plus. */
+/** A "new ..." link as a button. */
 function AddLink({ href, label, primary, className }: { href: string; label: string; primary?: boolean; className?: string }) {
   return (
     <Link href={href} className={cn(buttonVariants({ variant: primary ? "default" : "outline" }), className)}>
-      <Plus aria-hidden="true" />
-      {label.replace(/^\+\s*/, "")}
+      <PlusLabel text={label} />
     </Link>
   );
 }
@@ -150,14 +151,6 @@ function AdminView({ data, purchases }: { data: AdminDashboard; /** Purchase req
         )}
       </Card>
     </div>
-  );
-}
-
-function ItemTile() {
-  return (
-    <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted">
-      <Package className="size-5 text-muted-foreground" aria-hidden="true" />
-    </span>
   );
 }
 

@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ItemPhoto } from "@/components/items/item-photo";
 import { Field } from "@/components/shared/form-field";
+import { InlineAlert } from "@/components/shared/inline-alert";
 import { SelectField } from "@/components/shared/select-field";
 import { PHOTO_MAX_BYTES, PHOTO_TYPES, UNITS } from "@/lib/constants";
 import { api, useGet } from "@/lib/api";
@@ -88,9 +89,9 @@ export function ItemForm({ item }: { item?: ItemDto }) {
 
   return (
     <form onSubmit={submit} noValidate>
-      <Card className="max-w-3xl gap-6">
+      <Card className="max-w-225 gap-6">
         <section className="flex flex-col gap-4 px-(--card-spacing)">
-          <h2 className="text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.items.sectionBasic}</h2>
+          <h2 className="text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{t.items.sectionBasic}</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={t.items.fieldCode} hint={t.items.codeHint}>
               {(p) => <Input {...p} value={item?.code ?? t.items.codeAuto} readOnly disabled />}
@@ -111,7 +112,7 @@ export function ItemForm({ item }: { item?: ItemDto }) {
         </section>
 
         <section className="flex flex-col gap-4 border-t px-(--card-spacing) pt-6">
-          <h2 className="text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.items.sectionStock}</h2>
+          <h2 className="text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{t.items.sectionStock}</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             {item ? (
               <Field label={t.items.currentStock} hint={t.items.openingReadOnly}>
@@ -129,7 +130,7 @@ export function ItemForm({ item }: { item?: ItemDto }) {
         </section>
 
         <section className="flex flex-col gap-4 border-t px-(--card-spacing) pt-6">
-          <h2 className="text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.items.sectionPurchasing}</h2>
+          <h2 className="text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{t.items.sectionPurchasing}</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={t.fields.lastPrice} error={errors.lastPurchasePrice}>
               {(p) => <Input {...p} inputMode="numeric" {...input("lastPurchasePrice")} />}
@@ -163,7 +164,7 @@ export function ItemForm({ item }: { item?: ItemDto }) {
           </div>
         </section>
 
-        {errors._form && <p role="alert" className="ezi-field-error mx-6 rounded-lg bg-danger-soft px-3 py-2 text-(length:--text-table) font-(weight:--weight-strong) text-foreground">{errors._form}</p>}
+        {errors._form && <div className="px-(--card-spacing)"><InlineAlert>{errors._form}</InlineAlert></div>}
         <div className="flex justify-end gap-2 border-t px-(--card-spacing) pt-6">
           <Button type="button" variant="outline" disabled={pending} onClick={() => router.back()}>{t.common.cancel}</Button>
           <Button type="submit" disabled={pending}>{pending ? t.common.saving : t.items.saveItem}</Button>

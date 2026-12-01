@@ -11,6 +11,7 @@ import { MasterConfirm, type MasterAction } from "@/components/master/status-act
 import { DataTable, type Column, type RowAction } from "@/components/shared/data-table";
 import { FormDialog } from "@/components/shared/dialogs";
 import { FilterBar, SearchBox } from "@/components/shared/filter-bar";
+import { PlusLabel } from "@/components/shared/plus-label";
 import { Field } from "@/components/shared/form-field";
 import { PageHeader } from "@/components/shared/page-header";
 import { SelectField } from "@/components/shared/select-field";
@@ -36,7 +37,7 @@ export default function CategoriesPage() {
   const switchTab = (value: unknown) => router.replace(`${pathname}?tab=${String(value)}`, { scroll: false });
   const tabs = (
     <Tabs value={tab} onValueChange={switchTab}>
-      <TabsList variant="line" className="mb-4 w-full justify-start overflow-x-auto">
+      <TabsList className="mb-4 max-w-full overflow-x-auto">
         <TabsTrigger value="categories" className="flex-none px-4">{t.categories.tabCategories}</TabsTrigger>
         <TabsTrigger value="subcategories" className="flex-none px-4">{t.categories.tabSubcategories}</TabsTrigger>
       </TabsList>
@@ -74,8 +75,8 @@ function GroupList({ group, tabs }: { group: Group; tabs: ReactNode }) {
   };
 
   const columns: Column<CategoryDto>[] = [
-    { id: "name", header: t.categories.colName, cell: (c) => <span className="font-(weight:--weight-strong)">{c.name}</span>, sortable: true },
-    { id: "code", header: t.categories.colCode, cell: (c) => c.code || "-", sortable: true, hideOnMobile: true },
+    { id: "name", header: t.categories.colName, cell: (c) => <span className="font-(weight:--weight-bold) text-heading">{c.name}</span>, sortable: true },
+    { id: "code", header: t.categories.colCode, cell: (c) => <span className="font-mono text-(length:--text-meta)">{c.code || "-"}</span>, sortable: true, hideOnMobile: true },
     { id: "description", header: t.categories.colDescription, cell: (c) => <span className="line-clamp-1 whitespace-normal">{c.description || "-"}</span>, hideOnMobile: true },
     { id: "items", header: t.categories.colItems, cell: (c) => c.itemCount, numeric: true, sortable: true },
     { id: "status", header: t.common.status, cell: (c) => <ActiveBadge status={c.status} />, sortable: true },
@@ -90,7 +91,7 @@ function GroupList({ group, tabs }: { group: Group; tabs: ReactNode }) {
 
   return (
     <>
-      <PageHeader title={t.categories.title} description={t.categories.description} actions={<Button onClick={() => open("new")}>{copy.add}</Button>} />
+      <PageHeader title={t.categories.title} description={t.categories.description} actions={<Button onClick={() => open("new")}><PlusLabel text={copy.add} /></Button>} />
       {tabs}
       <FilterBar dirty={lp.dirty} onClear={lp.clear}>
         <SearchBox value={lp.search} onChange={lp.setSearch} placeholder={copy.searchPlaceholder} />
@@ -105,7 +106,19 @@ function GroupList({ group, tabs }: { group: Group; tabs: ReactNode }) {
           rowKey={(c) => c.id}
           rowLabel={(c) => c.name}
           actions={actions}
-          empty={<EmptyState title={copy.emptyTitle} body={copy.emptyBody} action={<Button onClick={() => open("new")}>{copy.add}</Button>} />}
+          empty={<EmptyState title={copy.emptyTitle} body={copy.emptyBody} action={<Button onClick={() => open("new")}><PlusLabel text={copy.add} /></Button>} />}
+          mobileRow={(c, menu) => (
+            <div className="flex flex-col gap-2.5 px-5 py-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="min-w-0">
+                  <span className="block font-(weight:--weight-bold) text-heading">{c.name}</span>
+                  <span className="block text-(length:--text-meta) text-muted-foreground">{c.code || "-"} · {t.categories.colItems} {c.itemCount}</span>
+                </span>
+                {menu}
+              </div>
+              <span><ActiveBadge status={c.status} /></span>
+            </div>
+          )}
         />
       </LoadGate>
 

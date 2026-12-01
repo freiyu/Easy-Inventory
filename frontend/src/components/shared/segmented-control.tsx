@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
-import { SelectField } from "@/components/shared/select-field";
 import { cn } from "@/lib/utils";
 
 export interface Chip {
@@ -18,7 +17,7 @@ interface PillBox { x: number; y: number; w: number; h: number }
  * Status filter as one segmented control with a single moving pill (PRD_REDESIGN.md 10.4). The pill only gets its
  * position and size from measuring the active button; the move itself is a CSS transition (.ezi-pill), so a click
  * during a move redirects it from where it is. Counts stay visible and the active option is also marked by
- * aria-pressed and the pill, never by colour alone. Below 640 px it is a dropdown with the same options.
+ * aria-pressed and the pill, never by colour alone. On phones the pills wrap.
  */
 export function SegmentedControl({
   chips, value, onChange, label,
@@ -30,7 +29,7 @@ export function SegmentedControl({
 
   const measure = useCallback(() => {
     const el = root.current?.querySelector<HTMLElement>("[aria-pressed='true']");
-    // Hidden below 640 px (display:none) the box is 0x0; keep the last good measurement until it shows again.
+    // While hidden the box is 0x0; keep the last good measurement.
     if (!el) return setBox(null);
     if (el.offsetWidth === 0) return;
     setBox((b) => (b && b.x === el.offsetLeft && b.y === el.offsetTop && b.w === el.offsetWidth && b.h === el.offsetHeight
@@ -55,19 +54,11 @@ export function SegmentedControl({
 
   return (
     <div className="mb-4">
-      <div className="sm:hidden">
-        <SelectField
-          aria-label={label}
-          value={value}
-          onChange={onChange}
-          options={chips.map((c) => ({ value: c.value, label: c.count === undefined ? c.label : `${c.label} (${c.count})` }))}
-        />
-      </div>
       <div
         ref={root}
         role="group"
         aria-label={label}
-        className="relative isolate hidden w-fit flex-wrap gap-2 sm:flex"
+        className="relative isolate flex w-fit flex-wrap gap-2"
       >
         {box && (
           <span

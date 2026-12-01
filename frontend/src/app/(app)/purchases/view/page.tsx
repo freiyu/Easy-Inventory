@@ -94,7 +94,7 @@ function PurchaseDetail({ request, userId, isAdmin }: { request: PurchaseDto; us
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
           <Card size="sm" className="gap-4">
-            <h2 className="px-(--card-spacing) text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.purchases.detailTitle}</h2>
+            <h2 className="px-(--card-spacing) text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{t.purchases.detailTitle}</h2>
             <dl className="grid gap-x-6 gap-y-4 px-(--card-spacing) sm:grid-cols-2">
               <Detail label={t.fields.requester}>{request.requesterName}</Detail>
               <Detail label={t.purchases.createdOn}>{formatDateTime(request.createdAt)}</Detail>
@@ -114,7 +114,7 @@ function PurchaseDetail({ request, userId, isAdmin }: { request: PurchaseDto; us
           </Card>
 
           <Card size="sm" className="gap-0 overflow-hidden p-0">
-            <h2 className="px-5 py-4 sm:px-7 text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.purchases.itemsCard}</h2>
+            <h2 className="px-5 py-4 sm:px-7 text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{t.purchases.itemsCard}</h2>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -290,7 +290,7 @@ function Progress({ request, who }: { request: PurchaseDto; who: string }) {
 
   return (
     <Card size="sm" className="gap-4">
-      <h2 className="px-(--card-spacing) text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.purchases.progress}</h2>
+      <h2 className="px-(--card-spacing) text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{t.purchases.progress}</h2>
       <ol className="flex flex-col gap-4 px-(--card-spacing)">
         {steps.map((s, i) => {
           const isDone = done(i);
