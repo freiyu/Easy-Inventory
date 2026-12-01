@@ -101,7 +101,7 @@ export function DataTable<T>({
           <Table style={minWidth ? { minWidth } : undefined}>
             <caption className="sr-only">{caption}</caption>
             <TableHeader>
-              <TableRow className="h-(--table-header-height) hover:bg-transparent">
+              <TableRow>
                 {columns.map((c) => (
                   <TableHead
                     key={c.id}
@@ -139,7 +139,7 @@ export function DataTable<T>({
           </Table>
         </div>
 
-        <ul className="flex flex-col divide-y border-t md:hidden" aria-label={caption}>
+        <ul className={cn("flex flex-col divide-y md:hidden", (columnsKey || toolbar) && "border-t")} aria-label={caption}>
           {rows.map((row) => {
             const first = columns.find((c) => c.primary) ?? columns[0];
             const rest = columns.filter((c) => c !== first);

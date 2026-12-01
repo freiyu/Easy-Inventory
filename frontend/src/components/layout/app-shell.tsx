@@ -160,7 +160,7 @@ function Sidebar({ user }: { user: User }) {
   );
 }
 
-/** The signed-in person's initials. Decoration: the name is written (or announced) next to it. */
+/** The signed-in person's initials, decoration only (the user menu writes the name). */
 function Avatar({ name }: { name: string }) {
   return (
     <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-sidebar-active text-(length:--text-label) font-(weight:--weight-bold) text-sidebar-active-icon" aria-hidden="true">{initials(name)}</span>

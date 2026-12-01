@@ -81,12 +81,11 @@ export function ItemStockPanel({
             <div className="relative h-6" aria-hidden="true">
               <span className="absolute inset-x-0 top-1.5 h-3 rounded-full bg-hero-line" />
               {width > 0 && <span className={cn("absolute top-1.5 left-0 h-3 min-w-3 rounded-full", segments[status].bg)} style={{ width: `${width}%` }} />}
-              <span className="absolute inset-y-0 left-1/2 w-0.75 -translate-x-1/2 rounded-full bg-hero-foreground" />
+              {minimum > 0 && <span className="absolute inset-y-0 left-1/2 w-0.75 -translate-x-1/2 rounded-full bg-hero-foreground" />}
             </div>
-            <p className="flex justify-between text-(length:--text-meta) text-hero-muted">
+            <p className="grid grid-cols-[1fr_auto_1fr] text-(length:--text-meta) text-hero-muted">
               <span aria-hidden="true">0</span>
               <span>{minimumLabel}</span>
-              <span aria-hidden="true" />
             </p>
           </div>
         </div>

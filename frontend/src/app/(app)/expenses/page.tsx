@@ -51,7 +51,7 @@ export default function ExpensesPage() {
           <Button variant="outline" onClick={() => { setFrom(monthStart()); setTo(today()); }}>{t.expenses.thisMonth}</Button>
           <Button variant="outline" onClick={() => { setFrom(firstDayMonthsBack(11)); setTo(today()); }}>{t.expenses.last12}</Button>
         </div>
-        {error && <p role="alert" className="mb-6 rounded-lg bg-danger-soft px-4 py-3 text-(length:--text-body) font-(weight:--weight-strong) text-foreground">{error}</p>}
+        {error && <p role="alert" className="mb-6 rounded-lg bg-danger-soft px-5 py-3 sm:px-7 text-(length:--text-body) font-(weight:--weight-strong) text-foreground">{error}</p>}
         {!error && (
           <div className="flex flex-col gap-6">
             <div className="grid gap-4 sm:grid-cols-2">
@@ -62,11 +62,11 @@ export default function ExpensesPage() {
               <EmptyState title={t.expenses.emptyTitle} body={t.expenses.emptyBody} action={<Link href="/stock/in" className={buttonVariants()}>{t.expenses.emptyAction}</Link>} />
             ) : (
               <Card size="sm" className="gap-0 overflow-hidden p-0">
-                <h2 className="px-4 py-4 text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.expenses.byMonth}</h2>
+                <h2 className="px-5 py-4 sm:px-7 text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.expenses.byMonth}</h2>
                 <Table>
                   <caption className="sr-only">{t.expenses.caption}</caption>
                   <TableHeader>
-                    <TableRow className="hover:bg-muted">
+                    <TableRow>
                       <TableHead>{t.expenses.colMonth}</TableHead>
                       <TableHead className="text-right">{t.expenses.colPurchases}</TableHead>
                       <TableHead className="text-right">{t.expenses.colValue}</TableHead>

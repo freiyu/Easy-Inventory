@@ -45,8 +45,8 @@ function TransactionDetail({ tx }: { tx: StockTxDto }) {
         actions={tx.allowedActions.includes("void") && <Button variant="destructive" onClick={() => setVoiding(true)}>{t.stock.void}</Button>}
       />
       <Card size="sm" className="gap-4">
-        <h2 className="px-4 text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.stock.detailsCard}</h2>
-        <dl className="grid gap-x-6 gap-y-4 px-4 sm:grid-cols-2 lg:grid-cols-3">
+        <h2 className="px-(--card-spacing) text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.stock.detailsCard}</h2>
+        <dl className="grid gap-x-6 gap-y-4 px-(--card-spacing) sm:grid-cols-2 lg:grid-cols-3">
           <Detail label={t.fields.date}>{formatDate(tx.date)}</Detail>
           <Detail label={t.stock.colUser}>{tx.userName}</Detail>
           <Detail label={t.stock.colParty}>{tx.party || "-"}</Detail>
@@ -60,10 +60,10 @@ function TransactionDetail({ tx }: { tx: StockTxDto }) {
       </Card>
 
       <Card size="sm" className="mt-6 gap-0 overflow-hidden p-0">
-        <h2 className="px-4 py-4 text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.stock.linesCard}</h2>
+        <h2 className="px-5 py-4 sm:px-7 text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.stock.linesCard}</h2>
         <Table>
           <TableHeader>
-            <TableRow className="hover:bg-muted">
+            <TableRow>
               <TableHead>{t.stock.colItem}</TableHead>
               <TableHead className="text-right">{t.stock.colChange}</TableHead>
               <TableHead className="text-right">{t.stock.colBalance}</TableHead>

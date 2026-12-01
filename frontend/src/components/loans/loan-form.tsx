@@ -49,21 +49,21 @@ export function LoanForm({ loan }: { loan?: LoanDto }) {
   return (
     <div>
       <form onSubmit={(e) => { e.preventDefault(); void save(true); }} noValidate>
-        <Card className="max-w-3xl gap-6 [--card-spacing:--spacing(6)]">
+        <Card className="max-w-3xl gap-6">
           {isAdmin && (
-            <div className="px-6">
+            <div className="px-(--card-spacing)">
               <Field label={t.fields.borrower} required error={errors.borrowerId} hint={t.loans.borrowerHint}>
                 {(p) => <SelectField {...p} value={borrowerId} onChange={setBorrowerId}
                   options={(userList.data ?? []).map((u) => ({ value: String(u.id), label: `${u.name} (${u.role})` }))} />}
               </Field>
             </div>
           )}
-          <section className="flex flex-col gap-3 px-6">
+          <section className="flex flex-col gap-3 px-(--card-spacing)">
             <h2 className="text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.loans.sectionItems}</h2>
             <LinesEditor mode="loan" lines={lines} onChange={setLines} errors={errors}
               addLabel={t.loans.addLine} />
           </section>
-          <section className="flex flex-col gap-3 border-t px-6 pt-6">
+          <section className="flex flex-col gap-3 border-t px-(--card-spacing) pt-6">
             <h2 className="text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.loans.sectionWhen}</h2>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label={t.fields.loanDate} required error={errors.loanDate}>
@@ -74,7 +74,7 @@ export function LoanForm({ loan }: { loan?: LoanDto }) {
               </Field>
             </div>
           </section>
-          <section className="flex flex-col gap-3 border-t px-6 pt-6">
+          <section className="flex flex-col gap-3 border-t px-(--card-spacing) pt-6">
             <h2 className="text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.loans.sectionWhy}</h2>
             <Field label={t.fields.purpose} required error={errors.purpose}>
               {(p) => <Input {...p} value={purpose} onChange={(e) => setPurpose(e.target.value)} />}
@@ -84,7 +84,7 @@ export function LoanForm({ loan }: { loan?: LoanDto }) {
             </Field>
           </section>
           {errors._form && <p role="alert" className="ezi-field-error mx-6 rounded-lg bg-danger-soft px-3 py-2 text-(length:--text-table) font-(weight:--weight-strong) text-foreground">{errors._form}</p>}
-          <div className="flex flex-wrap justify-end gap-2 border-t px-6 pt-6">
+          <div className="flex flex-wrap justify-end gap-2 border-t px-(--card-spacing) pt-6">
             <Button type="button" variant="outline" disabled={busy} onClick={() => router.back()}>{t.common.cancel}</Button>
             <Button type="button" variant="outline" disabled={busy} onClick={() => void save(false)}>{pending === "draft" ? t.common.saving : t.loans.saveDraft}</Button>
             <Button type="submit" disabled={busy}>{pending === "submit" ? t.common.saving : t.loans.submit}</Button>

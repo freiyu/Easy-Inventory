@@ -88,10 +88,11 @@ export function SegmentedControl({
               // The pill (z-5) paints over the button's card fill and under its content (z-10), so it can slide between them.
               className={cn(
                 "relative inline-flex h-(--control-height) items-center rounded-full border border-border bg-card px-4 text-(length:--text-label) font-(weight:--weight-strong)",
-                on ? "text-card" : "text-heading hover:bg-accent",
+                // Before the pill is measured the active button fills itself, so its light label is always readable.
+                on ? cn("text-card", !box && "bg-heading") : "text-heading hover:bg-accent",
               )}
             >
-              <span className="relative z-10 inline-flex items-center gap-2 transition-colors duration-(--duration-hover) ease-(--ease-out)">
+              <span className={cn("relative z-10 inline-flex items-center gap-2 transition-colors duration-(--duration-hover) ease-(--ease-out)", on && "delay-(--duration-hover)")}>
                 {c.dot && <span className={cn("size-2.5 rounded-full", c.dot)} aria-hidden="true" />}
                 {c.label}
                 {c.count !== undefined && (

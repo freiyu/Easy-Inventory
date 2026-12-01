@@ -67,8 +67,8 @@ function ItemDetail({ item, role }: { item: ItemDto; role: Role }) {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card size="sm" className="gap-4 lg:col-span-2">
-          <h2 className="px-4 text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.items.detailsCard}</h2>
-          <div className="flex flex-col gap-4 px-4 sm:flex-row sm:items-start">
+          <h2 className="px-(--card-spacing) text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.items.detailsCard}</h2>
+          <div className="flex flex-col gap-4 px-(--card-spacing) sm:flex-row sm:items-start">
           <div className="flex w-36 shrink-0 flex-col gap-2 sm:order-2">
             <ItemPhoto id={item.id} name={item.name} version={item.photoVersion} emptyLabel={t.items.photoNone} />
             {qrValue && (
@@ -108,9 +108,9 @@ function ItemDetail({ item, role }: { item: ItemDto; role: Role }) {
 
         <div className="flex flex-col gap-6">
         <Card size="sm" className="gap-4">
-          <h2 className="px-4 text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.items.stockCard}</h2>
+          <h2 className="px-(--card-spacing) text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.items.stockCard}</h2>
           {isAdmin ? (
-            <dl className="flex flex-col gap-3 px-4">
+            <dl className="flex flex-col gap-3 px-(--card-spacing)">
               <div>
                 <dt className="text-(length:--text-table) text-muted-foreground">{t.items.currentStock}</dt>
                 <dd className="tabular text-(length:--text-kpi) font-(weight:--weight-strong)">{formatNumber(item.currentStock ?? 0)} <span className="text-(length:--text-body) font-(weight:--weight-regular) text-muted-foreground">{item.unit}</span></dd>
@@ -120,7 +120,7 @@ function ItemDetail({ item, role }: { item: ItemDto; role: Role }) {
               <Detail label={t.items.availableForLoan}>{formatNumber(item.availableForLoan)}</Detail>
             </dl>
           ) : (
-            <p className="px-4 text-(length:--text-body) text-muted-foreground">{t.items.staffStockNote}</p>
+            <p className="px-(--card-spacing) text-(length:--text-body) text-muted-foreground">{t.items.staffStockNote}</p>
           )}
         </Card>
 
@@ -129,13 +129,13 @@ function ItemDetail({ item, role }: { item: ItemDto; role: Role }) {
 
       {isAdmin && (
         <Card size="sm" className="mt-6 gap-0 overflow-hidden p-0">
-          <h2 className="px-4 py-4 text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.items.movements}</h2>
+          <h2 className="px-5 py-4 sm:px-7 text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.items.movements}</h2>
           {lines.length === 0 ? (
-            <p className="border-t px-4 py-8 text-center text-(length:--text-body) text-muted-foreground">{t.items.movementsEmpty}</p>
+            <p className="border-t px-5 py-8 sm:px-7 text-center text-(length:--text-body) text-muted-foreground">{t.items.movementsEmpty}</p>
           ) : (
             <Table>
               <TableHeader>
-                <TableRow className="hover:bg-muted">
+                <TableRow>
                   <TableHead>{t.items.colDate}</TableHead>
                   <TableHead>{t.items.colType}</TableHead>
                   <TableHead className="text-right">{t.items.colChange}</TableHead>

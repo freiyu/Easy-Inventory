@@ -78,16 +78,16 @@ function AdminView({ data }: { data: AdminDashboard }) {
       </div>
 
       <Card className="gap-0 overflow-hidden p-0">
-        <div className="flex items-center justify-between px-4 py-3">
+        <div className="flex items-center justify-between px-5 py-3 sm:px-7">
           <h2 className="text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.dashboard.needsAttention}</h2>
           <Link href="/items" className="text-(length:--text-label) font-(weight:--weight-strong) text-link hover:underline">{t.dashboard.viewAllItems}</Link>
         </div>
         {attention.length === 0 ? (
-          <p className="border-t px-4 py-8 text-center text-(length:--text-body) text-muted-foreground">{t.dashboard.allGood}</p>
+          <p className="border-t px-5 py-8 sm:px-7 text-center text-(length:--text-body) text-muted-foreground">{t.dashboard.allGood}</p>
         ) : (
           <Table>
             <TableHeader>
-              <TableRow className="hover:bg-muted">
+              <TableRow>
                 <TableHead>{t.dashboard.colItem}</TableHead>
                 <TableHead className="hidden sm:table-cell">{t.dashboard.colCategory}</TableHead>
                 <TableHead className="text-right">{t.dashboard.colStock}</TableHead>
@@ -121,7 +121,7 @@ function StaffView({ data }: { data: StaffDashboard }) {
   return (
     <div className="flex flex-col gap-6">
       {overdueFirst && (
-        <div role="alert" className="flex items-start gap-3 rounded-xl bg-danger-soft px-4 py-3 text-(length:--text-body) text-foreground">
+        <div role="alert" className="flex items-start gap-3 rounded-xl bg-danger-soft px-5 py-3 sm:px-7 text-(length:--text-body) text-foreground">
           <TriangleAlert className="mt-0.5 size-4 shrink-0 text-danger-icon" aria-hidden="true" />
           <p>{t.dashboard.overdueAlert(overdueFirst.number, overdueFirst.summary, formatDate(overdueFirst.expectedReturnDate), overdueFirst.daysOverdue)}</p>
         </div>
@@ -134,13 +134,13 @@ function StaffView({ data }: { data: StaffDashboard }) {
         <EmptyState title={t.dashboard.noActiveLoans} body={t.dashboard.noActiveLoansBody} action={<Link href="/loans/new" className={buttonVariants()}>{t.dashboard.newRequest}</Link>} />
       ) : (
         <Card className="gap-0 overflow-hidden p-0">
-          <div className="flex items-center justify-between px-4 py-3">
+          <div className="flex items-center justify-between px-5 py-3 sm:px-7">
             <h2 className="text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.dashboard.myActiveLoans}</h2>
             <Link href="/loans" className="text-(length:--text-label) font-(weight:--weight-strong) text-link hover:underline">{t.dashboard.viewMyLoans}</Link>
           </div>
           <Table>
             <TableHeader>
-              <TableRow className="hover:bg-muted">
+              <TableRow>
                 <TableHead>{t.dashboard.colLoan}</TableHead>
                 <TableHead>{t.dashboard.colItems}</TableHead>
                 <TableHead className="hidden sm:table-cell">{t.dashboard.colDue}</TableHead>

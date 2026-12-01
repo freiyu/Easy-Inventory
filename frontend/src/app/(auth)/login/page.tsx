@@ -44,12 +44,12 @@ export default function LoginPage() {
   };
 
   return (
-    <Card className="gap-6 [--card-spacing:--spacing(6)]">
-      <div className="px-6">
+    <Card className="gap-6">
+      <div className="px-(--card-spacing)">
         <h1 className="text-(length:--text-title) leading-tight font-(weight:--weight-strong)">{t.auth.signInTitle}</h1>
         <p className="mt-1 text-(length:--text-body) text-muted-foreground">{t.auth.signInIntro}</p>
       </div>
-      <form onSubmit={submit} noValidate className="flex flex-col gap-4 px-6">
+      <form onSubmit={submit} noValidate className="flex flex-col gap-4 px-(--card-spacing)">
         <Field label={t.fields.email} required error={errors.email}>
           {(p) => (
             <Input {...p} type="email" autoComplete="username" value={values.email}

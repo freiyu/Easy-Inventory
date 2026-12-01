@@ -13,9 +13,9 @@ const buttonVariants = cva(
         secondary:
           "border-border bg-card text-heading hover:bg-accent aria-expanded:bg-accent",
         ghost:
-          "border-transparent hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
+          "border-transparent hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground",
         destructive:
-          "border-danger-icon bg-danger-soft font-(weight:--weight-bold) text-danger-icon hover:bg-destructive hover:text-destructive-foreground active:bg-destructive-active active:text-destructive-foreground",
+          "border-danger-icon bg-danger-soft font-(weight:--weight-bold) text-danger-icon hover:bg-destructive-hover hover:text-destructive-foreground active:bg-destructive-active active:text-destructive-foreground",
         link: "border-transparent text-link underline-offset-4 hover:underline",
       },
       size: {
@@ -27,7 +27,7 @@ const buttonVariants = cva(
         icon: "size-(--control-height)",
         "icon-xs":
           "size-7 rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-lg [&_svg:not([class*='size-'])]:size-3",
-        "icon-sm": "h-(--control-height) w-9",
+        "icon-sm": "size-(--control-height)",
         "icon-lg": "size-(--auth-input-height)",
       },
     },

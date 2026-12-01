@@ -18,8 +18,8 @@ export default function ProfilePage() {
       <PageHeader title={t.profile.title} description={t.profile.description} />
       <div className="grid max-w-4xl gap-6 md:grid-cols-2">
         <Card size="sm" className="h-fit gap-4">
-          <h2 className="px-4 text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.profile.account}</h2>
-          <dl className="flex flex-col gap-4 px-4">
+          <h2 className="px-(--card-spacing) text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.profile.account}</h2>
+          <dl className="flex flex-col gap-4 px-(--card-spacing)">
             {[[t.fields.fullName, user.name], [t.fields.email, user.email]].map(([k, v]) => (
               <div key={k}><dt className="text-(length:--text-table) text-muted-foreground">{k}</dt><dd className="text-(length:--text-body) font-(weight:--weight-strong)">{v}</dd></div>
             ))}
@@ -28,11 +28,11 @@ export default function ProfilePage() {
           </dl>
         </Card>
         <Card size="sm" className="gap-4">
-          <div className="px-4">
+          <div className="px-(--card-spacing)">
             <h2 className="text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.profile.passwordCard}</h2>
             <p className="mt-1 text-(length:--text-body) text-muted-foreground">{t.profile.passwordBody}</p>
           </div>
-          <div className="px-4"><PasswordForm key={formKey} onDone={() => setFormKey((k) => k + 1)} /></div>
+          <div className="px-(--card-spacing)"><PasswordForm key={formKey} onDone={() => setFormKey((k) => k + 1)} /></div>
         </Card>
       </div>
     </>

@@ -91,13 +91,13 @@ function LoanDetail({ loan, userId, userName, isAdmin }: { loan: LoanDto; userId
       />
 
       {isAdmin && loan.status === "Pending Approval" && own && (
-        <p role="note" className="mb-6 flex items-start gap-2 rounded-lg bg-warning-soft px-4 py-3 text-(length:--text-body) text-foreground">
+        <p role="note" className="mb-6 flex items-start gap-2 rounded-lg bg-warning-soft px-5 py-3 sm:px-7 text-(length:--text-body) text-foreground">
           <CircleAlert className="mt-0.5 size-5 shrink-0 text-warning-icon" aria-hidden="true" />
           {t.loans.ownRequest}
         </p>
       )}
       {status === "Overdue" && (
-        <p role="note" className="mb-6 flex items-start gap-2 rounded-lg bg-danger-soft px-4 py-3 text-(length:--text-body) text-foreground">
+        <p role="note" className="mb-6 flex items-start gap-2 rounded-lg bg-danger-soft px-5 py-3 sm:px-7 text-(length:--text-body) text-foreground">
           <CircleAlert className="mt-0.5 size-5 shrink-0 text-danger-icon" aria-hidden="true" />
           {t.loans.overdueNote(loan.daysOverdue)}
         </p>
@@ -106,8 +106,8 @@ function LoanDetail({ loan, userId, userName, isAdmin }: { loan: LoanDto; userId
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
           <Card size="sm" className="gap-4">
-            <h2 className="px-4 text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.loans.detailTitle}</h2>
-            <dl className="grid gap-x-6 gap-y-4 px-4 sm:grid-cols-2">
+            <h2 className="px-(--card-spacing) text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.loans.detailTitle}</h2>
+            <dl className="grid gap-x-6 gap-y-4 px-(--card-spacing) sm:grid-cols-2">
               <Detail label={t.loans.borrower}>{loan.borrowerName}</Detail>
               <Detail label={t.loans.requestedOn}>{formatDateTime(loan.createdAt)}</Detail>
               <Detail label={t.loans.loanDate}>{formatDate(loan.loanDate)}</Detail>
@@ -124,10 +124,10 @@ function LoanDetail({ loan, userId, userName, isAdmin }: { loan: LoanDto; userId
           </Card>
 
           <Card size="sm" className="gap-0 overflow-hidden p-0">
-            <h2 className="px-4 py-4 text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.loans.itemsCard}</h2>
+            <h2 className="px-5 py-4 sm:px-7 text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.loans.itemsCard}</h2>
             <Table>
               <TableHeader>
-                <TableRow className="hover:bg-muted">
+                <TableRow>
                   <TableHead>{t.loans.colItem}</TableHead>
                   <TableHead className="text-right">{t.loans.colQty}</TableHead>
                   {isAdmin && <TableHead className="text-right">{t.loans.colStockNow}</TableHead>}
@@ -151,7 +151,7 @@ function LoanDetail({ loan, userId, userName, isAdmin }: { loan: LoanDto; userId
         <div className="flex flex-col gap-6">
           <Progress loan={loan} who={loan.borrowerName} />
           {can("approve") && (
-            <p className="flex items-start gap-2 rounded-lg bg-info-soft px-4 py-3 text-(length:--text-body) text-foreground">
+            <p className="flex items-start gap-2 rounded-lg bg-info-soft px-5 py-3 sm:px-7 text-(length:--text-body) text-foreground">
               <Info className="mt-0.5 size-5 shrink-0 text-info-icon" aria-hidden="true" />
               {t.loans.approveInfo(totalQty)}
             </p>
@@ -186,7 +186,7 @@ function LoanDetail({ loan, userId, userName, isAdmin }: { loan: LoanDto; userId
             return r;
           }}
         >
-          <ul className="rounded-lg bg-muted px-4 py-3 text-(length:--text-body)">
+          <ul className="rounded-lg bg-muted px-5 py-3 sm:px-7 text-(length:--text-body)">
             {loan.lines.map((l) => <li key={l.itemId}>{l.itemName} × {l.quantity}</li>)}
           </ul>
         </ConfirmDialog>
@@ -270,8 +270,8 @@ function Progress({ loan, who }: { loan: LoanDto; who: string }) {
 
   return (
     <Card size="sm" className="gap-4">
-      <h2 className="px-4 text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.loans.progress}</h2>
-      <ol className="flex flex-col gap-4 px-4">
+      <h2 className="px-(--card-spacing) text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.loans.progress}</h2>
+      <ol className="flex flex-col gap-4 px-(--card-spacing)">
         {steps.map((s, i) => {
           const isDone = done(i) || (loan.status === "Completed" && i === 3);
           const current = !closed && !isDone && step === i;

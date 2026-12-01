@@ -79,13 +79,13 @@ function PurchaseDetail({ request, userId, isAdmin }: { request: PurchaseDto; us
       />
 
       {isAdmin && request.status === "Pending Approval" && own && (
-        <p role="note" className="mb-6 flex items-start gap-2 rounded-lg bg-warning-soft px-4 py-3 text-(length:--text-body) text-foreground">
+        <p role="note" className="mb-6 flex items-start gap-2 rounded-lg bg-warning-soft px-5 py-3 sm:px-7 text-(length:--text-body) text-foreground">
           <CircleAlert className="mt-0.5 size-5 shrink-0 text-warning-icon" aria-hidden="true" />
           {t.purchases.ownRequest}
         </p>
       )}
       {isAdmin && request.receiptVoided && (
-        <p role="note" className="mb-6 flex items-start gap-2 rounded-lg bg-warning-soft px-4 py-3 text-(length:--text-body) text-foreground">
+        <p role="note" className="mb-6 flex items-start gap-2 rounded-lg bg-warning-soft px-5 py-3 sm:px-7 text-(length:--text-body) text-foreground">
           <CircleAlert className="mt-0.5 size-5 shrink-0 text-warning-icon" aria-hidden="true" />
           {t.purchases.receiptVoided}
         </p>
@@ -94,8 +94,8 @@ function PurchaseDetail({ request, userId, isAdmin }: { request: PurchaseDto; us
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
           <Card size="sm" className="gap-4">
-            <h2 className="px-4 text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.purchases.detailTitle}</h2>
-            <dl className="grid gap-x-6 gap-y-4 px-4 sm:grid-cols-2">
+            <h2 className="px-(--card-spacing) text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.purchases.detailTitle}</h2>
+            <dl className="grid gap-x-6 gap-y-4 px-(--card-spacing) sm:grid-cols-2">
               <Detail label={t.fields.requester}>{request.requesterName}</Detail>
               <Detail label={t.purchases.createdOn}>{formatDateTime(request.createdAt)}</Detail>
               <Detail label={t.purchases.neededBy}>{formatDate(request.neededBy)}</Detail>
@@ -114,10 +114,10 @@ function PurchaseDetail({ request, userId, isAdmin }: { request: PurchaseDto; us
           </Card>
 
           <Card size="sm" className="gap-0 overflow-hidden p-0">
-            <h2 className="px-4 py-4 text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.purchases.itemsCard}</h2>
+            <h2 className="px-5 py-4 sm:px-7 text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.purchases.itemsCard}</h2>
             <Table>
               <TableHeader>
-                <TableRow className="hover:bg-muted">
+                <TableRow>
                   <TableHead>{t.purchases.colItem}</TableHead>
                   <TableHead className="text-right">{t.purchases.colQty}</TableHead>
                   {isAdmin && <TableHead className="text-right">{t.purchases.colStockNow}</TableHead>}
@@ -151,7 +151,7 @@ function PurchaseDetail({ request, userId, isAdmin }: { request: PurchaseDto; us
         <div className="flex flex-col gap-6">
           <Progress request={request} who={request.requesterName} />
           {can("approve") && (
-            <p className="flex items-start gap-2 rounded-lg bg-info-soft px-4 py-3 text-(length:--text-body) text-foreground">
+            <p className="flex items-start gap-2 rounded-lg bg-info-soft px-5 py-3 sm:px-7 text-(length:--text-body) text-foreground">
               <Info className="mt-0.5 size-5 shrink-0 text-info-icon" aria-hidden="true" />
               {t.purchases.approveInfo}
             </p>
@@ -245,7 +245,7 @@ function ReceiveDialog({ request, onClose }: { request: PurchaseDto; onClose: ()
         </Field>
       </div>
       {hasNew && (
-        <p className="flex items-start gap-2 rounded-lg bg-info-soft px-4 py-3 text-(length:--text-body) text-foreground">
+        <p className="flex items-start gap-2 rounded-lg bg-info-soft px-5 py-3 sm:px-7 text-(length:--text-body) text-foreground">
           <Info className="mt-0.5 size-5 shrink-0 text-info-icon" aria-hidden="true" />
           {t.purchases.receiveNewItemsNote}
         </p>
@@ -265,7 +265,7 @@ function ReceiveDialog({ request, onClose }: { request: PurchaseDto; onClose: ()
           </div>
         </fieldset>
       ))}
-      <p className="flex justify-between rounded-lg bg-muted px-4 py-3 text-(length:--text-body)">
+      <p className="flex justify-between rounded-lg bg-muted px-5 py-3 sm:px-7 text-(length:--text-body)">
         <span className="text-muted-foreground">{t.purchases.receiveTotal}</span>
         <span className="tabular font-(weight:--weight-strong)">{formatIDR(total)}</span>
       </p>
@@ -290,8 +290,8 @@ function Progress({ request, who }: { request: PurchaseDto; who: string }) {
 
   return (
     <Card size="sm" className="gap-4">
-      <h2 className="px-4 text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.purchases.progress}</h2>
-      <ol className="flex flex-col gap-4 px-4">
+      <h2 className="px-(--card-spacing) text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{t.purchases.progress}</h2>
+      <ol className="flex flex-col gap-4 px-(--card-spacing)">
         {steps.map((s, i) => {
           const isDone = done(i);
           const current = !closed && !isDone && step === i;

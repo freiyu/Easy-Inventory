@@ -22,12 +22,12 @@ export default function ChangePasswordPage() {
 
   if (!mounted || !user?.mustChangePassword) return null;
   return (
-    <Card className="gap-6 [--card-spacing:--spacing(6)]">
-      <div className="px-6">
+    <Card className="gap-6">
+      <div className="px-(--card-spacing)">
         <h1 className="text-(length:--text-title) leading-tight font-(weight:--weight-strong)">{t.auth.changeTitle}</h1>
         <p className="mt-1 text-(length:--text-body) text-muted-foreground">{t.auth.changeForcedBody}</p>
       </div>
-      <div className="px-6">
+      <div className="px-(--card-spacing)">
         <PasswordForm forced onDone={() => router.replace("/dashboard")} />
       </div>
     </Card>

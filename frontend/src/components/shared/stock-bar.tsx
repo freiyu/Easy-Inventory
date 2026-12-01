@@ -14,7 +14,7 @@ export function StockBar({ stock, minimum, status, className }: { stock: number;
     <span className={cn("relative block h-4 w-32", className)} aria-hidden="true">
       <span className="absolute inset-x-0 top-1 h-2 rounded-full bg-muted" />
       {width > 0 && <span className={cn("absolute top-1 left-0 h-2 min-w-2 rounded-full", fills[status])} style={{ width: `${width}%` }} />}
-      <span className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 rounded-full bg-heading" />
+      {minimum > 0 && <span className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 rounded-full bg-heading" />}
     </span>
   );
 }

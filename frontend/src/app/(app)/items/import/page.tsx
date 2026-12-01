@@ -98,12 +98,12 @@ export default function ImportItemsPage() {
       <PageHeader title={c.title} description={c.desc} crumbs={[{ label: t.nav.items, href: "/items" }, { label: c.crumb }]} />
       <div className="flex flex-col gap-6">
         <Card size="sm" className="gap-4">
-          <div className="flex flex-col gap-1 px-4">
+          <div className="flex flex-col gap-1 px-(--card-spacing)">
             <h2 className="text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{c.howTitle}</h2>
             <p className="text-(length:--text-body) text-muted-foreground">{c.howBody}</p>
             <p className="text-(length:--text-table) text-muted-foreground">{c.required}</p>
           </div>
-          <div className="px-4">
+          <div className="px-(--card-spacing)">
             <Button type="button" variant="outline" onClick={downloadTemplate}>
               <Download className="size-4" aria-hidden="true" />
               {c.template}
@@ -112,8 +112,8 @@ export default function ImportItemsPage() {
         </Card>
 
         <Card size="sm" className="gap-4">
-          <h2 className="px-4 text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{c.chooseTitle}</h2>
-          <div className="flex flex-col gap-3 px-4">
+          <h2 className="px-(--card-spacing) text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{c.chooseTitle}</h2>
+          <div className="flex flex-col gap-3 px-(--card-spacing)">
             <Field label={c.fileLabel} error={error}>
               {(p) => <Input {...p} ref={input} type="file" accept=".csv,text/csv" disabled={busy !== null || done} onChange={choose} className="max-w-md" />}
             </Field>
@@ -122,44 +122,44 @@ export default function ImportItemsPage() {
         </Card>
 
         {report && (
-          <Card size="sm" className="gap-4 overflow-hidden">
-            <div className="flex flex-col gap-3 px-4">
-              <h2 className="text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{c.previewTitle}</h2>
-              <p role="status" className="flex flex-wrap items-center gap-2 text-(length:--text-body)">
-                {done
-                  ? <StatusBadge tone="success" icon={CircleCheck}>{c.done(report.created)}</StatusBadge>
-                  : <StatusBadge tone="success" icon={CircleCheck}>{c.summaryReady(report.ready)}</StatusBadge>}
-                <StatusBadge tone="neutral" icon={SkipForward}>{c.summarySkipped(report.skipped)}</StatusBadge>
-                <StatusBadge tone="danger" icon={CircleX}>{c.summaryErrors(report.errors)}</StatusBadge>
-              </p>
-              {report.newCategories.length + report.newSubcategories.length > 0 && (
-                <div className="flex flex-col gap-1 text-(length:--text-table)">
-                  <StatusBadge tone="neutral" icon={FolderPlus}>{c.newGroups(report.newCategories.length, report.newSubcategories.length)}</StatusBadge>
-                  <p className="text-muted-foreground">
-                    {c.newGroupsList(done)}{" "}
-                    {[...report.newCategories, ...report.newSubcategories].map((g) => `${g.name} (${g.code})`).join(", ")}
-                  </p>
-                </div>
-              )}
-              <p className="text-(length:--text-table) text-muted-foreground">{c.backupNote}</p>
-            </div>
-            <div className="px-4">
-              <DataTable
-                rows={report.rows.slice((page - 1) * pageSize, page * pageSize)}
-                meta={{ page, pageSize, total: report.rows.length }}
-                sort="line:asc"
-                onSortChange={() => {}}
-                onPageChange={setPage}
-                onPageSizeChange={(n) => { setPageSize(n); setPage(1); }}
-                columns={columns}
-                rowKey={(r) => r.line}
-                rowLabel={(r) => r.name}
-                empty={null}
-                caption={c.caption}
-                minWidth="720px"
-              />
-            </div>
-            <div className="flex flex-wrap justify-end gap-2 px-4">
+          <div className="flex flex-col gap-(--panel-gap)">
+            <Card size="sm" className="gap-4">
+              <div className="flex flex-col gap-3 px-(--card-spacing)">
+                <h2 className="text-(length:--text-section) leading-tight font-(weight:--weight-strong)">{c.previewTitle}</h2>
+                <p role="status" className="flex flex-wrap items-center gap-2 text-(length:--text-body)">
+                  {done
+                    ? <StatusBadge tone="success" icon={CircleCheck}>{c.done(report.created)}</StatusBadge>
+                    : <StatusBadge tone="success" icon={CircleCheck}>{c.summaryReady(report.ready)}</StatusBadge>}
+                  <StatusBadge tone="neutral" icon={SkipForward}>{c.summarySkipped(report.skipped)}</StatusBadge>
+                  <StatusBadge tone="danger" icon={CircleX}>{c.summaryErrors(report.errors)}</StatusBadge>
+                </p>
+                {report.newCategories.length + report.newSubcategories.length > 0 && (
+                  <div className="flex flex-col gap-1 text-(length:--text-table)">
+                    <StatusBadge tone="neutral" icon={FolderPlus}>{c.newGroups(report.newCategories.length, report.newSubcategories.length)}</StatusBadge>
+                    <p className="text-muted-foreground">
+                      {c.newGroupsList(done)}{" "}
+                      {[...report.newCategories, ...report.newSubcategories].map((g) => `${g.name} (${g.code})`).join(", ")}
+                    </p>
+                  </div>
+                )}
+                <p className="text-(length:--text-table) text-muted-foreground">{c.backupNote}</p>
+              </div>
+            </Card>
+            <DataTable
+              rows={report.rows.slice((page - 1) * pageSize, page * pageSize)}
+              meta={{ page, pageSize, total: report.rows.length }}
+              sort="line:asc"
+              onSortChange={() => {}}
+              onPageChange={setPage}
+              onPageSizeChange={(n) => { setPageSize(n); setPage(1); }}
+              columns={columns}
+              rowKey={(r) => r.line}
+              rowLabel={(r) => r.name}
+              empty={null}
+              caption={c.caption}
+              minWidth="720px"
+            />
+            <div className="flex flex-wrap justify-end gap-2">
               {done ? (
                 <Link href="/items" className={buttonVariants()}>{c.backToItems}</Link>
               ) : (
@@ -171,7 +171,7 @@ export default function ImportItemsPage() {
                 </>
               )}
             </div>
-          </Card>
+          </div>
         )}
       </div>
     </>
