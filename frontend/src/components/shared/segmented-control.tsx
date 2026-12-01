@@ -8,6 +8,8 @@ export interface Chip {
   value: string;
   label: string;
   count?: number;
+  /** Status colour of a small dot before the label, a Tailwind background class. The label still names the status. */
+  dot?: string;
 }
 
 interface PillBox { x: number; y: number; w: number; h: number }
@@ -65,13 +67,13 @@ export function SegmentedControl({
         ref={root}
         role="group"
         aria-label={label}
-        className="relative hidden w-fit flex-wrap gap-0.5 rounded-lg bg-muted p-0.5 sm:flex"
+        className="relative isolate hidden w-fit flex-wrap gap-2 sm:flex"
       >
         {box && (
           <span
             aria-hidden="true"
             data-ready={ready}
-            className="ezi-pill pointer-events-none absolute top-0 left-0 rounded-md border border-border bg-background"
+            className="ezi-pill pointer-events-none absolute top-0 left-0 z-5 rounded-full bg-heading"
             style={{ translate: `${box.x}px ${box.y}px`, width: box.w, height: box.h }}
           />
         )}
@@ -83,15 +85,19 @@ export function SegmentedControl({
               type="button"
               aria-pressed={on}
               onClick={() => onChange(c.value)}
+              // The pill (z-5) paints over the button's card fill and under its content (z-10), so it can slide between them.
               className={cn(
-                "relative inline-flex h-8 items-center gap-2 rounded-md px-3 text-(length:--text-label) font-(weight:--weight-strong) transition-colors duration-(--duration-hover) ease-(--ease-out) focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-                on ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+                "relative inline-flex h-(--control-height) items-center rounded-full border border-border bg-card px-4 text-(length:--text-label) font-(weight:--weight-strong)",
+                on ? "text-card" : "text-heading hover:bg-accent",
               )}
             >
-              {c.label}
-              {c.count !== undefined && (
-                <span className={cn("tabular rounded-full px-1.5 text-(length:--text-table) font-(weight:--weight-regular) text-foreground", on ? "bg-muted" : "bg-accent")}>{c.count}</span>
-              )}
+              <span className="relative z-10 inline-flex items-center gap-2 transition-colors duration-(--duration-hover) ease-(--ease-out)">
+                {c.dot && <span className={cn("size-2.5 rounded-full", c.dot)} aria-hidden="true" />}
+                {c.label}
+                {c.count !== undefined && (
+                  <span className={cn("tabular text-(length:--text-meta) font-(weight:--weight-regular)", !on && "text-muted-foreground")}>{c.count}</span>
+                )}
+              </span>
             </button>
           );
         })}

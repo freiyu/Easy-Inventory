@@ -375,6 +375,13 @@
   }
 }
 
+/* Keyboard focus, one style everywhere: a 2 px ring-colour outline, 2 px away. Unlayered, so it wins over
+   `outline-none` utilities. Menu and list options show focus with their background instead. */
+:focus-visible:not([role^="menuitem"], [role="option"], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [tabindex="-1"]) {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
 /* Press and hover (PRD_REDESIGN.md 10.4): colours 120 ms, press scale 140 ms, all strong ease-out.
    box-shadow is left out on purpose: the focus ring appears instantly. */
 @utility ezi-press {

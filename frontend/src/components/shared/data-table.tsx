@@ -90,111 +90,113 @@ export function DataTable<T>({
 
   return (
     <div className={cn("flex flex-col gap-3", busy && "opacity-60 transition-opacity duration-(--duration-hover) ease-(--ease-out)")} aria-busy={busy}>
-      {(columnsKey || toolbar) && (
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          {toolbar}
-          {columnsKey && <ColumnPicker columns={allColumns} hidden={hidden} onChange={setHidden} />}
-        </div>
-      )}
-      <Card className="hidden gap-0 overflow-hidden p-0 md:flex">
-        <Table style={minWidth ? { minWidth } : undefined}>
-          <caption className="sr-only">{caption}</caption>
-          <TableHeader>
-            <TableRow className="hover:bg-muted">
-              {columns.map((c) => (
-                <TableHead
-                  key={c.id}
-                  className={cn(c.numeric && "text-right", c.className)}
-                  aria-sort={sortField === c.id ? (sortDir === "asc" ? "ascending" : "descending") : undefined}
-                >
-                  {c.sortable ? (
-                    <button
-                      type="button"
-                      onClick={() => toggleSort(c.id)}
-                      aria-label={t.common.sortBy(c.header)}
-                      className={cn("inline-flex items-center gap-1 rounded-sm transition-colors duration-(--duration-hover) ease-(--ease-out) hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none", c.numeric && "flex-row-reverse")}
-                    >
-                      {c.header}
-                      {sortField === c.id ? (sortDir === "asc" ? <ArrowUp className="size-4" aria-hidden="true" /> : <ArrowDown className="size-4" aria-hidden="true" />) : <ChevronsUpDown className="size-4 text-muted-foreground" aria-hidden="true" />}
-                    </button>
-                  ) : c.header}
-                </TableHead>
-              ))}
-              {actions && <TableHead className="w-12"><span className="sr-only">{t.common.actions}</span></TableHead>}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((row) => (
-              <TableRow key={rowKey(row)}>
-                {columns.map((c) => (
-                  <TableCell key={c.id} className={cn(c.numeric && "tabular text-right", c.className)}>{c.cell(row)}</TableCell>
-                ))}
-                {actions && (
-                  <TableCell className="w-12 py-1"><RowMenu label={rowLabel(row)} actions={actions(row)} /></TableCell>
-                )}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </Card>
-
-      <ul className="flex flex-col gap-3 md:hidden" aria-label={caption}>
-        {rows.map((row) => {
-          const first = columns.find((c) => c.primary) ?? columns[0];
-          const rest = columns.filter((c) => c !== first);
-          return (
-            <li key={rowKey(row)}>
-              <Card className="gap-3">
-                <div className="flex items-start justify-between gap-2 px-4">
-                  <div className="min-w-0 font-(weight:--weight-strong) text-foreground">{first.cell(row)}</div>
-                  {actions && <RowMenu label={rowLabel(row)} actions={actions(row)} />}
-                </div>
-                <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 px-4 text-(length:--text-table)">
-                  {rest.filter((c) => !c.hideOnMobile).map((c) => (
-                    <div key={c.id} className="col-span-2 grid grid-cols-subgrid items-center">
-                      <dt className="text-muted-foreground">{c.header}</dt>
-                      <dd className={cn("min-w-0 text-right text-foreground", c.numeric && "tabular")}>{c.cell(row)}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </Card>
-            </li>
-          );
-        })}
-      </ul>
-
-      <div className="flex flex-col items-center justify-between gap-3 text-(length:--text-table) text-muted-foreground sm:flex-row">
-        <p aria-live="polite">{t.common.showing(start + 1, Math.min(start + pageSize, total), total)}</p>
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          <div className="flex items-center gap-2">
-            <span aria-hidden="true">{t.common.rowsPerPage}</span>
-            <SelectField
-              size="sm"
-              className="w-20"
-              value={String(pageSize)}
-              onChange={(v) => onPageSizeChange(Number(v))}
-              options={PAGE_SIZES.map((n) => ({ value: String(n), label: String(n) }))}
-              aria-label={t.common.rowsPerPage}
-            />
+      <Card className="gap-0 pt-2 pb-1">
+        {(columnsKey || toolbar) && (
+          <div className="flex flex-wrap items-center justify-end gap-2 px-3 py-2 sm:px-5">
+            {toolbar}
+            {columnsKey && <ColumnPicker columns={allColumns} hidden={hidden} onChange={setHidden} />}
           </div>
-          <nav className="flex items-center gap-1" aria-label={t.nav.pagination}>
-            <Button variant="outline" size="sm" disabled={current === 1} onClick={() => onPageChange(current - 1)}>{t.common.previous}</Button>
-            {pages.map((p, i) => (
-              <span key={p} className="flex items-center gap-1">
-                {i > 0 && p - pages[i - 1] > 1 && <span aria-hidden="true">…</span>}
-                <Button
-                  variant={p === current ? "default" : "outline"}
-                  size="sm"
-                  aria-current={p === current ? "page" : undefined}
-                  aria-label={t.common.page(p)}
-                  onClick={() => onPageChange(p)}
-                >{p}</Button>
-              </span>
-            ))}
-            <Button variant="outline" size="sm" disabled={current === pageCount} onClick={() => onPageChange(current + 1)}>{t.common.next}</Button>
-          </nav>
+        )}
+        <div className="hidden md:block">
+          <Table style={minWidth ? { minWidth } : undefined}>
+            <caption className="sr-only">{caption}</caption>
+            <TableHeader>
+              <TableRow className="h-(--table-header-height) hover:bg-transparent">
+                {columns.map((c) => (
+                  <TableHead
+                    key={c.id}
+                    className={cn(c.numeric && "text-right", c.className)}
+                    aria-sort={sortField === c.id ? (sortDir === "asc" ? "ascending" : "descending") : undefined}
+                  >
+                    {c.sortable ? (
+                      <button
+                        type="button"
+                        onClick={() => toggleSort(c.id)}
+                        aria-label={t.common.sortBy(c.header)}
+                        className={cn("inline-flex items-center gap-1 rounded-sm transition-colors duration-(--duration-hover) ease-(--ease-out) hover:text-foreground", c.numeric && "flex-row-reverse")}
+                      >
+                        {c.header}
+                        {sortField === c.id ? (sortDir === "asc" ? <ArrowUp className="size-4" aria-hidden="true" /> : <ArrowDown className="size-4" aria-hidden="true" />) : <ChevronsUpDown className="size-4 text-muted-foreground" aria-hidden="true" />}
+                      </button>
+                    ) : c.header}
+                  </TableHead>
+                ))}
+                {actions && <TableHead className="w-12"><span className="sr-only">{t.common.actions}</span></TableHead>}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((row) => (
+                <TableRow key={rowKey(row)}>
+                  {columns.map((c) => (
+                    <TableCell key={c.id} className={cn(c.numeric && "tabular text-right", c.className)}>{c.cell(row)}</TableCell>
+                  ))}
+                  {actions && (
+                    <TableCell className="w-12 py-1"><RowMenu label={rowLabel(row)} actions={actions(row)} /></TableCell>
+                  )}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </div>
-      </div>
+
+        <ul className="flex flex-col divide-y border-t md:hidden" aria-label={caption}>
+          {rows.map((row) => {
+            const first = columns.find((c) => c.primary) ?? columns[0];
+            const rest = columns.filter((c) => c !== first);
+            return (
+              <li key={rowKey(row)}>
+                <div className="flex flex-col gap-2.5 py-3.5">
+                  <div className="flex items-start justify-between gap-2 px-5">
+                    <div className="min-w-0 font-(weight:--weight-bold) text-heading">{first.cell(row)}</div>
+                    {actions && <RowMenu label={rowLabel(row)} actions={actions(row)} />}
+                  </div>
+                  <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 px-5 text-(length:--text-table)">
+                    {rest.filter((c) => !c.hideOnMobile).map((c) => (
+                      <div key={c.id} className="col-span-2 grid grid-cols-subgrid items-center">
+                        <dt className="text-muted-foreground">{c.header}</dt>
+                        <dd className={cn("min-w-0 text-right text-foreground", c.numeric && "tabular")}>{c.cell(row)}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+
+        <div className="flex flex-col items-center justify-between gap-3 border-t px-5 py-3.5 text-(length:--text-table) text-muted-foreground sm:flex-row sm:px-7">
+          <p aria-live="polite">{t.common.showing(start + 1, Math.min(start + pageSize, total), total)}</p>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <div className="flex items-center gap-2">
+              <span aria-hidden="true">{t.common.rowsPerPage}</span>
+              <SelectField
+                size="sm"
+                className="w-20"
+                value={String(pageSize)}
+                onChange={(v) => onPageSizeChange(Number(v))}
+                options={PAGE_SIZES.map((n) => ({ value: String(n), label: String(n) }))}
+                aria-label={t.common.rowsPerPage}
+              />
+            </div>
+            <nav className="flex flex-wrap items-center justify-center gap-2" aria-label={t.nav.pagination}>
+              <Button variant="outline" size="sm" disabled={current === 1} onClick={() => onPageChange(current - 1)}>{t.common.previous}</Button>
+              {pages.map((p, i) => (
+                <span key={p} className="flex items-center gap-1">
+                  {i > 0 && p - pages[i - 1] > 1 && <span aria-hidden="true">…</span>}
+                  <Button
+                    variant={p === current ? "default" : "outline"}
+                    size="sm"
+                    aria-current={p === current ? "page" : undefined}
+                    aria-label={t.common.page(p)}
+                    onClick={() => onPageChange(p)}
+                  >{p}</Button>
+                </span>
+              ))}
+              <Button variant="outline" size="sm" disabled={current === pageCount} onClick={() => onPageChange(current + 1)}>{t.common.next}</Button>
+            </nav>
+          </div>
+        </div>
+      </Card>
     </div>
   );
 }

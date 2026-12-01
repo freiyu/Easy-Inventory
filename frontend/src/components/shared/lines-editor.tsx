@@ -68,7 +68,7 @@ export function LinesEditor({
         const item = line.item;
         const total = parseInt0(line.quantity) * parseInt0(line.unitPrice);
         const remove = (
-          <div className="flex sm:col-span-1 sm:mt-[1.625rem] sm:justify-end">
+          <div className="flex sm:col-span-1 sm:mt-7 sm:justify-end">
             <Button type="button" variant="outline" size="icon" aria-label={`${t.stock.removeLine} ${i + 1}`} disabled={lines.length === 1}
               onClick={() => onChange(lines.filter((l) => l.key !== line.key))}>
               <Trash2 className="size-4" aria-hidden="true" />
@@ -77,7 +77,7 @@ export function LinesEditor({
         );
         if (mode === "purchase") {
           return (
-            <div key={line.key} className={cn("grid gap-3 rounded-lg border bg-muted/40 p-3 sm:grid-cols-12 sm:items-start", rowIn(line.key))}>
+            <div key={line.key} className={cn("grid gap-3 rounded-2xl border bg-muted/40 p-4 sm:grid-cols-12 sm:items-start", rowIn(line.key))}>
               <div className="flex items-center justify-between gap-2 sm:col-span-12">
                 <div role="group" aria-label={t.purchases.lineKind(i + 1)} className="flex gap-2">
                   {([false, true] as const).map((isNew) => {
@@ -89,7 +89,7 @@ export function LinesEditor({
                         aria-pressed={on}
                         onClick={() => update(line.key, { isNew })}
                         className={cn(
-                          "inline-flex h-(--control-height) items-center gap-2 rounded-lg border px-3 text-(length:--text-label) font-(weight:--weight-strong) transition-colors duration-(--duration-hover) ease-(--ease-out) focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                          "inline-flex h-(--control-height) items-center gap-2 rounded-lg border px-3 text-(length:--text-label) font-(weight:--weight-strong) transition-colors duration-(--duration-hover) ease-(--ease-out)",
                           on ? "border-primary bg-info-soft text-foreground" : "border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground",
                         )}
                       >
@@ -136,7 +136,7 @@ export function LinesEditor({
           );
         }
         return (
-          <div key={line.key} className={cn("grid gap-3 rounded-lg border bg-muted/40 p-3 sm:grid-cols-12 sm:items-start", rowIn(line.key))}>
+          <div key={line.key} className={cn("grid gap-3 rounded-2xl border bg-muted/40 p-4 sm:grid-cols-12 sm:items-start", rowIn(line.key))}>
             <Field label={t.fields.item} required error={errors[`lines.${i}.itemId`]} className={mode === "in" ? "sm:col-span-5" : "sm:col-span-7"}>
               {(p) => (
                 <ItemPicker {...p} value={line.itemId} item={item} savedName={line.itemName} exclude={taken(line.key)}

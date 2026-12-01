@@ -70,9 +70,9 @@ export function ItemPicker({
       onOpenChange={setOpen}
     >
       <div className="relative">
-        <Combobox.Input {...aria} render={<Input />} placeholder={isAdmin ? t.stock.searchItem : t.stock.searchItemByName} className={cn("pr-9", className)} />
+        <Combobox.Input {...aria} render={<Input />} placeholder={isAdmin ? t.stock.searchItem : t.stock.searchItemByName} className={cn("pr-11", className)} />
         <Combobox.Trigger aria-label={t.stock.showItems} tabIndex={-1}
-          className="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-muted-foreground outline-none">
+          className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-muted-foreground outline-none">
           <ChevronDownIcon className="size-4" aria-hidden="true" />
         </Combobox.Trigger>
       </div>
@@ -81,7 +81,7 @@ export function ItemPicker({
       )}
       <Combobox.Portal>
         <Combobox.Positioner sideOffset={4} className="isolate z-50">
-          <Combobox.Popup className="ezi-popup max-h-[min(var(--available-height),20rem)] w-(--anchor-width) min-w-56 overflow-y-auto rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-overlay">
+          <Combobox.Popup className="ezi-popup max-h-[min(var(--available-height),20rem)] w-(--anchor-width) min-w-56 overflow-y-auto rounded-2xl border border-border bg-popover p-1.5 text-popover-foreground shadow-overlay">
             <Combobox.Empty className="px-2 py-1.5 text-(length:--text-table) text-muted-foreground empty:hidden">
               {found.status === "error"
                 ? <span role="alert" className="text-danger-icon">{found.error?.message}</span>
@@ -90,9 +90,9 @@ export function ItemPicker({
             <Combobox.List>
               {(i: ItemDto) => (
                 <Combobox.Item key={i.id} value={i}
-                  className="flex cursor-default items-baseline justify-between gap-3 min-h-8 rounded-md px-2 py-1 text-(length:--text-body) outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground">
+                  className="flex cursor-default items-baseline justify-between gap-3 min-h-(--control-height) rounded-lg px-3 py-1 text-(length:--text-body) outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground">
                   <span>{i.name}</span>
-                  {i.code && <span className="tabular shrink-0 text-muted-foreground">{i.code}</span>}
+                  {i.code && <span className="shrink-0 font-mono text-(length:--text-meta) text-muted-foreground">{i.code}</span>}
                 </Combobox.Item>
               )}
             </Combobox.List>

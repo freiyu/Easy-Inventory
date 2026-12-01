@@ -8,14 +8,14 @@ export function SearchBox({
 }: { value: string; onChange: (v: string) => void; placeholder: string; label?: string }) {
   return (
     <div className="relative col-span-2 w-full sm:w-80">
-      <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+      <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
       <Input
         type="search"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         aria-label={label}
-        className="pl-9"
+        className="pl-11"
       />
     </div>
   );

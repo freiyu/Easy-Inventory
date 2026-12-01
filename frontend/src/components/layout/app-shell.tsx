@@ -133,7 +133,7 @@ function Sidebar({ user }: { user: User }) {
                         href={e.href}
                         aria-current={active ? "page" : undefined}
                         className={cn(
-                          "ezi-press relative flex h-(--nav-item-height) items-center gap-3 rounded-lg px-3 text-(length:--text-body) hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                          "ezi-press relative flex h-(--nav-item-height) items-center gap-3 rounded-lg px-3 text-(length:--text-body) hover:bg-accent",
                           active && "bg-sidebar-active hover:bg-sidebar-active",
                         )}
                       >
@@ -174,7 +174,7 @@ function UserMenu({ user }: { user: User }) {
     <div className="shrink-0 border-t border-sidebar-border p-3">
       <DropdownMenu>
         <DropdownMenuTrigger
-          render={<button type="button" aria-label={t.user.accountMenu} className="ezi-press flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" />}
+          render={<button type="button" aria-label={t.user.accountMenu} className="ezi-press flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-accent" />}
         >
           <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-info-soft text-(length:--text-table) font-(weight:--weight-strong) text-foreground" aria-hidden="true">{initials(user.name)}</span>
           <span className="min-w-0 flex-1">

@@ -20,13 +20,14 @@ import { cn } from "@/lib/utils";
 import { t } from "@/lib/strings";
 import type { ActiveStatus, LoanDisplayStatus, PurchaseStatus, Role, StockStatus, StockTxType } from "@/lib/types";
 
-type Tone = "success" | "warning" | "danger" | "info" | "neutral";
+type Tone = "success" | "warning" | "danger" | "info" | "violet" | "neutral";
 
 const tones: Record<Tone, { bg: string; icon: string }> = {
   success: { bg: "bg-success-soft", icon: "text-success-icon" },
   warning: { bg: "bg-warning-soft", icon: "text-warning-icon" },
   danger: { bg: "bg-danger-soft", icon: "text-danger-icon" },
   info: { bg: "bg-info-soft", icon: "text-info-icon" },
+  violet: { bg: "bg-violet-soft", icon: "text-violet" },
   neutral: { bg: "bg-muted", icon: "text-muted-foreground" },
 };
 
@@ -45,7 +46,7 @@ export function StatusBadge({
   return (
     <span
       className={cn(
-        "inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-(length:--text-table) font-(weight:--weight-regular) whitespace-nowrap text-foreground",
+        "inline-flex h-(--badge-height) items-center gap-1.5 rounded-full pr-3 pl-2.5 text-(length:--text-meta) font-(weight:--weight-strong) whitespace-nowrap text-heading",
         tones[tone].bg,
         className,
       )}
@@ -87,7 +88,7 @@ export function LoanBadge({ status }: { status: LoanDisplayStatus }) {
 
 const purchaseTone: Record<PurchaseStatus, [Tone, LucideIcon]> = {
   Draft: ["neutral", FilePen],
-  "Pending Approval": ["info", Clock],
+  "Pending Approval": ["violet", Clock],
   Approved: ["info", CircleCheck],
   Rejected: ["neutral", Ban],
   Received: ["success", CheckCheck],

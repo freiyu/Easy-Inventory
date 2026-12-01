@@ -5,7 +5,7 @@ const QUIET = 4; // modules of empty space each side, the QR minimum
 
 /**
  * QR code as inline SVG (no network, works in static export).
- * Always black on white, also in dark theme: phone cameras need dark modules on a light field.
+ * Always dark on light (--qr-module on --qr-bg), also in dark theme: phone cameras need dark modules on a light field.
  * `label` is the accessible name and is required, so the code is never exposed by default (Staff must not read it).
  * `showText` prints the code under the symbol.
  */
@@ -29,11 +29,11 @@ export function QrCode({
   const total = n + 2 * QUIET;
 
   return (
-    <figure className={cn("m-0 inline-flex flex-col items-center gap-1 rounded-lg bg-white px-2 py-2 text-black", className)}>
+    <figure className={cn("m-0 inline-flex flex-col items-center gap-1 rounded-2xl bg-qr-bg px-2 py-2 text-qr-module", className)}>
       <svg role="img" aria-label={label} viewBox={`0 0 ${total} ${total}`} shapeRendering="crispEdges" className="aspect-square w-full">
         <path d={d} fill="currentColor" />
       </svg>
-      {showText && <figcaption className="tabular text-center break-all text-(length:--text-table)">{value}</figcaption>}
+      {showText && <figcaption className="tabular text-center font-mono font-(weight:--weight-strong) break-all text-(length:--text-meta)">{value}</figcaption>}
     </figure>
   );
 }

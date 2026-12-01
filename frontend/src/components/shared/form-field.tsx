@@ -24,7 +24,7 @@ export function Field({
   const describedBy = [hint ? `${id}-hint` : "", error ? `${id}-error` : ""].filter(Boolean).join(" ") || undefined;
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
-      <Label htmlFor={id} className="text-(length:--text-label) font-(weight:--weight-strong) text-foreground">
+      <Label htmlFor={id} className="text-(length:--text-label) font-(weight:--weight-strong) text-heading">
         {label}
         {required && <span className="text-danger-icon" aria-hidden="true"> *</span>}
       </Label>
@@ -35,7 +35,7 @@ export function Field({
         "aria-required": required || undefined,
       })}
       {hint && !error && <p id={`${id}-hint`} className="text-(length:--text-table) text-muted-foreground">{hint}</p>}
-      {error && <p id={`${id}-error`} role="alert" className="ezi-field-error text-(length:--text-table) font-(weight:--weight-strong) text-danger-icon">{error}</p>}
+      {error && <p id={`${id}-error`} role="alert" className="ezi-field-error text-(length:--text-meta) font-(weight:--weight-strong) text-danger-icon">{error}</p>}
     </div>
   );
 }
