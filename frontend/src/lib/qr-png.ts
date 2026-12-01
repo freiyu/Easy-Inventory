@@ -19,9 +19,9 @@ export function downloadQrPng(value: string, fileName: string, caption?: string)
   canvas.height = side + MARGIN * 2 + (caption ? CAPTION_HEIGHT : 0);
   const ctx = canvas.getContext("2d");
   if (!ctx) return false;
-  ctx.fillStyle = "#fff";
+  ctx.fillStyle = "white"; // print output, not a theme colour: pure black on white scans best
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = "#000";
+  ctx.fillStyle = "black";
   matrix.forEach((row, y) =>
     row.forEach((dark, x) => {
       if (dark) ctx.fillRect(MARGIN + (x + QUIET) * SCALE, MARGIN + (y + QUIET) * SCALE, SCALE, SCALE);

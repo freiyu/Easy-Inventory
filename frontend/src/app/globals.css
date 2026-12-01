@@ -5,7 +5,8 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
   --font-heading: var(--font-sans);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -44,25 +45,44 @@
   --color-sidebar-active: var(--sidebar-active);
   --color-sidebar-active-icon: var(--sidebar-active-icon);
   --color-sidebar-border: var(--sidebar-border);
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 12px;
-  --radius-2xl: 12px;
-  --radius-3xl: 12px;
+  --color-heading: var(--heading);
+  --color-ghost: var(--ghost);
+  --color-violet: var(--violet);
+  --color-violet-soft: var(--violet-soft);
+  --color-fill-safe: var(--fill-safe);
+  --color-fill-low: var(--fill-low);
+  --color-fill-out: var(--fill-out);
+  --color-box-right: var(--box-right);
+  --color-hero: var(--hero);
+  --color-hero-foreground: var(--hero-foreground);
+  --color-hero-muted: var(--hero-muted);
+  --color-hero-line: var(--hero-line);
+  --color-seg-safe: var(--seg-safe);
+  --color-seg-low: var(--seg-low);
+  --color-seg-out: var(--seg-out);
+  --color-qr-bg: var(--qr-bg);
+  --color-qr-module: var(--qr-module);
+  /* sm, md: inner corners. lg: buttons. xl: inputs. 2xl: photo and illustration tiles. 3xl: panels. 4xl: pills. */
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
+  --radius-2xl: 20px;
+  --radius-3xl: 28px;
   --radius-4xl: 9999px;
   /* Motion curves (PRD_REDESIGN.md 10.4). `ease-out` here is the strong curve, not the CSS default. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
-  /* The only shadow (Figma EZI/Elevation/Overlay): menus, dialogs, popovers. */
-  --shadow-overlay: 0 8px 24px 0 rgb(0 0 0 / 0.18);
+  /* The design is flat: depth comes from surface colours, so overlays have no shadow either. */
+  --shadow-overlay: 0 0 #0000;
 }
 
-/* Kanagawa Lotus, variant B (docs/DESIGN.md) */
+/* Kanagawa Lotus (docs/DESIGN.md) */
 :root {
-  --background: #f4f2ec;
+  --background: #e9e7de;
   --foreground: #545464;
+  --heading: #43436c;
   --card: #f4f2ec;
   --card-foreground: #545464;
   --popover: #f4f2ec;
@@ -71,19 +91,20 @@
   --primary-foreground: #ffffff;
   --primary-hover: #445c88;
   --link: #405781;
-  --secondary: #e9e7de;
+  --secondary: #dfddd2;
   --secondary-foreground: #545464;
-  --muted: #e9e7de;
+  --muted: #dfddd2;
   --muted-foreground: #605e52;
   --accent: #dfddd2;
   --accent-foreground: #545464;
-  --destructive: #c84053;
+  --destructive: #98313f;
   --destructive-foreground: #ffffff;
-  --destructive-hover: #b93a4c;
-  --destructive-active: #a93445;
+  --destructive-hover: #872c38;
+  --destructive-active: #772631;
   --border: #d3d1c4;
   --input: #83827a;
   --ring: #4d699b;
+  --ghost: #b9b7aa;
 
   --success-soft: #d3d8c4;
   --success-icon: #4d5f36;
@@ -93,6 +114,22 @@
   --danger-icon: #98313f;
   --info-soft: #d3d7dc;
   --info-icon: #405781;
+  --violet: #624c83;
+  --violet-soft: #dad3e3;
+
+  --fill-safe: #6f894e;
+  --fill-low: #de9800;
+  --fill-out: #c84053;
+  --box-right: #5b6f42;
+  --hero: #3d3d66;
+  --hero-foreground: #faf8f1;
+  --hero-muted: #c9c7dd;
+  --hero-line: #c9c7dd40;
+  --seg-safe: #98bb6c;
+  --seg-low: #e6c384;
+  --seg-out: #ff5d62;
+  --qr-bg: #f8f6ef;
+  --qr-module: #1f1f28;
 
   --sidebar: #e9e7de;
   --sidebar-foreground: #545464;
@@ -103,68 +140,99 @@
   --overlay: color-mix(in srgb, var(--foreground) 30%, transparent);
 }
 
-/* Kanagawa Wave */
+/* Kanagawa Dragon */
 .dark {
-  --background: #1f1f28;
-  --foreground: #dcd7ba;
-  --card: #1f1f28;
-  --card-foreground: #dcd7ba;
-  --popover: #2a2a37;
-  --popover-foreground: #dcd7ba;
+  --background: #181616;
+  --foreground: #c5c9c5;
+  --heading: #dcd7ba;
+  --card: #1d1c19;
+  --card-foreground: #c5c9c5;
+  --popover: #1d1c19;
+  --popover-foreground: #c5c9c5;
   --primary: #7e9cd8;
-  --primary-foreground: #16161d;
+  --primary-foreground: #181616;
   --primary-hover: #8ba7dc;
   --link: #7e9cd8;
-  --secondary: #2a2a37;
-  --secondary-foreground: #dcd7ba;
-  --muted: #2a2a37;
-  --muted-foreground: #a8a493;
-  --accent: #2a2a37;
-  --accent-foreground: #dcd7ba;
+  --secondary: #282727;
+  --secondary-foreground: #c5c9c5;
+  --muted: #282727;
+  --muted-foreground: #a6a69c;
+  --accent: #282727;
+  --accent-foreground: #c5c9c5;
   --destructive: #ff5d62;
-  --destructive-foreground: #16161d;
+  --destructive-foreground: #181616;
   --destructive-hover: #ff7378;
   --destructive-active: #ff898d;
-  --border: #363646;
-  --input: #7a7a8a;
-  --ring: #7fb4ca;
+  --border: #393836;
+  --input: #625e5a;
+  --ring: #7e9cd8;
+  --ghost: #4a4846;
 
-  --success-soft: #323833;
+  --success-soft: #232b1d;
   --success-icon: #98bb6c;
-  --warning-soft: #3f3937;
+  --warning-soft: #33291a;
   --warning-icon: #e6c384;
-  --danger-soft: #432931;
+  --danger-soft: #3a2326;
   --danger-icon: #ff5d62;
-  --info-soft: #2e3344;
+  --info-soft: #1e2433;
   --info-icon: #7e9cd8;
+  --violet: #957fb8;
+  --violet-soft: #2a2433;
 
-  --sidebar: #16161d;
-  --sidebar-foreground: #dcd7ba;
-  --sidebar-active: #2d342b;
+  --fill-safe: #98bb6c;
+  --fill-low: #e6c384;
+  --fill-out: #ff5d62;
+  --box-right: #758f52;
+  --hero: #1e2433;
+  --hero-foreground: #dcd7ba;
+  --hero-muted: #a6a69c;
+  --hero-line: #a6a69c33;
+  --seg-safe: #98bb6c;
+  --seg-low: #e6c384;
+  --seg-out: #ff5d62;
+  --qr-bg: #f8f6ef;
+  --qr-module: #1f1f28;
+
+  --sidebar: #181616;
+  --sidebar-foreground: #c5c9c5;
+  --sidebar-active: #232b1d;
   --sidebar-active-icon: #98bb6c;
-  --sidebar-border: #363646;
-  /* Wave: the page is dimmed with the darkest surface, never lightened with cream text colour. */
+  --sidebar-border: #393836;
+  /* Dragon: the page is dimmed with the darkest surface, never lightened with cream text colour. */
   --overlay: color-mix(in srgb, var(--sidebar) 70%, transparent);
 }
 
 /* Layout, type and motion tokens. Defined once here; components never use raw values (docs/DESIGN.md). */
 :root {
-  --sidebar-width: 224px;
-  --content-max: 960px;
-  --table-row-height: 40px;
-  --table-header-height: 36px;
-  --control-height: 36px;
-  --nav-item-height: 32px;
+  --sidebar-width: 248px;
+  --content-max: 1112px;
+  --table-row-height: 72px;
+  --table-header-height: 40px;
+  --control-height: 44px;
+  --input-height: 48px;
+  --auth-input-height: 52px;
+  --badge-height: 30px;
+  --nav-item-height: 44px;
   --nav-group-height: 24px;
+  --panel-gap: 20px;
+  --page-x: 40px;
+  --page-top: 36px;
 
-  --text-title: 22px;
-  --text-section: 16px;
-  --text-kpi: 32px;
+  --text-title: 38px;
+  --text-section: 20px;
+  --text-hero: 82px;
+  --text-big: 56px;
+  --text-kpi: 34px;
   --text-body: 15px;
   --text-label: 14px;
   --text-table: 14px;
+  --text-meta: 13px;
   --weight-regular: 400;
   --weight-strong: 600;
+  --weight-bold: 700;
+  --weight-heavy: 800;
+  --tracking-title: -0.025em;
+  --tracking-hero: -0.045em;
 
   --duration-press: 140ms;
   --duration-hover: 120ms;
@@ -190,6 +258,13 @@
   --rise-card: 8px;
   --rise-row: 4px;
   --drawer-travel: 1;
+}
+
+/* Phones: the page title is smaller (Figma EZI13/Mobile title). */
+@media (max-width: 639px) {
+  :root {
+    --text-title: 28px;
+  }
 }
 
 /* Reduced motion: no slide, rise, scale or stagger. Colour and opacity fades stay, shortened to 100 ms.
