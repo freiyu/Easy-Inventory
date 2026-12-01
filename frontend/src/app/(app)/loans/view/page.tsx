@@ -132,7 +132,7 @@ function LoanDetail({ loan, userId, userName, isAdmin }: { loan: LoanDto; userId
                 <TableBody>
                   {loan.lines.map((l) => (
                     <TableRow key={l.itemId}>
-                      <TableCell className="font-(weight:--weight-strong)">{l.itemName}</TableCell>
+                      <TableCell className="font-(weight:--weight-bold) text-heading">{l.itemName}</TableCell>
                       <TableCell className="tabular text-right">{formatNumber(l.quantity)} {l.unit}</TableCell>
                       {isAdmin && <TableCell className="tabular text-right">{l.currentStock !== undefined ? formatNumber(l.currentStock) : "-"}</TableCell>}
                       {isAdmin && <TableCell className="tabular text-right">{l.availableForLoan !== undefined ? formatNumber(l.availableForLoan) : "-"}</TableCell>}

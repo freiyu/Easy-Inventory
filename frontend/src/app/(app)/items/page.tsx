@@ -41,7 +41,8 @@ export default function ItemsPage() {
   const locations = useGet<string[]>(isAdmin ? "/items/locations" : null);
   const [pending, setPending] = useState<Pending>(null);
   // The number on each status pill: the same filters, one row asked, only the total read.
-  const countOf = (stockStatus: string) => ({ ...lp.params, stockStatus, page: 1, pageSize: 1 });
+  // shortcut: four extra list reads per filter change; add a counts endpoint if a large site makes the page slow.
+  const countOf = (stockStatus: string) => ({ ...lp.params, sort: undefined, stockStatus, page: 1, pageSize: 1 });
   const counts = [useGet<ItemDto[]>("/items", countOf(ALL)), useGet<ItemDto[]>("/items", countOf("Safe")), useGet<ItemDto[]>("/items", countOf("Low")), useGet<ItemDto[]>("/items", countOf("Out"))];
 
   if (!user) return null;
@@ -54,12 +55,13 @@ export default function ItemsPage() {
     </span>
   );
   // The code sits under the name (Admin only: the server sends none to Staff).
-  const nameCell = (i: ItemDto) => (
+  const nameCell = (i: ItemDto, under?: React.ReactNode) => (
     <span className="flex items-center gap-3.5">
       <ItemTile />
       <span className="min-w-0">
         {itemName(i)}
         {i.code && <span className="block font-mono text-(length:--text-meta) text-muted-foreground">{i.code}</span>}
+        {under && <span className="block text-(length:--text-meta) text-muted-foreground">{under}</span>}
       </span>
     </span>
   );
@@ -70,10 +72,10 @@ export default function ItemsPage() {
     </span>
   );
   const bar = (i: ItemDto, className: string) => <StockBar stock={i.currentStock ?? 0} minimum={i.minimumStock ?? 0} status={i.stockStatus} className={className} />;
-  const mobileRow = (i: ItemDto, menu: React.ReactNode) =>
+  const mobileRow = (i: ItemDto, menu: React.ReactNode, shows: (id: string) => boolean) =>
     isAdmin ? (
       <div className="flex flex-col gap-2.5 px-5 py-3.5">
-        <div className="flex items-center justify-between gap-2">{nameCell(i)}{menu}</div>
+        <div className="flex items-center justify-between gap-2">{nameCell(i, shows("category") && i.categoryName)}{menu}</div>
         <div className="flex items-center gap-3">{amount(i)}{bar(i, "w-auto flex-1")}</div>
         <div className="flex flex-wrap items-center gap-3">
           <StockBadge status={i.stockStatus} />
@@ -86,7 +88,7 @@ export default function ItemsPage() {
           <ItemTile />
           <span className="min-w-0">
             {itemName(i)}
-            <span className="block text-(length:--text-meta) text-muted-foreground">{i.categoryName}, {i.unit}</span>
+            <span className="block text-(length:--text-meta) text-muted-foreground">{[shows("category") && i.categoryName, shows("unit") && i.unit].filter(Boolean).join(", ")}</span>
           </span>
         </div>
         <span><StockBadge status={i.stockStatus} role="Staff" /></span>
@@ -96,7 +98,7 @@ export default function ItemsPage() {
   const stock = (i: ItemDto) => <StockBadge status={i.stockStatus} role={user.role} />;
   const adminColumns: Column<ItemDto>[] = [
     { id: "code", header: t.items.colCode, cell: (i) => <span className="font-mono text-(length:--text-meta) text-muted-foreground">{i.code}</span>, sortable: true, hideOnMobile: true, defaultHidden: true },
-    { id: "name", header: t.items.colName, cell: nameCell, sortable: true, primary: true, required: true },
+    { id: "name", header: t.items.colName, cell: (i) => nameCell(i), sortable: true, primary: true, required: true },
     { id: "category", header: t.items.colCategory, cell: (i) => i.categoryName, sortable: true },
     { id: "subcategory", header: t.items.colSubcategory, cell: (i) => i.subcategoryName, sortable: true, hideOnMobile: true, defaultHidden: true },
     { id: "stock", header: t.items.colStock, cell: (i) => <span className="flex items-center gap-3">{amount(i)}{bar(i, "w-20")}</span>, sortable: true, required: true },
@@ -106,7 +108,7 @@ export default function ItemsPage() {
     { id: "status", header: t.items.colStatus, cell: stock, sortable: true, required: true },
   ];
   const staffColumns: Column<ItemDto>[] = [
-    { id: "name", header: t.items.colName, cell: nameCell, sortable: true, required: true },
+    { id: "name", header: t.items.colName, cell: (i) => nameCell(i), sortable: true, required: true },
     { id: "category", header: t.items.colCategory, cell: (i) => i.categoryName, sortable: true },
     { id: "subcategory", header: t.items.colSubcategory, cell: (i) => i.subcategoryName, sortable: true, hideOnMobile: true },
     { id: "unit", header: t.items.colUnit, cell: (i) => i.unit },
@@ -160,7 +162,7 @@ export default function ItemsPage() {
         {isAdmin && (
           <Popover>
             <PopoverTrigger render={<Button variant="outline" />}>
-              <SlidersHorizontal className="size-4" aria-hidden="true" />
+              <SlidersHorizontal aria-hidden="true" />
               {t.items.moreFilters(moreActive)}
             </PopoverTrigger>
             <PopoverContent align="start" className="w-80">

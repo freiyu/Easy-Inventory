@@ -34,7 +34,7 @@ export default function PurchasesPage() {
   const lp = useListParams({ sort: "number:desc", filters: { status: ALL, requesterId: ALL } });
   const list = useGet<PurchaseDto[]>("/purchase-requests", lp.params);
   const requesters = useGet<{ id: number; name: string }[]>(user?.role === "Admin" ? "/users" : null, { pageSize: 500, sort: "name:asc" });
-  const counts = { [ALL]: useCount(ALL), [TABS[0]]: useCount(TABS[0]), [TABS[1]]: useCount(TABS[1]), [TABS[2]]: useCount(TABS[2]), [CLOSED]: useCount(CLOSED) };
+  const counts = { [ALL]: useCount(ALL), [TABS[0]]: useCount(TABS[0]), [TABS[1]]: useCount(TABS[1]), [TABS[2]]: useCount(TABS[2]) };
 
   if (!user) return null;
   const closed = lp.filters.status === CLOSED;

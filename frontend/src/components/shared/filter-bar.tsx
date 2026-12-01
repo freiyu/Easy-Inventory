@@ -30,7 +30,7 @@ export function FilterBar({
       {children}
       {dirty && (
         <Button variant="ghost" onClick={onClear}>
-          <X className="size-4" aria-hidden="true" />
+          <X aria-hidden="true" />
           {t.common.clear}
         </Button>
       )}

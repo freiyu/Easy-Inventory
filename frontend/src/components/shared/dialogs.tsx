@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/shared/form-field";
+import { InlineAlert } from "@/components/shared/inline-alert";
 import { t } from "@/lib/strings";
 import { validate, reasonSchema } from "@/lib/schemas";
 import type { Envelope } from "@/lib/api";
@@ -35,7 +36,7 @@ export function FormDialog({
             {description && <DialogDescription>{description}</DialogDescription>}
           </DialogHeader>
           {children && <div className="flex flex-col gap-4">{children}</div>}
-          {error && <p role="alert" className="rounded-xl bg-danger-soft px-3.5 py-3 text-(length:--text-table) font-(weight:--weight-strong) text-foreground">{error}</p>}
+          {error && <InlineAlert>{error}</InlineAlert>}
           <DialogFooter>
             <Button type="button" variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>{t.common.cancel}</Button>
             <Button type="submit" variant={destructive ? "destructive" : "default"} disabled={pending}>
@@ -79,7 +80,7 @@ export function ConfirmDialog({
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         {children}
-        {error && <p role="alert" className="rounded-xl bg-danger-soft px-3.5 py-3 text-(length:--text-table) font-(weight:--weight-strong) text-foreground">{error}</p>}
+        {error && <InlineAlert>{error}</InlineAlert>}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending}>{t.common.cancel}</AlertDialogCancel>
           <Button variant={destructive ? "destructive" : "default"} disabled={pending} onClick={submit}>

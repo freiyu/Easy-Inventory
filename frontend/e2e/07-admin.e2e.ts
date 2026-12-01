@@ -10,7 +10,9 @@ test("dashboard shows the stock panel, the approvals, the needs-attention table 
   for (const link of ["New loan", "Add item", "Incoming stock"]) await expect(page.getByRole("link", { name: link, exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Export Excel" })).toBeVisible();
   const main = page.locator("#main");
-  for (const label of ["items registered", "Safe", "Low", "Out", "Waiting for approval"]) await expect(main.getByText(label, { exact: true }).first()).toBeVisible();
+  for (const label of ["items registered", "Waiting for approval"]) await expect(main.getByText(label, { exact: true })).toBeVisible();
+  // The three statistics of the stock panel, not the status badges in the table below.
+  for (const label of ["Safe", "Low", "Out"]) await expect(main.locator("dl").getByText(label, { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Needs attention" })).toBeVisible();
 });
 

@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ReasonDialog } from "@/components/shared/dialogs";
 import { PageHeader } from "@/components/shared/page-header";
+import { movementLooks } from "@/components/shared/movement-timeline";
 import { LoadGate, RecordNotFound, TableSkeleton } from "@/components/shared/states";
 import { TxStatusBadge, TxTypeBadge } from "@/components/shared/status-badge";
 import { useQueryId } from "@/hooks/use-query-id";
@@ -30,8 +31,8 @@ function ItemName({ line }: { line: StockTxDto["lines"][number] }) {
   return <Link href={`/items/view?id=${line.itemId}`} className="font-(weight:--weight-bold) text-heading hover:text-link hover:underline">{line.itemName}</Link>;
 }
 
-function Change({ value }: { value: number }) {
-  return <span className={`tabular text-(length:--text-section) font-(weight:--weight-heavy) ${value < 0 ? "text-danger-icon" : "text-success-icon"}`}>{value > 0 ? "+" : ""}{formatNumber(value)}</span>;
+function Change({ value, type }: { value: number; type: StockTxDto["type"] }) {
+  return <span className={`tabular text-(length:--text-section) font-(weight:--weight-heavy) ${movementLooks[type].change}`}>{value > 0 ? "+" : ""}{formatNumber(value)}</span>;
 }
 
 function TransactionView() {
@@ -85,7 +86,7 @@ function TransactionDetail({ tx }: { tx: StockTxDto }) {
             {tx.lines.map((l) => (
               <TableRow key={l.itemId}>
                 <TableCell className="whitespace-normal"><ItemName line={l} /></TableCell>
-                <TableCell className="text-right"><Change value={l.quantityChange} /></TableCell>
+                <TableCell className="text-right"><Change value={l.quantityChange} type={tx.type} /></TableCell>
                 <TableCell className="tabular text-right">{formatNumber(l.balanceAfter)}</TableCell>
                 {isIn && <TableCell className="tabular text-right">{formatIDR(l.unitPrice ?? 0)}</TableCell>}
                 {isIn && <TableCell className="tabular text-right">{formatIDR(l.total ?? 0)}</TableCell>}
@@ -99,7 +100,7 @@ function TransactionDetail({ tx }: { tx: StockTxDto }) {
             <li key={l.itemId} className="flex flex-col gap-1 px-5 py-3.5">
               <span className="flex items-baseline justify-between gap-3">
                 <ItemName line={l} />
-                <Change value={l.quantityChange} />
+                <Change value={l.quantityChange} type={tx.type} />
               </span>
               <span className="tabular text-(length:--text-meta) text-muted-foreground">{t.stock.colBalance}: {formatNumber(l.balanceAfter)}</span>
               {isIn && <span className="tabular text-(length:--text-meta) text-muted-foreground">{formatIDR(l.unitPrice ?? 0)} · {t.stock.colLineTotal} {formatIDR(l.total ?? 0)}</span>}

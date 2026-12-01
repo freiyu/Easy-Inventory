@@ -123,7 +123,7 @@ function PurchaseDetail({ request, userId, isAdmin }: { request: PurchaseDto; us
                 <TableBody>
                   {request.lines.map((l, i) => (
                     <TableRow key={i}>
-                      <TableCell className="font-(weight:--weight-strong)">
+                      <TableCell className="font-(weight:--weight-bold) text-heading">
                         {l.itemName}
                         {l.itemId === null && <span className="ml-2 text-(length:--text-table) font-(weight:--weight-regular) text-muted-foreground">{t.purchases.newItemTag}</span>}
                         {l.newItem && (
@@ -148,6 +148,7 @@ function PurchaseDetail({ request, userId, isAdmin }: { request: PurchaseDto; us
                     <span className="font-(weight:--weight-bold) text-heading">{l.itemName}{l.itemId === null && ` (${t.purchases.newItemTag})`}</span>
                     <span className="tabular">{formatNumber(l.quantity)} {l.unit}</span>
                   </span>
+                  {l.newItem && <span className="text-(length:--text-meta) text-muted-foreground">{l.newItem.categoryName}{l.newItem.subcategoryName && ` · ${l.newItem.subcategoryName}`}</span>}
                   {isAdmin && <span className="tabular text-(length:--text-meta) text-muted-foreground">{t.purchases.colStockNow}: {l.currentStock !== undefined ? formatNumber(l.currentStock) : "-"} · {t.purchases.colMinimum}: {l.minimumStock !== undefined ? formatNumber(l.minimumStock) : "-"} · {t.purchases.colLastPrice}: {l.lastPurchasePrice !== undefined ? formatIDR(l.lastPurchasePrice) : "-"}</span>}
                 </li>
               ))}

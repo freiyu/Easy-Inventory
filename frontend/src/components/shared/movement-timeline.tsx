@@ -6,7 +6,8 @@ import { t } from "@/lib/strings";
 import type { StockTxType } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-const looks: Record<StockTxType, { icon: LucideIcon; tile: string; change: string }> = {
+/** Icon, tile and number colour of each transaction type; the number colour is used wherever a change is shown. */
+export const movementLooks: Record<StockTxType, { icon: LucideIcon; tile: string; change: string }> = {
   IN: { icon: ArrowDownToLine, tile: "bg-success-soft text-success-icon", change: "text-success-icon" },
   OUT: { icon: ArrowUpFromLine, tile: "bg-warning-soft text-warning-icon", change: "text-warning-icon" },
   ADJUSTMENT: { icon: SlidersHorizontal, tile: "bg-info-soft text-info-icon", change: "text-info-icon" },
@@ -20,7 +21,7 @@ export function MovementTimeline({ movements }: { movements: Movement[] }) {
   return (
     <ul className="flex flex-col" aria-label={t.items.movements}>
       {movements.map((m) => {
-        const { icon: Icon, tile, change } = looks[m.type];
+        const { icon: Icon, tile, change } = movementLooks[m.type];
         return (
           <li key={m.id} className="flex min-h-19 flex-wrap items-center gap-x-3.5 gap-y-1 border-t py-3 sm:flex-nowrap">
             <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg", tile)}><Icon className="size-5" aria-hidden="true" /></span>

@@ -74,7 +74,8 @@ export function DataTable<T>({
   /** A short line at the left of the toolbar, for example the number of results. */
   summary?: string;
   /** Draws one row on phones instead of the label and value pairs. `menu` holds the row actions. */
-  mobileRow?: (row: T, menu: React.ReactNode) => React.ReactNode;
+  /** `shows` says whether the column picker has a column turned on. */
+  mobileRow?: (row: T, menu: React.ReactNode, shows: (id: string) => boolean) => React.ReactNode;
   /** Extra classes of one row, for example the tint of an overdue loan. */
   rowClassName?: (row: T) => string | undefined;
 }) {
@@ -100,8 +101,8 @@ export function DataTable<T>({
         {(columnsKey || toolbar || summary) && (
           <div className="flex flex-wrap items-center justify-end gap-2 px-3 py-2 sm:px-5">
             {summary && <p className="mr-auto px-2 text-(length:--text-label) text-muted-foreground">{summary}</p>}
-            {toolbar}
             {columnsKey && <ColumnPicker columns={allColumns} hidden={hidden} onChange={setHidden} />}
+            {toolbar}
           </div>
         )}
         <div className="hidden md:block">
@@ -151,7 +152,7 @@ export function DataTable<T>({
             const first = columns.find((c) => c.primary) ?? columns[0];
             const rest = columns.filter((c) => c !== first);
             const menu = actions && <RowMenu label={rowLabel(row)} actions={actions(row)} />;
-            if (mobileRow) return <li key={rowKey(row)} className={rowClassName?.(row)}>{mobileRow(row, menu)}</li>;
+            if (mobileRow) return <li key={rowKey(row)} className={rowClassName?.(row)}>{mobileRow(row, menu, (id) => columns.some((c) => c.id === id))}</li>;
             return (
               <li key={rowKey(row)}>
                 <div className="flex flex-col gap-2.5 py-3.5">

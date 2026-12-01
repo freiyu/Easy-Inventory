@@ -112,7 +112,7 @@ export default function BackupPage() {
           columns={columns}
           rowKey={(b) => b.id}
           rowLabel={(b) => b.fileName}
-          empty={<EmptyState title={t.backup.emptyTitle} body={t.backup.emptyBody} action={<Button onClick={create}>{t.backup.backupNow}</Button>} />}
+          empty={<EmptyState title={t.backup.emptyTitle} body={t.backup.emptyBody} action={<Button onClick={create}><DatabaseBackup aria-hidden="true" />{t.backup.backupNow}</Button>} />}
         />
         <InlineAlert tone="info" className="mt-(--panel-gap)">{t.backup.restoreNote}</InlineAlert>
       </LoadGate>

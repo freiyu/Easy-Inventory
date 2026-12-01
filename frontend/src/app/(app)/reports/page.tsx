@@ -10,6 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataTable, type Column } from "@/components/shared/data-table";
 import { FilterBar, SearchBox } from "@/components/shared/filter-bar";
 import { PageHeader } from "@/components/shared/page-header";
+import { movementLooks } from "@/components/shared/movement-timeline";
 import { SelectField } from "@/components/shared/select-field";
 import { LoanBadge, StockBadge, TxTypeBadge } from "@/components/shared/status-badge";
 import { EmptyState, LoadGate } from "@/components/shared/states";
@@ -93,7 +94,7 @@ function MovementsReport() {
     { id: "date", header: t.reports.colDate, cell: (m) => <span className="tabular">{formatDate(m.date)}</span>, sortable: true },
     { id: "item", header: t.reports.colItem, cell: (m) => <span className="font-(weight:--weight-bold) text-heading">{m.itemName}</span>, sortable: true },
     { id: "type", header: t.reports.colType, cell: (m) => <TxTypeBadge type={m.type} />, sortable: true },
-    { id: "change", header: t.reports.colChange, cell: (m) => <span className={m.quantityChange < 0 ? "text-danger-icon" : "text-success-icon"}>{m.quantityChange > 0 ? "+" : ""}{formatNumber(m.quantityChange)}</span>, numeric: true, sortable: true },
+    { id: "change", header: t.reports.colChange, cell: (m) => <span className={movementLooks[m.type].change}>{m.quantityChange > 0 ? "+" : ""}{formatNumber(m.quantityChange)}</span>, numeric: true, sortable: true },
     { id: "balance", header: t.reports.colBalance, cell: (m) => formatNumber(m.balanceAfter), numeric: true, sortable: true },
     { id: "user", header: t.reports.colUser, cell: (m) => m.userName, sortable: true, hideOnMobile: true },
     { id: "ref", header: t.reports.colRef, cell: (m) => <Link href={`/stock/view?id=${m.txId}`} className="font-mono text-(length:--text-meta) font-medium text-link hover:underline">{m.number}</Link>, sortable: true },

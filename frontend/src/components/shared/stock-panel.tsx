@@ -83,7 +83,7 @@ export function ItemStockPanel({
               {width > 0 && <span className={cn("absolute top-1.5 left-0 h-3 min-w-3 rounded-full", segments[status].bg)} style={{ width: `${width}%` }} />}
               {minimum > 0 && <span className="absolute inset-y-0 left-1/2 w-0.75 -translate-x-1/2 rounded-full bg-hero-foreground" />}
             </div>
-            <p className="grid grid-cols-[1fr_auto_1fr] text-(length:--text-meta) text-hero-muted">
+            <p className="flex justify-between text-(length:--text-meta) text-hero-muted">
               <span aria-hidden="true">0</span>
               <span>{minimumLabel}</span>
             </p>

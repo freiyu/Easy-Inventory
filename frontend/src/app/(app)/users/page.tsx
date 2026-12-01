@@ -119,6 +119,23 @@ export default function UsersPage() {
           rowKey={(u) => u.id}
           rowLabel={(u) => u.name}
           actions={actions}
+          mobileRow={(u, menu) => (
+            <div className="flex flex-col gap-2.5 px-5 py-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="min-w-0">
+                  <span className="block font-(weight:--weight-bold) text-heading">{u.name}{u.id === me?.id && ` (${t.common.you})`}</span>
+                  <span className="block text-(length:--text-meta) break-all text-muted-foreground">{u.email}</span>
+                </span>
+                {menu}
+              </div>
+              <span className="flex flex-wrap gap-2">
+                <RoleBadge role={u.role} />
+                <ActiveBadge status={u.status} />
+                {u.mustChangePassword && <StatusBadge tone="warning" icon={ShieldAlert}>{t.users.mustChange}</StatusBadge>}
+              </span>
+              <span className="tabular text-(length:--text-meta) text-muted-foreground">{t.users.colLastLogin}: {u.lastLoginAt ? formatDateTime(u.lastLoginAt) : t.users.never}</span>
+            </div>
+          )}
           empty={<EmptyState title={t.users.emptyTitle} action={<Button variant="outline" onClick={lp.clear}>{t.common.clear}</Button>} />}
         />
       </LoadGate>

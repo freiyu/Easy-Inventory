@@ -46,7 +46,7 @@ export default function LoansPage() {
   // shortcut: counts cover the newest 500 loans, upgrade with a counts endpoint if a site outgrows that.
   const everything = useGet<LoanDto[]>("/loans", { pageSize: 500 });
   const mine = everything.data ?? [];
-  const count = (v: string) => mine.filter((l) => (v === ALL ? true : v === CLOSED ? l.displayStatus === "Rejected" || l.displayStatus === "Cancelled" : v === "Borrowed" ? l.displayStatus === "Borrowed" || l.displayStatus === "Overdue" : l.displayStatus === v)).length;
+  const count = (v: string) => mine.filter((l) => (v === ALL ? true : v === "Borrowed" ? l.displayStatus === "Borrowed" || l.displayStatus === "Overdue" : l.displayStatus === v)).length;
   const borrowers = [...new Map(mine.map((l) => [l.borrowerId, l.borrowerName])).entries()];
 
   if (!user) return null;

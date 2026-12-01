@@ -96,7 +96,7 @@ export default function ImportItemsPage() {
   return (
     <>
       <PageHeader title={c.title} description={c.desc} crumbs={[{ label: t.nav.items, href: "/items" }, { label: c.crumb }]} />
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-(--panel-gap)">
         <Card size="sm" className="gap-4">
           <div className="flex flex-col gap-1 px-(--card-spacing)">
             <h2 className="text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{c.howTitle}</h2>
