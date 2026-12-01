@@ -77,7 +77,7 @@ export function LinesEditor({
         );
         if (mode === "purchase") {
           return (
-            <div key={line.key} className={cn("grid gap-3 rounded-2xl border bg-muted/40 p-4 sm:grid-cols-12 sm:items-start", rowIn(line.key))}>
+            <div key={line.key} className={cn("grid gap-3 rounded-2xl border bg-background p-3 sm:p-4 sm:grid-cols-12 sm:items-start", rowIn(line.key))}>
               <div className="flex items-center justify-between gap-2 sm:col-span-12">
                 <div role="group" aria-label={t.purchases.lineKind(i + 1)} className="flex gap-2">
                   {([false, true] as const).map((isNew) => {
@@ -136,7 +136,7 @@ export function LinesEditor({
           );
         }
         return (
-          <div key={line.key} className={cn("grid gap-3 rounded-2xl border bg-muted/40 p-4 sm:grid-cols-12 sm:items-start", rowIn(line.key))}>
+          <div key={line.key} className={cn("grid gap-3 rounded-2xl border bg-background p-3 sm:p-4 sm:grid-cols-12 sm:items-start", rowIn(line.key))}>
             <Field label={t.fields.item} required error={errors[`lines.${i}.itemId`]} className={mode === "in" ? "sm:col-span-5" : "sm:col-span-7"}>
               {(p) => (
                 <ItemPicker {...p} value={line.itemId} item={item} savedName={line.itemName} exclude={taken(line.key)}

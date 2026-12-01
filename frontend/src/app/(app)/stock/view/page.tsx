@@ -2,6 +2,7 @@
 
 import { Suspense, useState } from "react";
 import Link from "next/link";
+import { Ban } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -19,10 +20,18 @@ import { t } from "@/lib/strings";
 function Detail({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <dt className="text-(length:--text-table) text-muted-foreground">{label}</dt>
-      <dd className="text-(length:--text-body) font-(weight:--weight-strong)">{children}</dd>
+      <dt className="text-(length:--text-meta) text-muted-foreground">{label}</dt>
+      <dd className="text-(length:--text-body) font-(weight:--weight-bold) text-heading">{children}</dd>
     </div>
   );
+}
+
+function ItemName({ line }: { line: StockTxDto["lines"][number] }) {
+  return <Link href={`/items/view?id=${line.itemId}`} className="font-(weight:--weight-bold) text-heading hover:text-link hover:underline">{line.itemName}</Link>;
+}
+
+function Change({ value }: { value: number }) {
+  return <span className={`tabular text-(length:--text-section) font-(weight:--weight-heavy) ${value < 0 ? "text-danger-icon" : "text-success-icon"}`}>{value > 0 ? "+" : ""}{formatNumber(value)}</span>;
 }
 
 function TransactionView() {
@@ -42,7 +51,7 @@ function TransactionDetail({ tx }: { tx: StockTxDto }) {
         title={t.stock.detailTitle(tx.number)}
         crumbs={[{ label: t.nav.stock, href: "/stock" }, { label: tx.number }]}
         badge={<><TxTypeBadge type={tx.type} /><TxStatusBadge status={tx.status} /></>}
-        actions={tx.allowedActions.includes("void") && <Button variant="destructive" onClick={() => setVoiding(true)}>{t.stock.void}</Button>}
+        actions={tx.allowedActions.includes("void") && <Button variant="destructive" onClick={() => setVoiding(true)}><Ban aria-hidden="true" />{t.stock.void}</Button>}
       />
       <Card size="sm" className="gap-4">
         <h2 className="px-(--card-spacing) text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{t.stock.detailsCard}</h2>
@@ -59,8 +68,21 @@ function TransactionDetail({ tx }: { tx: StockTxDto }) {
         </dl>
       </Card>
 
-      <Card size="sm" className="mt-6 gap-0 overflow-hidden p-0">
+      <Card size="sm" className="mt-(--panel-gap) gap-0 overflow-hidden p-0">
         <h2 className="px-5 py-4 sm:px-7 text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{t.stock.linesCard}</h2>
+        <ul className="flex flex-col divide-y border-t sm:hidden" aria-label={t.stock.linesCard}>
+          {tx.lines.map((l) => (
+            <li key={l.itemId} className="flex flex-col gap-1 px-5 py-3.5">
+              <span className="flex items-baseline justify-between gap-3">
+                <ItemName line={l} />
+                <Change value={l.quantityChange} />
+              </span>
+              <span className="tabular text-(length:--text-meta) text-muted-foreground">{t.stock.colBalance}: {formatNumber(l.balanceAfter)}</span>
+              {isIn && <span className="tabular text-(length:--text-meta) text-muted-foreground">{formatIDR(l.unitPrice ?? 0)} · {t.stock.colLineTotal} {formatIDR(l.total ?? 0)}</span>}
+            </li>
+          ))}
+        </ul>
+        <div className="hidden sm:block">
         <Table>
           <TableHeader>
             <TableRow>
@@ -74,8 +96,8 @@ function TransactionDetail({ tx }: { tx: StockTxDto }) {
           <TableBody>
             {tx.lines.map((l) => (
               <TableRow key={l.itemId}>
-                <TableCell className="font-(weight:--weight-strong)"><Link href={`/items/view?id=${l.itemId}`} className="hover:text-link hover:underline">{l.itemName}</Link></TableCell>
-                <TableCell className={`tabular text-right font-(weight:--weight-strong) ${l.quantityChange < 0 ? "text-danger-icon" : "text-success-icon"}`}>{l.quantityChange > 0 ? "+" : ""}{formatNumber(l.quantityChange)}</TableCell>
+                <TableCell className="whitespace-normal"><ItemName line={l} /></TableCell>
+                <TableCell className="text-right"><Change value={l.quantityChange} /></TableCell>
                 <TableCell className="tabular text-right">{formatNumber(l.balanceAfter)}</TableCell>
                 {isIn && <TableCell className="tabular text-right">{formatIDR(l.unitPrice ?? 0)}</TableCell>}
                 {isIn && <TableCell className="tabular text-right">{formatIDR(l.total ?? 0)}</TableCell>}
@@ -83,6 +105,7 @@ function TransactionDetail({ tx }: { tx: StockTxDto }) {
             ))}
           </TableBody>
         </Table>
+        </div>
       </Card>
 
       {voiding && (

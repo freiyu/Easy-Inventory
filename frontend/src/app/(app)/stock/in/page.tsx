@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/shared/form-field";
+import { InlineAlert } from "@/components/shared/inline-alert";
 import { LinesEditor, newLine, parseInt0, type LineDraft } from "@/components/shared/lines-editor";
 import { PageHeader } from "@/components/shared/page-header";
 import { SelectField } from "@/components/shared/select-field";
@@ -48,7 +49,7 @@ export default function IncomingStockPage() {
     <>
       <PageHeader title={t.stock.inTitle} description={t.stock.inDesc} crumbs={[{ label: t.nav.stock, href: "/stock" }, { label: t.stock.inTitle }]} />
       <form onSubmit={submit} noValidate>
-        <Card className="max-w-4xl gap-6">
+        <Card className="gap-6">
           <div className="grid gap-4 px-(--card-spacing) sm:grid-cols-2">
             <Field label={t.fields.date} required error={errors.date}>
               {(p) => <Input {...p} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}
@@ -63,13 +64,13 @@ export default function IncomingStockPage() {
             <LinesEditor mode="in" lines={lines} onChange={setLines} errors={errors} />
             <p className="flex justify-end gap-3 text-(length:--text-body)">
               <span className="text-muted-foreground">{t.stock.totalPurchase}</span>
-              <span className="tabular font-(weight:--weight-strong)">{formatIDR(total)}</span>
+              <span className="tabular text-(length:--text-section) font-(weight:--weight-heavy) text-heading">{formatIDR(total)}</span>
             </p>
           </section>
           <div className="px-(--card-spacing)">
             <Field label={t.stock.noteField}>{(p) => <Textarea {...p} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />}</Field>
           </div>
-          {errors._form && <p role="alert" className="ezi-field-error mx-6 rounded-lg bg-danger-soft px-3 py-2 text-(length:--text-table) font-(weight:--weight-strong) text-foreground">{errors._form}</p>}
+          {errors._form && <div className="px-(--card-spacing)"><InlineAlert>{errors._form}</InlineAlert></div>}
           <div className="flex justify-end gap-2 border-t px-(--card-spacing) pt-6">
             <Button type="button" variant="outline" disabled={pending} onClick={() => router.back()}>{t.common.cancel}</Button>
             <Button type="submit" disabled={pending}>{pending ? t.common.saving : t.stock.saveIn}</Button>

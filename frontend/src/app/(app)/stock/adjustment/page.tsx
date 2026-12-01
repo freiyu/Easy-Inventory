@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/shared/form-field";
+import { InlineAlert } from "@/components/shared/inline-alert";
 import { PageHeader } from "@/components/shared/page-header";
 import { ItemPicker } from "@/components/shared/item-picker";
 import { formatNumber, today } from "@/lib/format";
@@ -50,7 +51,7 @@ export default function AdjustmentPage() {
     <>
       <PageHeader title={t.stock.adjTitle} description={t.stock.adjDesc} crumbs={[{ label: t.nav.stock, href: "/stock" }, { label: t.stock.adjTitle }]} />
       <form onSubmit={submit} noValidate>
-        <Card className="max-w-3xl gap-6">
+        <Card className="max-w-225 gap-6">
           <div className="grid gap-4 px-(--card-spacing) sm:grid-cols-2">
             <Field label={t.fields.item} required error={errors.itemId} hint={t.stock.adjItemHint}>
               {(p) => <ItemPicker {...p} value={itemId} item={item} onChange={(x) => { setItem(x ?? undefined); setPhysical(""); }} />}
@@ -78,7 +79,7 @@ export default function AdjustmentPage() {
               {(p) => <Textarea {...p} rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />}
             </Field>
           </div>
-          {errors._form && <p role="alert" className="ezi-field-error mx-6 rounded-lg bg-danger-soft px-3 py-2 text-(length:--text-table) font-(weight:--weight-strong) text-foreground">{errors._form}</p>}
+          {errors._form && <div className="px-(--card-spacing)"><InlineAlert>{errors._form}</InlineAlert></div>}
           <div className="flex justify-end gap-2 border-t px-(--card-spacing) pt-6">
             <Button type="button" variant="outline" disabled={pending} onClick={() => router.back()}>{t.common.cancel}</Button>
             <Button type="submit" disabled={pending}>{pending ? t.common.saving : t.stock.saveAdj}</Button>

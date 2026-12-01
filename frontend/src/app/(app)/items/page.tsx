@@ -99,7 +99,7 @@ export default function ItemsPage() {
     { id: "name", header: t.items.colName, cell: nameCell, sortable: true, primary: true, required: true },
     { id: "category", header: t.items.colCategory, cell: (i) => i.categoryName, sortable: true },
     { id: "subcategory", header: t.items.colSubcategory, cell: (i) => i.subcategoryName, sortable: true, hideOnMobile: true, defaultHidden: true },
-    { id: "stock", header: t.items.colStock, cell: (i) => <span className="flex items-center gap-3">{amount(i)}{bar(i, "w-24 xl:w-32")}</span>, sortable: true, required: true },
+    { id: "stock", header: t.items.colStock, cell: (i) => <span className="flex items-center gap-3">{amount(i)}{bar(i, "w-20")}</span>, sortable: true, required: true },
     { id: "minimum", header: t.items.colMinimum, cell: (i) => formatNumber(i.minimumStock ?? 0), numeric: true, sortable: true, hideOnMobile: true },
     { id: "supplier", header: t.items.colSupplier, cell: (i) => <span className="block max-w-44 truncate" title={i.supplierName}>{i.supplierName}</span>, sortable: true, hideOnMobile: true, defaultHidden: true },
     { id: "location", header: t.items.colLocation, cell: (i) => i.location || "-", sortable: true, hideOnMobile: true, defaultHidden: true },

@@ -3,13 +3,14 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Ban, Eye } from "lucide-react";
+import { ArrowUpFromLine, Ban, Eye, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { DataTable, type Column, type RowAction } from "@/components/shared/data-table";
 import { ReasonDialog } from "@/components/shared/dialogs";
 import { FilterBar, SearchBox } from "@/components/shared/filter-bar";
 import { PageHeader } from "@/components/shared/page-header";
+import { PlusLabel } from "@/components/shared/plus-label";
 import { SelectField } from "@/components/shared/select-field";
 import { TxStatusBadge, TxTypeBadge } from "@/components/shared/status-badge";
 import { EmptyState, LoadGate } from "@/components/shared/states";
@@ -19,6 +20,10 @@ import { formatDate, formatIDR } from "@/lib/format";
 import { t } from "@/lib/strings";
 
 const ALL = "all";
+
+const TxLink = ({ tx }: { tx: StockTxDto }) => (
+  <Link href={`/stock/view?id=${tx.id}`} className="font-mono text-(length:--text-meta) font-medium text-link hover:underline">{tx.number}</Link>
+);
 export default function StockPage() {
   const router = useRouter();
   const lp = useListParams({ sort: "date:desc", filters: { type: ALL, status: ALL } });
@@ -33,15 +38,17 @@ export default function StockPage() {
   );
 
   const columns: Column<StockTxDto>[] = [
-    { id: "number", header: t.stock.colNumber, cell: (x) => <Link href={`/stock/view?id=${x.id}`} className="font-(weight:--weight-strong) text-link hover:underline">{x.number}</Link>, sortable: true },
+    { id: "number", header: t.stock.colNumber, cell: (x) => <TxLink tx={x} />, sortable: true },
     { id: "date", header: t.stock.colDate, cell: (x) => <span className="tabular">{formatDate(x.date)}</span>, sortable: true },
     { id: "type", header: t.stock.colType, cell: (x) => <TxTypeBadge type={x.type} />, sortable: true },
-    { id: "items", header: t.stock.colItems, cell: itemsCell, hideOnMobile: true },
-    { id: "party", header: t.stock.colParty, cell: (x) => <span className="line-clamp-1 whitespace-normal">{x.party || "-"}</span>, sortable: true, hideOnMobile: true },
+    { id: "items", header: t.stock.colItems, cell: (x) => <span className="line-clamp-2 w-32 whitespace-normal">{itemsCell(x)}</span>, hideOnMobile: true },
+    { id: "party", header: t.stock.colParty, className: "whitespace-normal", cell: (x) => <span className="line-clamp-2 w-28 whitespace-normal">{x.party || "-"}</span>, sortable: true, hideOnMobile: true },
     { id: "total", header: t.stock.colTotal, cell: (x) => (x.type === "IN" ? formatIDR(x.total) : "-"), numeric: true, sortable: true, hideOnMobile: true },
     { id: "user", header: t.stock.colUser, cell: (x) => x.userName, sortable: true, hideOnMobile: true },
     { id: "status", header: t.stock.colStatus, cell: (x) => <TxStatusBadge status={x.status} />, sortable: true },
   ];
+  // Eight columns: tighter cell padding keeps the table inside the page at 1360 px.
+  const tight = columns.map((c) => ({ ...c, className: `px-2 ${c.className ?? ""}` }));
   const actions = (x: StockTxDto): RowAction[] => [
     { label: t.stock.view, icon: Eye, onSelect: () => router.push(`/stock/view?id=${x.id}`) },
     { label: t.stock.void, icon: Ban, destructive: true, separated: true, hidden: !x.allowedActions.includes("void"), onSelect: () => setVoiding(x) },
@@ -54,9 +61,9 @@ export default function StockPage() {
         description={t.stock.description}
         actions={
           <>
-            <Link href="/stock/adjustment" className={buttonVariants({ variant: "outline" })}>{t.stock.adjustment}</Link>
-            <Link href="/stock/out" className={buttonVariants({ variant: "outline" })}>{t.stock.outgoing}</Link>
-            <Link href="/stock/in" className={buttonVariants()}>{t.stock.incoming}</Link>
+            <Link href="/stock/adjustment" className={buttonVariants({ variant: "outline" })}><SlidersHorizontal aria-hidden="true" />{t.stock.adjustment}</Link>
+            <Link href="/stock/out" className={buttonVariants({ variant: "outline" })}><ArrowUpFromLine aria-hidden="true" />{t.stock.outgoing}</Link>
+            <Link href="/stock/in" className={buttonVariants()}><PlusLabel text={t.stock.incoming} /></Link>
           </>
         }
       />
@@ -71,14 +78,22 @@ export default function StockPage() {
         <DataTable
           caption={t.stock.caption}
           {...tableProps(list, lp)}
-          columns={columns}
+          columns={tight}
           rowKey={(x) => x.id}
           rowLabel={(x) => x.number}
           actions={actions}
-          minWidth="1000px"
+          minWidth="900px"
+          mobileRow={(x, menu) => (
+            <div className="flex flex-col gap-2 px-5 py-3.5">
+              <div className="flex items-center justify-between gap-2"><TxLink tx={x} />{menu}</div>
+              <span className="font-(weight:--weight-bold) text-heading">{itemsCell(x)}</span>
+              <span className="tabular text-(length:--text-meta) text-muted-foreground">{formatDate(x.date)} · {x.userName}</span>
+              <span className="flex flex-wrap gap-2"><TxTypeBadge type={x.type} /><TxStatusBadge status={x.status} /></span>
+            </div>
+          )}
           empty={lp.dirty
             ? <EmptyState title={t.stock.emptyFiltered} action={<Button variant="outline" onClick={lp.clear}>{t.common.clear}</Button>} />
-            : <EmptyState title={t.stock.emptyTitle} body={t.stock.emptyBody} action={<Link href="/stock/in" className={buttonVariants()}>{t.stock.incoming}</Link>} />}
+            : <EmptyState title={t.stock.emptyTitle} body={t.stock.emptyBody} action={<Link href="/stock/in" className={buttonVariants()}><PlusLabel text={t.stock.incoming} /></Link>} />}
         />
       </LoadGate>
       {voiding && (
