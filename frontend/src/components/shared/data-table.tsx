@@ -113,7 +113,7 @@ export function DataTable<T>({
                         type="button"
                         onClick={() => toggleSort(c.id)}
                         aria-label={t.common.sortBy(c.header)}
-                        className={cn("inline-flex items-center gap-1 rounded-sm transition-colors duration-(--duration-hover) ease-(--ease-out) hover:text-foreground", c.numeric && "flex-row-reverse")}
+                        className={cn("inline-flex items-center gap-1 rounded-sm align-middle transition-colors duration-(--duration-hover) ease-(--ease-out) hover:text-foreground", c.numeric && "flex-row-reverse")}
                       >
                         {c.header}
                         {sortField === c.id ? (sortDir === "asc" ? <ArrowUp className="size-4" aria-hidden="true" /> : <ArrowDown className="size-4" aria-hidden="true" />) : <ChevronsUpDown className="size-4 text-muted-foreground" aria-hidden="true" />}
@@ -146,7 +146,7 @@ export function DataTable<T>({
             return (
               <li key={rowKey(row)}>
                 <div className="flex flex-col gap-2.5 py-3.5">
-                  <div className="flex items-start justify-between gap-2 px-5">
+                  <div className="flex items-center justify-between gap-2 px-5">
                     <div className="min-w-0 font-(weight:--weight-bold) text-heading">{first.cell(row)}</div>
                     {actions && <RowMenu label={rowLabel(row)} actions={actions(row)} />}
                   </div>

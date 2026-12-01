@@ -58,7 +58,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-3 focus:py-2 focus:text-primary-foreground">
         {t.nav.skipToContent}
       </a>
-      <aside className="sticky top-0 hidden h-screen w-(--sidebar-width) shrink-0 border-r border-sidebar-border bg-sidebar lg:block">
+      <aside className="sticky top-0 hidden h-screen w-(--sidebar-width) shrink-0 bg-sidebar lg:block">
         <Sidebar user={user} />
       </aside>
 
@@ -71,13 +71,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </Sheet>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-sidebar-border bg-sidebar px-3 lg:hidden">
-          <Button variant="ghost" size="icon" onClick={() => setMenuOpen(true)} aria-label={t.nav.openMenu}>
-            <Menu className="size-5" aria-hidden="true" />
+        <div className="sticky top-0 z-30 flex h-17 items-center justify-between gap-2 bg-background px-4 lg:hidden">
+          <Button variant="outline" size="icon" onClick={() => setMenuOpen(true)} aria-label={t.nav.openMenu}>
+            <Menu className="size-5.5" aria-hidden="true" />
           </Button>
           <Logo />
+          <Avatar name={user.name} />
         </div>
-        <main id="main" className="mx-auto w-full max-w-(--content-max) flex-1 px-4 pt-6 pb-24 sm:px-6 lg:px-6 lg:pt-8">
+        <main id="main" className="mx-auto w-full max-w-(--content-max) flex-1 px-4 pt-4 pb-24 lg:px-(--page-x) lg:pt-(--page-top)">
           <div key={pathname} className={animateRoute ? "ezi-route" : undefined}>
             {user.role === "Admin" && <UpdateNotice />}
             {canAccess(user.role, pathname) ? children : <NoAccess />}
@@ -93,11 +94,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 function ShellSkeleton() {
   return (
     <div className="flex min-h-screen" role="status" aria-label={t.common.loading}>
-      <div className="hidden w-(--sidebar-width) shrink-0 border-r border-sidebar-border bg-sidebar p-4 lg:block">
-        <Skeleton className="mb-6 h-9 w-40" />
-        {Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="mb-2 h-(--nav-item-height)" />)}
+      <div className="hidden w-(--sidebar-width) shrink-0 bg-sidebar px-3.5 py-6 lg:block">
+        <Skeleton className="mb-7 h-9 w-40" />
+        {Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="mb-0.5 h-(--nav-item-height)" />)}
       </div>
-      <div className="flex-1 p-8"><Skeleton className="mb-6 h-9 w-56" /><Skeleton className="h-64" /></div>
+      <div className="flex-1 px-4 pt-4 lg:px-(--page-x) lg:pt-(--page-top)"><Skeleton className="mb-6 h-11 w-56" /><Skeleton className="h-64 rounded-3xl" /></div>
     </div>
   );
 }
@@ -110,18 +111,18 @@ function Sidebar({ user }: { user: User }) {
   const showGroupLabels = user.role === "Admin";
 
   return (
-    <div className="flex h-full flex-col text-sidebar-foreground">
-      <div className="flex h-14 shrink-0 items-center px-4">
-        <Link href="/dashboard" aria-label={`${t.app.name} ${t.app.product}`}><Logo /></Link>
+    <div className="flex h-full flex-col gap-4 px-3.5 py-6 text-sidebar-foreground">
+      <div className="flex shrink-0 items-center px-2">
+        <Link href="/dashboard" aria-label={`${t.app.name} ${t.app.product}`} className="rounded-lg"><Logo /></Link>
       </div>
-      <nav aria-label={t.nav.mainNav} className="flex-1 overflow-y-auto px-2 pb-4">
+      <nav aria-label={t.nav.mainNav} className="-m-1 flex-1 overflow-y-auto p-1">
         {navGroups.map((group, gi) => {
           const entries = group.entries.filter((e) => e.roles.includes(user.role));
           if (entries.length === 0) return null;
           return (
-            <div key={gi} className="mt-4 first:mt-0">
+            <div key={gi} className="mt-0.5 first:mt-0">
               {showGroupLabels && group.label && (
-                <p className="flex h-(--nav-group-height) items-center px-3 text-(length:--text-table) font-(weight:--weight-strong) text-muted-foreground">{group.label}</p>
+                <p className="mt-2.5 flex h-(--nav-group-height) items-center px-3 text-(length:--text-meta) font-(weight:--weight-strong) text-muted-foreground">{group.label}</p>
               )}
               <ul className="flex flex-col gap-0.5">
                 {entries.map((e) => {
@@ -133,15 +134,14 @@ function Sidebar({ user }: { user: User }) {
                         href={e.href}
                         aria-current={active ? "page" : undefined}
                         className={cn(
-                          "ezi-press relative flex h-(--nav-item-height) items-center gap-3 rounded-lg px-3 text-(length:--text-body) hover:bg-accent",
-                          active && "bg-sidebar-active hover:bg-sidebar-active",
+                          "ezi-press flex h-(--nav-item-height) items-center gap-2.5 rounded-lg px-2.5 text-(length:--text-body) hover:bg-accent",
+                          active && "bg-sidebar-active font-(weight:--weight-bold) text-heading hover:bg-sidebar-active",
                         )}
                       >
-                        {active && <span className="absolute top-1/2 left-0 h-4 w-[3px] -translate-y-1/2 rounded-r bg-sidebar-active-icon" aria-hidden="true" />}
-                        <e.icon className={cn("size-4 shrink-0", active ? "text-sidebar-active-icon" : "text-muted-foreground")} aria-hidden="true" />
+                        <e.icon className={cn("size-5 shrink-0", active ? "text-sidebar-active-icon" : "text-muted-foreground")} aria-hidden="true" />
                         <span className="flex-1 truncate">{e.label}</span>
                         {badge > 0 && (
-                          <span className={cn("min-w-6 rounded-full px-1.5 text-center text-(length:--text-table) font-(weight:--weight-strong) text-foreground", e.badge === "purchases" ? "bg-info-soft" : "bg-danger-soft")}>
+                          <span className={cn("flex h-5.5 min-w-6 items-center justify-center rounded-full px-2 text-(length:--text-meta) font-(weight:--weight-strong) text-heading", e.badge === "purchases" ? "bg-info-soft" : "bg-danger-soft")}>
                             {badge}
                             <span className="sr-only">{t.nav.needsAttention}</span>
                           </span>
@@ -160,6 +160,13 @@ function Sidebar({ user }: { user: User }) {
   );
 }
 
+/** The signed-in person's initials. Decoration: the name is written (or announced) next to it. */
+function Avatar({ name }: { name: string }) {
+  return (
+    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-sidebar-active text-(length:--text-label) font-(weight:--weight-bold) text-sidebar-active-icon" aria-hidden="true">{initials(name)}</span>
+  );
+}
+
 function UserMenu({ user }: { user: User }) {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
@@ -171,15 +178,15 @@ function UserMenu({ user }: { user: User }) {
     setTimeout(() => root.classList.remove("ezi-theme-fade"), 550);
   };
   return (
-    <div className="shrink-0 border-t border-sidebar-border p-3">
+    <div className="shrink-0">
       <DropdownMenu>
         <DropdownMenuTrigger
-          render={<button type="button" aria-label={t.user.accountMenu} className="ezi-press flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-accent" />}
+          render={<button type="button" aria-label={t.user.accountMenu} className="ezi-press flex w-full items-center gap-2.5 rounded-2xl bg-card p-3 text-left hover:bg-accent" />}
         >
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-info-soft text-(length:--text-table) font-(weight:--weight-strong) text-foreground" aria-hidden="true">{initials(user.name)}</span>
+          <Avatar name={user.name} />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-(length:--text-body) font-(weight:--weight-strong)">{user.name}</span>
-            <span className="block text-(length:--text-table) text-muted-foreground">{user.role}</span>
+            <span className="block truncate text-(length:--text-body) font-(weight:--weight-bold) text-heading">{user.name}</span>
+            <span className="block text-(length:--text-meta) text-muted-foreground">{user.role}</span>
           </span>
           <ChevronsUpDown className="size-4 text-muted-foreground" aria-hidden="true" />
         </DropdownMenuTrigger>

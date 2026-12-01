@@ -50,7 +50,7 @@ export function UpdateNotice() {
     : t.update.failed(v.message);
 
   return (
-    <div role={v.kind === "failed" ? "alert" : "status"} aria-live="polite" className={`mb-6 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg px-4 py-3 text-(length:--text-body) text-foreground ${tone.bg}`}>
+    <div role={v.kind === "failed" ? "alert" : "status"} aria-live="polite" className={`mb-6 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl px-5 py-3.5 text-(length:--text-body) text-foreground ${tone.bg}`}>
       <Icon className={`size-5 shrink-0 ${tone.icon} ${busy ? "ezi-spinner" : ""}`} aria-hidden="true" />
       <p className="min-w-0 flex-1 basis-60">{text}</p>
       <div className="flex flex-wrap items-center gap-2">

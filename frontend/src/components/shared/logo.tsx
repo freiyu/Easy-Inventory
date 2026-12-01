@@ -4,7 +4,7 @@ import { t } from "@/lib/strings";
 export function LogoMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" aria-hidden="true" className={cn("size-8 shrink-0", className)}>
-      <rect width="32" height="32" rx="8" className="fill-sidebar-active-icon" />
+      <rect width="32" height="32" rx="9" className="fill-sidebar-active-icon" />
       {/* Owner's EZI mark, merged into one path on its isometric grid (designs/ezi-design.pen, "EZI Logo (owner mark, final)") */}
       <path
         className="fill-background"
@@ -17,8 +17,8 @@ export function LogoMark({ className }: { className?: string }) {
 export function Logo({ className, size = "md" }: { className?: string; size?: "md" | "lg" }) {
   return (
     <div className={cn("flex items-center gap-2.5", className)}>
-      <LogoMark className={size === "lg" ? "size-10" : "size-8"} />
-      <span className={cn("leading-none text-foreground", size === "lg" ? "text-2xl" : "text-xl")}>
+      <LogoMark className={size === "lg" ? "size-10" : "size-9"} />
+      <span className={cn("leading-none text-heading", size === "lg" ? "text-2xl" : "text-xl")}>
         <span className="font-extrabold tracking-tight">{t.app.name}</span>{" "}
         <span className="font-medium">{t.app.product}</span>
       </span>
