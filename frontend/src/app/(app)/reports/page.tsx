@@ -60,8 +60,8 @@ function StockReport() {
   const subcategories = useGet<CategoryOption[]>("/subcategories", { status: "Active", pageSize: 500, sort: "name:asc" });
   const clear = () => clearTab(lp, ["categoryId", "subcategoryId", "stockStatus"]);
   const columns: Column<StockReportRow>[] = [
-    { id: "code", header: t.reports.colCode, cell: (i) => <span className="tabular text-muted-foreground">{i.code}</span>, sortable: true, required: true },
-    { id: "name", header: t.reports.colItem, cell: (i) => <Link href={`/items/view?id=${i.id}`} className="font-(weight:--weight-strong) hover:text-link hover:underline">{i.name}</Link>, sortable: true, required: true },
+    { id: "code", header: t.reports.colCode, cell: (i) => <span className="font-mono text-(length:--text-meta) text-muted-foreground">{i.code}</span>, sortable: true, required: true },
+    { id: "name", header: t.reports.colItem, cell: (i) => <Link href={`/items/view?id=${i.id}`} className="font-(weight:--weight-bold) text-heading hover:text-link hover:underline">{i.name}</Link>, sortable: true, required: true },
     { id: "category", header: t.reports.colCategory, cell: (i) => i.categoryName, sortable: true, hideOnMobile: true },
     { id: "subcategory", header: t.fields.subcategory, cell: (i) => i.subcategoryName, sortable: true, hideOnMobile: true },
     { id: "unit", header: t.reports.colUnit, cell: (i) => i.unit, hideOnMobile: true },
@@ -79,7 +79,7 @@ function StockReport() {
       </FilterBar>
       <LoadGate load={list}>
         <ReportHeader count={list.meta?.total ?? 0} type="stock" lp={lp} />
-        <DataTable columnsKey="report-stock" caption={t.reports.stockCaption} {...tableProps(list, lp)} columns={columns} rowKey={(i) => i.id} rowLabel={(i) => i.name} empty={<NoRows onClear={clear} />} />
+        <DataTable columnsKey="report-stock" caption={t.reports.stockCaption} {...tableProps(list, lp)} columns={columns.map((c) => ({ ...c, className: "px-2" }))} rowKey={(i) => i.id} rowLabel={(i) => i.name} empty={<NoRows onClear={clear} />} />
       </LoadGate>
     </>
   );
@@ -91,12 +91,12 @@ function MovementsReport() {
   const clear = () => clearTab(lp, ["type", "from", "to"]);
   const columns: Column<MovementRow>[] = [
     { id: "date", header: t.reports.colDate, cell: (m) => <span className="tabular">{formatDate(m.date)}</span>, sortable: true },
-    { id: "item", header: t.reports.colItem, cell: (m) => <span className="font-(weight:--weight-strong)">{m.itemName}</span>, sortable: true },
+    { id: "item", header: t.reports.colItem, cell: (m) => <span className="font-(weight:--weight-bold) text-heading">{m.itemName}</span>, sortable: true },
     { id: "type", header: t.reports.colType, cell: (m) => <TxTypeBadge type={m.type} />, sortable: true },
     { id: "change", header: t.reports.colChange, cell: (m) => <span className={m.quantityChange < 0 ? "text-danger-icon" : "text-success-icon"}>{m.quantityChange > 0 ? "+" : ""}{formatNumber(m.quantityChange)}</span>, numeric: true, sortable: true },
     { id: "balance", header: t.reports.colBalance, cell: (m) => formatNumber(m.balanceAfter), numeric: true, sortable: true },
     { id: "user", header: t.reports.colUser, cell: (m) => m.userName, sortable: true, hideOnMobile: true },
-    { id: "ref", header: t.reports.colRef, cell: (m) => <Link href={`/stock/view?id=${m.txId}`} className="text-link hover:underline">{m.number}</Link>, sortable: true },
+    { id: "ref", header: t.reports.colRef, cell: (m) => <Link href={`/stock/view?id=${m.txId}`} className="font-mono text-(length:--text-meta) font-medium text-link hover:underline">{m.number}</Link>, sortable: true },
   ];
   return (
     <>
@@ -119,7 +119,7 @@ function LoansReport() {
   const list = useGet<LoanReportRow[]>("/reports/loans", lp.params);
   const clear = () => clearTab(lp, ["status", "from", "to"]);
   const columns: Column<LoanReportRow>[] = [
-    { id: "number", header: t.reports.colLoan, cell: (l) => <Link href={`/loans/view?id=${l.id}`} className="font-(weight:--weight-strong) text-link hover:underline">{l.number}</Link>, sortable: true },
+    { id: "number", header: t.reports.colLoan, cell: (l) => <Link href={`/loans/view?id=${l.id}`} className="font-mono text-(length:--text-meta) font-medium text-link hover:underline">{l.number}</Link>, sortable: true },
     { id: "borrower", header: t.reports.colBorrower, cell: (l) => l.borrowerName, sortable: true },
     { id: "items", header: t.loans.colItems, cell: (l) => <span className="line-clamp-1 max-w-64 whitespace-normal">{l.summary}</span>, hideOnMobile: true },
     { id: "loanDate", header: t.reports.colLoanDate, cell: (l) => <span className="tabular">{formatDate(l.loanDate)}</span>, sortable: true, hideOnMobile: true },
@@ -157,7 +157,7 @@ export default function ReportsPage() {
     <>
       <PageHeader title={t.reports.title} description={t.reports.description} />
       <Tabs value={tab} onValueChange={open}>
-        <TabsList variant="line" className="mb-4 w-full justify-start overflow-x-auto">
+        <TabsList className="mb-4 max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="stock" className="flex-none px-4">{t.reports.tabStock}</TabsTrigger>
           <TabsTrigger value="movements" className="flex-none px-4">{t.reports.tabMovements}</TabsTrigger>
           <TabsTrigger value="loans" className="flex-none px-4">{t.reports.tabLoans}</TabsTrigger>

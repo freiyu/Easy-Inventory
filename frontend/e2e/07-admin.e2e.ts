@@ -63,7 +63,7 @@ test("backup now creates a manual backup that can be downloaded", async ({ page 
 
 test("users: add shows a one-time temporary password; deactivate blocks sign-in", async ({ page, request }) => {
   await page.goto("/users");
-  await page.getByRole("button", { name: "+ Add user" }).first().click();
+  await page.getByRole("button", { name: "Add user" }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("textbox", { name: "Full name" }).fill("Staf Dua");
   await dialog.getByRole("textbox", { name: "Email" }).fill("staf.dua@example.test");

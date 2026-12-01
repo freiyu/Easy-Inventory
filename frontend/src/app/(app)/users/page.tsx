@@ -11,6 +11,7 @@ import { ConfirmDialog, FormDialog } from "@/components/shared/dialogs";
 import { FilterBar, SearchBox } from "@/components/shared/filter-bar";
 import { Field } from "@/components/shared/form-field";
 import { PageHeader } from "@/components/shared/page-header";
+import { PlusLabel } from "@/components/shared/plus-label";
 import { SelectField } from "@/components/shared/select-field";
 import { ActiveBadge, RoleBadge, StatusBadge } from "@/components/shared/status-badge";
 import { EmptyState, LoadGate } from "@/components/shared/states";
@@ -58,7 +59,7 @@ export default function UsersPage() {
   const columns: Column<User>[] = [
     {
       id: "name", header: t.users.colName, sortable: true,
-      cell: (u) => <span className="font-(weight:--weight-strong)">{u.name}{u.id === me?.id && <span className="font-(weight:--weight-regular) text-muted-foreground"> ({t.common.you})</span>}</span>,
+      cell: (u) => <span className="font-(weight:--weight-bold) text-heading">{u.name}{u.id === me?.id && <span className="font-(weight:--weight-regular) text-muted-foreground"> ({t.common.you})</span>}</span>,
     },
     { id: "email", header: t.users.colEmail, cell: (u) => <span className="break-all">{u.email}</span>, sortable: true, hideOnMobile: true },
     { id: "role", header: t.users.colRole, cell: (u) => <RoleBadge role={u.role} />, sortable: true },
@@ -103,7 +104,7 @@ export default function UsersPage() {
 
   return (
     <>
-      <PageHeader title={t.users.title} description={t.users.description} actions={<Button onClick={() => open("new")}>{t.users.add}</Button>} />
+      <PageHeader title={t.users.title} description={t.users.description} actions={<Button onClick={() => open("new")}><PlusLabel text={t.users.add} /></Button>} />
       <FilterBar dirty={lp.dirty} onClear={lp.clear}>
         <SearchBox value={lp.search} onChange={lp.setSearch} placeholder={t.users.searchPlaceholder} />
         <SelectField className="w-44" aria-label={t.users.colRole} value={lp.filters.role} onChange={(v) => lp.set({ role: v })} options={[{ value: ALL, label: t.users.allRoles }, { value: "Admin", label: "Admin" }, { value: "Staff", label: "Staff" }]} />
@@ -149,7 +150,7 @@ export default function UsersPage() {
             <DialogTitle>{t.users.tempTitle}</DialogTitle>
             <DialogDescription>{temp && t.users.tempBody(temp.name)}</DialogDescription>
           </DialogHeader>
-          <p className="tabular rounded-lg bg-muted px-4 py-3 text-center text-(length:--text-section) font-(weight:--weight-strong) tracking-wider select-all">{temp?.password}</p>
+          <p className="rounded-xl bg-muted px-4 py-3.5 text-center font-mono text-(length:--text-section) font-medium tracking-wider text-heading select-all">{temp?.password}</p>
           <DialogFooter>
             <Button onClick={() => setTemp(null)}>{t.users.tempClose}</Button>
           </DialogFooter>

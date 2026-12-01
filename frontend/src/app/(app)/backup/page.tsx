@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Archive, CalendarClock, CircleCheck, Hand, Info, RefreshCw, TriangleAlert } from "lucide-react";
+import { Archive, CalendarClock, CircleCheck, DatabaseBackup, Hand, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -12,6 +12,7 @@ import { useUpdate } from "@/components/layout/update-context";
 import { DownloadButton } from "@/components/shared/download-button";
 import { DataTable, type Column } from "@/components/shared/data-table";
 import { KpiCard } from "@/components/shared/kpi-card";
+import { InlineAlert } from "@/components/shared/inline-alert";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { EmptyState, LoadGate } from "@/components/shared/states";
@@ -35,16 +36,16 @@ function UpdateCard() {
     else toast.error(r.error.message);
   };
   return (
-    <Card size="sm" className="mb-6 gap-3">
+    <Card size="sm" className="mb-(--panel-gap) gap-3">
       <h2 className="px-(--card-spacing) text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{t.update.cardTitle}</h2>
       <dl className="grid gap-x-6 gap-y-3 px-(--card-spacing) sm:grid-cols-3">
         <div>
-          <dt className="text-(length:--text-table) text-muted-foreground">{t.update.installed}</dt>
-          <dd className="tabular text-(length:--text-body) font-(weight:--weight-strong)">{info.current}</dd>
+          <dt className="text-(length:--text-meta) text-muted-foreground">{t.update.installed}</dt>
+          <dd className="tabular text-(length:--text-body) font-(weight:--weight-bold) text-heading">{info.current}</dd>
         </div>
         <div>
-          <dt className="text-(length:--text-table) text-muted-foreground">{t.update.newest}</dt>
-          <dd className="tabular text-(length:--text-body) font-(weight:--weight-strong)">{info.latest ?? t.update.notChecked}</dd>
+          <dt className="text-(length:--text-meta) text-muted-foreground">{t.update.newest}</dt>
+          <dd className="tabular text-(length:--text-body) font-(weight:--weight-bold) text-heading">{info.latest ?? t.update.notChecked}</dd>
         </div>
         <div>
           <dt className="sr-only">{t.update.cardTitle}</dt>
@@ -87,7 +88,7 @@ export default function BackupPage() {
   };
 
   const columns: Column<BackupFile>[] = [
-    { id: "file", header: t.backup.colFile, cell: (b) => <span className="tabular font-(weight:--weight-strong) break-all">{b.fileName}</span>, sortable: true },
+    { id: "file", header: t.backup.colFile, cell: (b) => <span className="font-mono text-(length:--text-meta) font-medium break-all text-heading">{b.fileName}</span>, sortable: true },
     { id: "created", header: t.backup.colCreated, cell: (b) => <span className="tabular">{formatDateTime(b.createdAt)}</span>, sortable: true },
     { id: "kind", header: t.backup.colType, cell: (b) => <StatusBadge tone="neutral" icon={kindIcon[b.kind]}>{t.backup.kinds[b.kind]}</StatusBadge>, sortable: true },
     { id: "size", header: t.backup.colSize, cell: (b) => formatSize(b.sizeKb), numeric: true, sortable: true },
@@ -96,14 +97,11 @@ export default function BackupPage() {
 
   return (
     <>
-      <PageHeader title={t.backup.title} description={t.backup.description} actions={<Button disabled={busy} onClick={create}>{busy ? t.backup.creating : t.backup.backupNow}</Button>} />
-      <p role="note" className="mb-6 flex items-start gap-2 rounded-lg bg-warning-soft px-(--card-spacing) py-3 text-(length:--text-body) text-foreground">
-        <TriangleAlert className="mt-0.5 size-5 shrink-0 text-warning-icon" aria-hidden="true" />
-        {t.backup.warning}
-      </p>
+      <PageHeader title={t.backup.title} description={t.backup.description} actions={<Button disabled={busy} onClick={create}><DatabaseBackup aria-hidden="true" />{busy ? t.backup.creating : t.backup.backupNow}</Button>} />
+      <InlineAlert tone="warning" role="note" className="mb-(--panel-gap)">{t.backup.warning}</InlineAlert>
       <UpdateCard />
       <LoadGate load={list}>
-        <div className="mb-6 grid gap-4 sm:grid-cols-2">
+        <div className="mb-(--panel-gap) grid gap-4 sm:grid-cols-2 sm:gap-(--panel-gap)">
           <KpiCard label={t.backup.lastBackup} value={latest ? formatDateTime(latest.createdAt) : "-"} caption={t.backup.lastCaption} icon={CalendarClock} />
           <KpiCard label={t.backup.kept} value={t.backup.keptValue(total, BACKUP_RETENTION)} caption={t.backup.keptCaption(BACKUP_RETENTION)} icon={Archive} />
         </div>
@@ -116,10 +114,7 @@ export default function BackupPage() {
           rowLabel={(b) => b.fileName}
           empty={<EmptyState title={t.backup.emptyTitle} body={t.backup.emptyBody} action={<Button onClick={create}>{t.backup.backupNow}</Button>} />}
         />
-        <p className="mt-4 flex items-start gap-2 rounded-lg bg-info-soft px-(--card-spacing) py-3 text-(length:--text-body) text-foreground">
-          <Info className="mt-0.5 size-5 shrink-0 text-info-icon" aria-hidden="true" />
-          {t.backup.restoreNote}
-        </p>
+        <InlineAlert tone="info" className="mt-(--panel-gap)">{t.backup.restoreNote}</InlineAlert>
       </LoadGate>
     </>
   );

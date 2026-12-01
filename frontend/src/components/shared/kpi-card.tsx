@@ -13,7 +13,7 @@ export function KpiCard({
           <Icon className="size-5 text-muted-foreground" aria-hidden="true" />
         </span>
       </div>
-      <p className={cn("tabular px-(--card-spacing) leading-tight font-(weight:--weight-heavy) text-heading", big ? "text-(length:--text-big)" : "text-(length:--text-kpi)")}>{value}</p>
+      <p className={cn("tabular px-(--card-spacing) leading-tight font-(weight:--weight-heavy) text-heading", big ? "text-(length:--text-kpi) break-words sm:text-(length:--text-big)" : "text-(length:--text-kpi)")}>{value}</p>
       {caption && <p className="px-(--card-spacing) text-(length:--text-label) text-muted-foreground">{caption}</p>}
     </Card>
   );

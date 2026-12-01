@@ -16,15 +16,15 @@ export default function ProfilePage() {
   return (
     <>
       <PageHeader title={t.profile.title} description={t.profile.description} />
-      <div className="grid max-w-4xl gap-6 md:grid-cols-2">
+      <div className="grid max-w-225 items-start gap-(--panel-gap) md:grid-cols-2">
         <Card size="sm" className="h-fit gap-4">
           <h2 className="px-(--card-spacing) text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{t.profile.account}</h2>
           <dl className="flex flex-col gap-4 px-(--card-spacing)">
             {[[t.fields.fullName, user.name], [t.fields.email, user.email]].map(([k, v]) => (
-              <div key={k}><dt className="text-(length:--text-table) text-muted-foreground">{k}</dt><dd className="text-(length:--text-body) font-(weight:--weight-strong)">{v}</dd></div>
+              <div key={k}><dt className="text-(length:--text-meta) text-muted-foreground">{k}</dt><dd className="text-(length:--text-body) font-(weight:--weight-bold) break-words text-heading">{v}</dd></div>
             ))}
-            <div><dt className="text-(length:--text-table) text-muted-foreground">{t.fields.role}</dt><dd className="mt-1"><RoleBadge role={user.role} /></dd></div>
-            <div><dt className="text-(length:--text-table) text-muted-foreground">{t.profile.lastLogin}</dt><dd className="text-(length:--text-body) font-(weight:--weight-strong)">{formatDateTime(user.lastLoginAt)}</dd></div>
+            <div><dt className="text-(length:--text-meta) text-muted-foreground">{t.fields.role}</dt><dd className="mt-1"><RoleBadge role={user.role} /></dd></div>
+            <div><dt className="text-(length:--text-meta) text-muted-foreground">{t.profile.lastLogin}</dt><dd className="text-(length:--text-body) font-(weight:--weight-bold) break-words text-heading">{formatDateTime(user.lastLoginAt)}</dd></div>
           </dl>
         </Card>
         <Card size="sm" className="gap-4">

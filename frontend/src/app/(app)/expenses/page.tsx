@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Field } from "@/components/shared/form-field";
 import { KpiCard } from "@/components/shared/kpi-card";
+import { InlineAlert } from "@/components/shared/inline-alert";
 import { PageHeader } from "@/components/shared/page-header";
 import { CardsSkeleton, EmptyState, LoadGate } from "@/components/shared/states";
 import { useGet } from "@/lib/api";
@@ -51,12 +52,12 @@ export default function ExpensesPage() {
           <Button variant="outline" onClick={() => { setFrom(monthStart()); setTo(today()); }}>{t.expenses.thisMonth}</Button>
           <Button variant="outline" onClick={() => { setFrom(firstDayMonthsBack(11)); setTo(today()); }}>{t.expenses.last12}</Button>
         </div>
-        {error && <p role="alert" className="mb-6 rounded-lg bg-danger-soft px-5 py-3 sm:px-7 text-(length:--text-body) font-(weight:--weight-strong) text-foreground">{error}</p>}
+        {error && <InlineAlert className="mb-(--panel-gap)">{error}</InlineAlert>}
         {!error && (
-          <div className="flex flex-col gap-6">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <KpiCard label={t.expenses.totalValue} value={formatIDR(total)} caption={t.expenses.totalCaption} icon={Receipt} />
-              <KpiCard label={t.expenses.purchaseCount} value={formatNumber(count)} caption={t.expenses.purchaseCaption} icon={ShoppingCart} />
+          <div className="flex flex-col gap-(--panel-gap)">
+            <div className="grid gap-4 sm:grid-cols-2 sm:gap-(--panel-gap)">
+              <KpiCard big label={t.expenses.totalValue} value={formatIDR(total)} caption={t.expenses.totalCaption} icon={Receipt} />
+              <KpiCard big label={t.expenses.purchaseCount} value={formatNumber(count)} caption={t.expenses.purchaseCaption} icon={ShoppingCart} />
             </div>
             {count === 0 ? (
               <EmptyState title={t.expenses.emptyTitle} body={t.expenses.emptyBody} action={<Link href="/stock/in" className={buttonVariants()}>{t.expenses.emptyAction}</Link>} />
