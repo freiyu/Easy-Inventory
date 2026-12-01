@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Card } from "@/components/ui/card";
+import { AuthHeading } from "@/components/shared/auth-heading";
 import { PasswordForm } from "@/components/shared/password-form";
 import { useMounted } from "@/hooks/use-mounted";
 import { useCurrentUser } from "@/lib/api";
@@ -22,14 +22,9 @@ export default function ChangePasswordPage() {
 
   if (!mounted || !user?.mustChangePassword) return null;
   return (
-    <Card className="gap-6">
-      <div className="px-(--card-spacing)">
-        <h1 className="text-(length:--text-title) leading-tight font-(weight:--weight-strong)">{t.auth.changeTitle}</h1>
-        <p className="mt-1 text-(length:--text-body) text-muted-foreground">{t.auth.changeForcedBody}</p>
-      </div>
-      <div className="px-(--card-spacing)">
-        <PasswordForm forced onDone={() => router.replace("/dashboard")} />
-      </div>
-    </Card>
+    <div className="flex flex-col gap-4.5">
+      <AuthHeading title={t.auth.changeTitle} intro={t.auth.changeForcedBody} />
+      <PasswordForm forced onDone={() => router.replace("/dashboard")} />
+    </div>
   );
 }

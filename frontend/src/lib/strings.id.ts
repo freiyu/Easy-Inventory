@@ -319,6 +319,12 @@ export const id: Strings = {
     colLoan: "Peminjaman",
     colItems: "Barang",
     colDue: "Rencana kembali",
+    colStockMinimum: "Stok terhadap minimum",
+    ofMinimum: (n: string) => `dari ${n}`,
+    loanRequests: (n: number) => `${n} pengajuan peminjaman`,
+    purchaseRequests: (n: number) => `${n} pengajuan beli`,
+    review: "Periksa",
+    nothingWaiting: "Tidak ada yang menunggu Anda.",
   },
 
   itemImport: {

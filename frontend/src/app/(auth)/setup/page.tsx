@@ -3,12 +3,12 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Info } from "lucide-react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { AuthHeading } from "@/components/shared/auth-heading";
 import { Field } from "@/components/shared/form-field";
+import { InlineAlert } from "@/components/shared/inline-alert";
 import { useMounted } from "@/hooks/use-mounted";
 import { api, useGet } from "@/lib/api";
 import { firstAdminSchema, validate, type FieldErrors } from "@/lib/schemas";
@@ -31,11 +31,10 @@ export default function SetupPage() {
   // The first-run endpoint is closed once a user exists (PRD 3.3).
   if (mounted && setup.data && !setup.data.needsSetup && !created) {
     return (
-      <Card className="items-center gap-3 px-(--card-spacing) py-8 text-center">
-        <h1 className="text-(length:--text-title) leading-tight font-(weight:--weight-strong)">{t.auth.setupClosedTitle}</h1>
-        <p className="text-(length:--text-body) text-muted-foreground">{t.auth.setupClosedBody}</p>
-        <Link href="/login" className={buttonVariants({ variant: "outline" })}>{t.auth.goToSignIn}</Link>
-      </Card>
+      <div className="flex flex-col gap-4.5">
+        <AuthHeading title={t.auth.setupClosedTitle} intro={t.auth.setupClosedBody} />
+        <Link href="/login" className={buttonVariants({ size: "lg" })}>{t.auth.goToSignIn}</Link>
+      </div>
     );
   }
 
@@ -54,16 +53,9 @@ export default function SetupPage() {
   };
 
   return (
-    <Card className="gap-6">
-      <div className="px-(--card-spacing)">
-        <p className="text-(length:--text-table) font-(weight:--weight-strong) text-muted-foreground">{t.auth.setupEyebrow}</p>
-        <h1 className="mt-1 text-(length:--text-title) leading-tight font-(weight:--weight-strong)">{t.auth.setupTitle}</h1>
-      </div>
-      <p className="mx-6 flex items-start gap-2 rounded-lg bg-info-soft px-3 py-2 text-(length:--text-table) text-foreground">
-        <Info className="mt-0.5 size-4 shrink-0 text-info-icon" aria-hidden="true" />
-        {t.auth.setupInfo}
-      </p>
-      <form onSubmit={submit} noValidate className="flex flex-col gap-4 px-(--card-spacing)">
+    <div className="flex flex-col gap-4.5">
+      <AuthHeading eyebrow={t.auth.setupEyebrow} title={t.auth.setupTitle} intro={t.auth.setupInfo} />
+      <form onSubmit={submit} noValidate className="flex flex-col gap-4.5">
         <Field label={t.fields.fullName} required error={errors.name}>
           {(p) => <Input {...p} autoComplete="name" value={values.name} onChange={set("name")} />}
         </Field>
@@ -76,11 +68,11 @@ export default function SetupPage() {
         <Field label={t.fields.confirmPassword} required error={errors.confirm}>
           {(p) => <Input {...p} type="password" autoComplete="new-password" value={values.confirm} onChange={set("confirm")} />}
         </Field>
-        {errors._form && <p role="alert" className="ezi-field-error text-(length:--text-table) font-(weight:--weight-strong) text-danger-icon">{errors._form}</p>}
-        <Button type="submit" disabled={pending} className="w-full">
+        {errors._form && <InlineAlert>{errors._form}</InlineAlert>}
+        <Button type="submit" size="lg" disabled={pending} className="w-full">
           {pending ? t.common.saving : t.auth.setupSubmit}
         </Button>
       </form>
-    </Card>
+    </div>
   );
 }

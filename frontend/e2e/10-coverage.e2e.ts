@@ -47,11 +47,10 @@ test("the stock KPIs match the item list counts", async ({ browser, baseURL }) =
   const out = await total("Out"), low = await total("Low");
   const page = await as(browser, ADMIN_STATE);
   await page.goto("/dashboard");
-  const card = (label: string) => page.locator("#main").getByText(label, { exact: true }).first().locator("xpath=ancestor::*[@data-slot='card'][1]");
-  const stock = card("Stock");
-  // Each number sits right before its own label.
-  await expect(stock.locator("span", { hasText: /^\s*\d+\s*out of stock\s*$/ }).last()).toHaveText(new RegExp(`^${out}\\s*out of stock$`));
-  await expect(stock.locator("span", { hasText: /^\s*\d+\s*low\s*$/ }).last()).toHaveText(new RegExp(`^${low}\\s*low$`));
+  // Each statistic of the stock panel is a label followed by its number.
+  const stat = (label: string) => page.locator("#main dl > div").filter({ has: page.getByText(label, { exact: true }) });
+  await expect(stat("Out")).toHaveText(new RegExp(`^Out\\s*${out}$`));
+  await expect(stat("Low")).toHaveText(new RegExp(`^Low\\s*${low}$`));
 });
 
 test("the stock report filter shows only matching rows", async ({ browser }) => {

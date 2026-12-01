@@ -5,12 +5,12 @@ import { ADMIN, ADMIN_STATE, apiAs, ok } from "./helpers";
 
 test.use({ storageState: ADMIN_STATE });
 
-test("dashboard shows the KPI cards, the needs-attention table and the Admin quick actions", async ({ page }) => {
+test("dashboard shows the stock panel, the approvals, the needs-attention table and the Admin quick actions", async ({ page }) => {
   await page.goto("/dashboard");
-  for (const link of ["+ New loan", "+ Add item", "+ Incoming stock"]) await expect(page.getByRole("link", { name: link })).toBeVisible();
+  for (const link of ["New loan", "Add item", "Incoming stock"]) await expect(page.getByRole("link", { name: link, exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Export Excel" })).toBeVisible();
   const main = page.locator("#main");
-  for (const label of ["Total unique items", "Stock", "Waiting for approval"]) await expect(main.getByText(label, { exact: true }).first()).toBeVisible();
+  for (const label of ["items registered", "Safe", "Low", "Out", "Waiting for approval"]) await expect(main.getByText(label, { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Needs attention" })).toBeVisible();
 });
 

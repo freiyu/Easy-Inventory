@@ -11,7 +11,7 @@ test("the sidebar shows only the Staff areas", async ({ page }) => {
   await page.goto("/dashboard");
   const nav = page.getByRole("navigation", { name: "Main navigation" });
   await expect(nav.getByRole("link")).toHaveText(["Dashboard", "Items", "Loans", "Purchase requests", "My profile"]);
-  await expect(page.getByRole("link", { name: "+ New loan request" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "New loan request" }).first()).toBeVisible();
 });
 
 for (const path of ADMIN_PAGES) {

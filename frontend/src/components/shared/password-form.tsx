@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/shared/form-field";
+import { InlineAlert } from "@/components/shared/inline-alert";
 import { api } from "@/lib/api";
 import { changePasswordSchema, validate, type FieldErrors } from "@/lib/schemas";
 import { t } from "@/lib/strings";
@@ -45,8 +46,8 @@ export function PasswordForm({ forced, onDone }: { forced?: boolean; onDone: () 
       <Field label={t.fields.confirmPassword} required error={errors.confirm}>
         {(p) => <Input {...p} type="password" autoComplete="new-password" value={values.confirm} onChange={set("confirm")} />}
       </Field>
-      {errors._form && <p role="alert" className="ezi-field-error text-(length:--text-table) font-(weight:--weight-strong) text-danger-icon">{errors._form}</p>}
-      <Button type="submit" disabled={pending} className="self-start">{pending ? t.common.saving : t.auth.changeSubmit}</Button>
+      {errors._form && <InlineAlert>{errors._form}</InlineAlert>}
+      <Button type="submit" size={forced ? "lg" : "default"} disabled={pending} className={forced ? "w-full" : "self-start"}>{pending ? t.common.saving : t.auth.changeSubmit}</Button>
     </form>
   );
 }

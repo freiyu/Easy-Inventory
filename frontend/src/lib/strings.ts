@@ -318,6 +318,12 @@ export const en = {
     colLoan: "Loan",
     colItems: "Items",
     colDue: "Expected return",
+    colStockMinimum: "Stock against minimum",
+    ofMinimum: (n: string) => `of ${n}`,
+    loanRequests: (n: number) => `${n} loan ${n === 1 ? "request" : "requests"}`,
+    purchaseRequests: (n: number) => `${n} purchase ${n === 1 ? "request" : "requests"}`,
+    review: "Review",
+    nothingWaiting: "Nothing is waiting for you.",
   },
 
   itemImport: {

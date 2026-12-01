@@ -3,11 +3,12 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { AuthHeading } from "@/components/shared/auth-heading";
 import { Field } from "@/components/shared/form-field";
+import { InlineAlert } from "@/components/shared/inline-alert";
 import { useMounted } from "@/hooks/use-mounted";
 import { api, useCurrentUser, useGet } from "@/lib/api";
 import { loginSchema, validate, type FieldErrors } from "@/lib/schemas";
@@ -44,12 +45,9 @@ export default function LoginPage() {
   };
 
   return (
-    <Card className="gap-6">
-      <div className="px-(--card-spacing)">
-        <h1 className="text-(length:--text-title) leading-tight font-(weight:--weight-strong)">{t.auth.signInTitle}</h1>
-        <p className="mt-1 text-(length:--text-body) text-muted-foreground">{t.auth.signInIntro}</p>
-      </div>
-      <form onSubmit={submit} noValidate className="flex flex-col gap-4 px-(--card-spacing)">
+    <div className="flex flex-col gap-4.5">
+      <AuthHeading title={t.auth.signInTitle} intro={t.auth.signInIntro} />
+      <form onSubmit={submit} noValidate className="flex flex-col gap-4.5">
         <Field label={t.fields.email} required error={errors.email}>
           {(p) => (
             <Input {...p} type="email" autoComplete="username" value={values.email}
@@ -62,17 +60,15 @@ export default function LoginPage() {
               onChange={(e) => setValues({ ...values, password: e.target.value })} />
           )}
         </Field>
-        <div className="flex items-center gap-2">
+        <div className="flex min-h-(--control-height) items-center gap-2.5">
           <Checkbox id="keep" checked={values.keepSignedIn} onCheckedChange={(c) => setValues({ ...values, keepSignedIn: Boolean(c) })} />
           <Label htmlFor="keep" className="text-(length:--text-body) font-(weight:--weight-regular)">{t.auth.keepSignedIn}</Label>
         </div>
-        {errors._form && (
-          <p role="alert" className="ezi-field-error rounded-lg bg-danger-soft px-3 py-2 text-(length:--text-table) font-(weight:--weight-strong) text-foreground">{errors._form}</p>
-        )}
-        <Button type="submit" disabled={pending} className="w-full">
+        {errors._form && <InlineAlert>{errors._form}</InlineAlert>}
+        <Button type="submit" size="lg" disabled={pending} className="w-full">
           {pending ? t.auth.signingIn : t.auth.signIn}
         </Button>
       </form>
-    </Card>
+    </div>
   );
 }
