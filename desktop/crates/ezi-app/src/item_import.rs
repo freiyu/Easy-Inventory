@@ -18,7 +18,7 @@ use gpui_kit::*;
 
 use crate::item_form::Done;
 use crate::state::{color, state, t};
-use crate::widgets::{toast, Badge, Cell, Column, DataTable, FormField, ToastKind, Tone, action_button, breadcrumb, page_header, section_card, section_title, AlertBanner};
+use crate::widgets::{toast, Badge, Cell, Column, DataTable, FormField, ToastKind, Tone, action_button, breadcrumb, page_header, section_card, section_title, AlertBanner, pick_file};
 
 pub struct ItemImport {
     client: Arc<Client>,
@@ -44,16 +44,10 @@ impl ItemImport {
     }
 
     fn choose_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let rx = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: false, prompt: None });
-        cx.spawn_in(window, async move |this, cx| {
-            if let Ok(Ok(Some(paths))) = rx.await {
-                if let Some(path) = paths.first() {
-                    let shown = path.to_string_lossy().to_string();
-                    this.update_in(cx, |this, window, cx| this.path.update(cx, |s, cx| s.set_value(shown, window, cx))).ok();
-                }
-            }
-        })
-        .detach();
+        pick_file(window, cx, |this, path, window, cx| {
+            let shown = path.to_string_lossy().to_string();
+            this.path.update(cx, |s, cx| s.set_value(shown, window, cx));
+        });
     }
 
     fn reset(&mut self, window: &mut Window, cx: &mut Context<Self>) {

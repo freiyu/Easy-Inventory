@@ -71,15 +71,51 @@ pub fn page_header(cx: &App, title: impl Into<SharedString>, description: impl I
 }
 
 /// "Items > PPR-0003": the parent is a link back, the current page is plain text.
+/// For a clickable `div`: reachable with Tab, activated with Enter or Space (GPUI clicks a focused element), and ringed
+/// while the keyboard is on it. Buttons already do this.
+pub trait Keyboard: StatefulInteractiveElement + Sized {
+    fn keyboard(self, cx: &App) -> Self {
+        let ring = color(cx, Token::Ring);
+        self.tab_index(0).focus_visible(move |s| s.border_2().border_color(ring))
+    }
+}
+
+impl<E: StatefulInteractiveElement> Keyboard for E {}
+
+/// One file from the system dialog. A dialog that cannot open says so instead of doing nothing.
+pub fn pick_file<T: 'static>(window: &mut Window, cx: &mut Context<T>, then: impl FnOnce(&mut T, std::path::PathBuf, &mut Window, &mut Context<T>) + 'static) {
+    let rx = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: false, prompt: None });
+    cx.spawn_in(window, async move |this, cx| match rx.await {
+        Ok(Ok(Some(paths))) => {
+            if let Some(path) = paths.into_iter().next() {
+                this.update_in(cx, |this, window, cx| then(this, path, window, cx)).ok();
+            }
+        }
+        // Closed by the person: nothing to say.
+        Ok(Ok(None)) => {}
+        _ => {
+            this.update_in(cx, |_, window, cx| {
+                let text = t(cx).ui_file_dialog_failed;
+                toast(window, cx, ToastKind::Error, text);
+            })
+            .ok();
+        }
+    })
+    .detach();
+}
+
 pub fn breadcrumb(cx: &App, id: &'static str, parent: impl Into<SharedString>, current: impl Into<SharedString>, back: impl Fn(&mut Window, &mut App) + 'static) -> impl IntoElement {
+    let current: SharedString = current.into();
     div()
         .flex()
         .items_center()
         .gap(px(theme::SPACE_1_5))
         .text_size(px(theme::TEXT_LABEL))
-        .child(div().id(id).cursor_pointer().font_weight(FontWeight::BOLD).text_color(color(cx, Token::Link)).hover(|s| s.underline()).on_click(move |_, w, cx| back(w, cx)).child(parent.into()))
-        .child(icon(cx, IconName::ChevronRight, theme::ICON_SMALL, Token::MutedForeground))
-        .child(div().text_color(color(cx, Token::MutedForeground)).child(current.into()))
+        .child(div().id(id).cursor_pointer().font_weight(FontWeight::BOLD).text_color(color(cx, Token::Link)).hover(|s| s.underline()).keyboard(cx).on_click(move |_, w, cx| back(w, cx)).child(parent.into()))
+        // Nothing to point at, for example when the record is gone.
+        .when(!current.is_empty(), |d| {
+            d.child(icon(cx, IconName::ChevronRight, theme::ICON_SMALL, Token::MutedForeground)).child(div().text_color(color(cx, Token::MutedForeground)).child(current))
+        })
 }
 
 /// The title of a record with its badges, one line under it, and its actions at the right.
@@ -838,6 +874,7 @@ impl RenderOnce for Chip {
             .text_color(fg)
             .text_size(px(theme::TEXT_LABEL))
             .cursor_pointer()
+            .keyboard(cx)
             .when(!self.selected, |d| d.hover(move |s| s.bg(hover)))
             .on_click(move |_, w, cx| click(w, cx))
             .gap(px(theme::SPACE_2))
@@ -1084,7 +1121,7 @@ impl RenderOnce for DataTable {
                         .text_color(color(cx, Token::Foreground))
                         // Only a row that opens something lights up under the pointer, at once (PRD_REDESIGN 10.4).
                         .map(|d| if danger.contains(&i) { d.bg(tint) } else { d.when(on_row.is_some(), |d| d.hover(move |s| s.bg(hover))) })
-                        .when(on_row.is_some(), |d| d.cursor_pointer())
+                        .when(on_row.is_some(), |d| d.cursor_pointer().keyboard(cx))
                         .on_click(move |_, window, cx| {
                             if let Some(f) = &on_row {
                                 f(i, window, cx);

@@ -88,6 +88,19 @@ fn main() {
     // Lucide icons are embedded in the program (no network): the component library draws toast and spinner icons from them.
     gpui_kit::application().with_assets(assets::EziAssets).run(move |cx| {
         gpui_kit::init(cx);
+        // Tab is bound to the window's root element, which key presses miss while nothing on screen holds the focus
+        // (after signing in, or when the focused control has just been replaced). Without this the keyboard is stuck.
+        cx.intercept_keystrokes(|event, window, cx| {
+            if event.keystroke.key == "tab" && !event.context_stack.iter().any(|c| c.contains("Root")) {
+                if event.keystroke.modifiers.shift {
+                    window.focus_prev(cx);
+                } else {
+                    window.focus_next(cx);
+                }
+                cx.stop_propagation();
+            }
+        })
+        .detach();
         cx.text_system().add_fonts(assets::fonts()).expect("the bundled fonts are valid");
 
         let pref = match dev("EZI_THEME").as_deref() {

@@ -702,7 +702,7 @@ export const en = {
     saveTitle: (name: string) => `Save ${name} and update stock?`,
     saveBody: (differences: number, notCounted: number) =>
       [differences ? `Stock is adjusted once for the ${differences} ${differences === 1 ? "item" : "items"} with a difference.` : "Everything counted matches, so stock does not change.",
-        notCounted && `${notCounted} not counted ${notCounted === 1 ? "item stays" : "items stay"} as they are.`, "The fields are then empty for the next count."].filter(Boolean).join(" "),
+        notCounted && (notCounted === 1 ? "1 item that was not counted stays as it is." : `${notCounted} items that were not counted stay as they are.`), "The fields are then empty for the next count."].filter(Boolean).join(" "),
     saveConfirm: "Save and update stock",
     compare: (system: string, counted: string, unit: string) => `System ${system}, counted ${counted} ${unit}`,
     matched: (n: number) => `${n} matched`,

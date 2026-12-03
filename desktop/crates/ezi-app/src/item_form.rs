@@ -20,7 +20,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use crate::state::{color, state, t};
-use crate::widgets::{toast, FormField, PhotoView, StatePanel, ToastKind, action_button, breadcrumb, form_actions, page_header, section_card, section_title, AlertBanner, pair};
+use crate::widgets::{toast, FormField, PhotoView, StatePanel, ToastKind, action_button, breadcrumb, form_actions, page_header, section_card, section_title, AlertBanner, pair, pick_file};
 
 type Choice = Entity<SelectState<SearchableVec<String>>>;
 pub type Done = Rc<dyn Fn(Option<i64>, &mut Window, &mut App)>;
@@ -180,17 +180,10 @@ impl ItemForm {
     }
 
     fn choose_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let rx = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: false, prompt: None });
-        cx.spawn_in(window, async move |this, cx| {
-            // Without a system file dialog (some Linux setups) this stays empty: the location can be typed instead.
-            if let Ok(Ok(Some(paths))) = rx.await {
-                if let Some(path) = paths.first() {
-                    let shown = path.to_string_lossy().to_string();
-                    this.update_in(cx, |this, window, cx| this.photo_path.update(cx, |s, cx| s.set_value(shown, window, cx))).ok();
-                }
-            }
-        })
-        .detach();
+        pick_file(window, cx, |this, path, window, cx| {
+            let shown = path.to_string_lossy().to_string();
+            this.photo_path.update(cx, |s, cx| s.set_value(shown, window, cx));
+        });
     }
 
     fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {

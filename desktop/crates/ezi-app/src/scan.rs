@@ -16,7 +16,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use crate::state::{color, state, t};
-use crate::widgets::{action_button, detail, form_actions, section_card, section_title, stock_tone, AlertBanner, Badge, FormField};
+use crate::widgets::{action_button, detail, form_actions, pick_file, section_card, section_title, stock_tone, AlertBanner, Badge, FormField};
 
 /// What the person asked for. The owner of the panel acts and decides whether to close it.
 pub enum ScanEvent {
@@ -63,15 +63,7 @@ impl ScanPanel {
     }
 
     fn choose_photo(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let rx = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: false, prompt: None });
-        cx.spawn_in(window, async move |this, cx| {
-            if let Ok(Ok(Some(paths))) = rx.await {
-                if let Some(path) = paths.into_iter().next() {
-                    this.update_in(cx, |this, window, cx| this.find(Some(path), window, cx)).ok();
-                }
-            }
-        })
-        .detach();
+        pick_file(window, cx, |this, path, window, cx| this.find(Some(path), window, cx));
     }
 
     /// Reads the photo (if one is given), or takes the typed code, and looks the item up.
@@ -159,7 +151,7 @@ impl ScanPanel {
         }
         section_card(cx)
             .child(div().flex().flex_wrap().items_center().gap(px(theme::SPACE_3)).child(section_title(cx, item.name.clone())).child(Badge::new(stock_tone(item.stock_status), i18n::stock_label(lang, admin, item.stock_status))))
-            .child(div().text_size(px(theme::TEXT_LABEL)).text_color(color(cx, Token::MutedForeground)).child(sub))
+            .child(div().text_size(px(theme::TEXT_LABEL)).text_color(color(cx, Token::MutedForeground)).when(admin, |d| d.font_family(theme::FONT_MONO)).child(sub))
             .when(admin, |d| {
                 let numbers = [(s.scan_in_stock, item.current_stock), (s.scan_reserved, item.reserved), (s.scan_lendable, item.available_for_loan)];
                 d.child(div().flex().gap(px(theme::PANEL_GAP)).children(numbers.map(|(label, n)| detail(cx, label, format_number(n.unwrap_or(0))))))

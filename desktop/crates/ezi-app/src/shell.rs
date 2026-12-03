@@ -16,7 +16,7 @@ use gpui_kit::*;
 use crate::assets;
 use crate::state::{color, state, t, AppState, ThemePref};
 use crate::theme::set_pref;
-use crate::widgets::{icon, Logo};
+use crate::widgets::{icon, Logo, Keyboard};
 
 /// Builds the content of a page. Screens register here as they are added.
 pub type PageBuilder = Rc<dyn Fn(Page, &mut Window, &mut App) -> AnyElement>;
@@ -141,6 +141,7 @@ impl AppShell {
             .px(px(theme::LOGO_GAP))
             .rounded(px(theme::RADIUS))
             .cursor_pointer()
+            .keyboard(cx)
             .text_color(color(cx, fg))
             .text_size(px(theme::TEXT_BODY))
             .font_weight(if active { FontWeight::BOLD } else { FontWeight::NORMAL })
@@ -180,6 +181,7 @@ impl AppShell {
             .px(px(theme::LOGO_GAP))
             .rounded(px(theme::RADIUS))
             .cursor_pointer()
+            .keyboard(cx)
             .text_size(px(theme::TEXT_LABEL))
             .text_color(color(cx, Token::Heading))
             .map(|d| if chosen { d.bg(color(cx, Token::Secondary)) } else { d.hover(move |s| s.bg(hover)) })
@@ -274,6 +276,7 @@ impl Render for AppShell {
             .rounded(px(theme::RADIUS_BLOCK))
             .bg(color(cx, Token::Card))
             .cursor_pointer()
+            .keyboard(cx)
             // An avatar with the initials, the name over the role, and the up-down chevrons: the web user menu button.
             .child(
                 div()
@@ -305,6 +308,13 @@ impl Render for AppShell {
             }));
 
         let sidebar = div()
+            // Escape closes the user menu, as on the web.
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+                if this.menu_open && event.keystroke.key == "escape" {
+                    this.menu_open = false;
+                    cx.notify();
+                }
+            }))
             .relative()
             .flex()
             .flex_col()

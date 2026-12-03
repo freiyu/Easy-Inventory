@@ -7,7 +7,7 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 
-use ezi_core::api::{Client, ListMeta};
+use ezi_core::api::{Client, ErrorCode, ListMeta};
 use ezi_core::files;
 use ezi_core::format::{format_date, format_date_time, format_number};
 use ezi_core::i18n::{self, error_message};
@@ -24,7 +24,7 @@ use gpui_kit::*;
 use crate::load::Load;
 use crate::scan::{ScanEvent, ScanPanel};
 use crate::state::{color, state, t};
-use crate::widgets::{action_button, breadcrumb, confirm, detail_header, form_actions, icon, page_header, section_card, section_title, toast, AlertBanner, Cell, Chip, Column, DataTable, FormField, Paging, StatePanel, ToastKind};
+use crate::widgets::{action_button, breadcrumb, confirm, detail_header, form_actions, icon, page_header, section_card, section_title, toast, AlertBanner, Cell, Chip, Column, DataTable, FormField, Keyboard, Paging, StatePanel, ToastKind};
 
 const PAGE_SIZE: u32 = 8;
 /// What a new count can start with, in the web's order.
@@ -147,7 +147,7 @@ impl Render for ItemChooser {
                 .flex()
                 .items_center()
                 .gap(px(theme::SPACE_3))
-                .child(div().flex_1().min_w_0().child(item.name.clone()).child(muted(cx).child(item.code.clone().unwrap_or_default())))
+                .child(div().flex_1().min_w_0().child(item.name.clone()).child(muted(cx).font_family(theme::FONT_MONO).child(item.code.clone().unwrap_or_default())))
                 .child(remove_button(SharedString::from(format!("chosen-{id}")), i18n::count_remove_item(lang, &item.name)).on_click(cx.listener(move |this, _, w, cx| {
                     this.chosen.retain(|c| c.id != id);
                     this.offer(w, cx);
@@ -157,7 +157,10 @@ impl Render for ItemChooser {
             .flex()
             .flex_col()
             .gap(px(theme::SPACE_3))
-            .children(self.error.clone().map(AlertBanner::danger))
+            .children(self.error.clone().map(|message| {
+                let this = cx.entity();
+                StatePanel::error(cx, message, move |w, cx| this.update(cx, |c, cx| c.load(w, cx)))
+            }))
             .when(self.select.is_none() && self.error.is_none(), |d| d.child(muted(cx).child(s.common_loading)))
             .children(field)
             .children(rows)
@@ -184,6 +187,8 @@ struct NewCount {
     chooser: Entity<ItemChooser>,
     errors: HashMap<String, String>,
     form_error: Option<SharedString>,
+    /// The choices of the chosen scope could not be loaded.
+    target_error: Option<SharedString>,
     busy: bool,
     _subscriptions: Vec<Subscription>,
     target_subscription: Option<Subscription>,
@@ -213,11 +218,11 @@ impl NewCount {
             }),
         ];
         name.update(cx, |input, cx| input.focus(window, cx));
-        NewCount { client, name, scope: 0, scope_select, target: None, options: Vec::new(), places: Vec::new(), value: None, chooser, errors: HashMap::new(), form_error: None, busy: false, _subscriptions: subs, target_subscription: None }
+        NewCount { client, name, scope: 0, scope_select, target: None, options: Vec::new(), places: Vec::new(), value: None, chooser, errors: HashMap::new(), form_error: None, target_error: None, busy: false, _subscriptions: subs, target_subscription: None }
     }
 
     fn load_target(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        (self.target, self.value) = (None, None);
+        (self.target, self.value, self.target_error) = (None, None, None);
         cx.notify();
         let (client, scope) = (self.client.clone(), self.scope);
         if !matches!(SCOPES[scope], "category" | "subcategory" | "location") {
@@ -249,7 +254,7 @@ impl NewCount {
                         }));
                         (this.options, this.places, this.target) = (options, places, Some(select));
                     }
-                    Err(e) => this.form_error = Some(error_message(state(cx).lang, &e).into()),
+                    Err(e) => this.target_error = Some(error_message(state(cx).lang, &e).into()),
                 }
                 cx.notify();
             })
@@ -332,6 +337,10 @@ impl Render for NewCount {
                     .child(FormField::new(s.fields_count_name.to_string(), Input::new(&self.name).large()).required().error(error("name")))
                     .child(FormField::new(s.stock_count_scope.to_string(), Select::new(&self.scope_select).large()).required())
                     .children(target)
+                    .children(self.target_error.clone().map(|message| {
+                        let this = cx.entity();
+                        StatePanel::error(cx, message, move |w, cx| this.update(cx, |f, cx| f.load_target(w, cx)))
+                    }))
                     .when(scope == "items", |d| d.child(self.chooser.clone()))
                     .children(self.form_error.clone().map(AlertBanner::danger))
                     .child(
@@ -442,9 +451,9 @@ impl CountDetail {
                 }
                 match result {
                     Ok(count) => this.apply(count, window, cx),
-                    // A failed refresh keeps what is on screen.
+                    // A failed refresh keeps what is on screen, unless the count is gone.
                     Err(e) => match this.count {
-                        Load::Ready(_) => complain(window, cx, |lang| error_message(lang, &e)),
+                        Load::Ready(_) if e.code() != Some(&ErrorCode::NotFound) => complain(window, cx, |lang| error_message(lang, &e)),
                         _ => this.count = Load::Failed(e),
                     },
                 }
@@ -857,7 +866,7 @@ impl CountDetail {
         let (s, lang) = (t(cx), state(cx).lang);
         let row = self.rows.get(&line.item_id)?;
         let item = line.item_id;
-        let mut info = vec![line.code.clone()];
+        let mut info = Vec::new();
         if !line.location.is_empty() {
             info.push(line.location.clone());
         }
@@ -883,7 +892,7 @@ impl CountDetail {
                         .flex()
                         .items_center()
                         .gap(px(theme::SPACE_4))
-                        .child(div().flex_1().min_w_0().child(strong(cx, line.name.clone())).child(muted(cx).child(info.join(" · "))))
+                        .child(div().flex_1().min_w_0().child(strong(cx, line.name.clone())).child(muted(cx).flex().flex_wrap().gap(px(theme::SPACE_1)).child(div().font_family(theme::FONT_MONO).child(line.code.clone())).child(format!("· {}", info.join(" · ")))))
                         .child(difference(cx, line.difference))
                         // A click anywhere else sends the number too: it does not take the focus here, unlike in a browser.
                         .child(div().w(px(theme::LINE_QUANTITY_WIDTH)).child(Input::new(&row.input).large()).on_mouse_down_out(cx.listener(move |this, _, w, cx| this.commit(item, w, cx))))
@@ -908,11 +917,17 @@ impl CountDetail {
                 .flex_wrap()
                 .items_center()
                 .gap(px(theme::SPACE_3))
+                .min_h(px(theme::CONTROL_HEIGHT))
+                .rounded(px(theme::RADIUS))
                 .cursor_pointer()
+                .keyboard(cx)
                 .child(icon(cx, if open { IconName::ChevronDown } else { IconName::ChevronRight }, theme::ICON, Token::MutedForeground))
                 .child(strong(cx, format_date_time(&save.saved_at)))
                 .child(muted(cx).child(save.saved_by_name.clone()))
-                .child(muted(cx).child(save.transaction_number.clone().unwrap_or_else(|| s.stock_count_no_adjustment.to_string())))
+                .child(match &save.transaction_number {
+                    Some(number) => muted(cx).font_family(theme::FONT_MONO).child(number.clone()),
+                    None => muted(cx).child(s.stock_count_no_adjustment),
+                })
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if !this.toggled.remove(&id) {
                         this.toggled.insert(id);
@@ -998,8 +1013,12 @@ impl Render for CountDetail {
         let count = match &self.count {
             Load::Loading => return root.child(breadcrumb(cx, "count-back", s.stock_count_title, "", back)).child(StatePanel::loading(cx)),
             Load::Failed(e) => {
-                let message = error_message(lang, e);
-                return root.child(breadcrumb(cx, "count-back", s.stock_count_title, "", back)).child(StatePanel::error(cx, message, move |w, cx| this.update(cx, |p, cx| p.reload(w, cx))));
+                let panel = if e.code() == Some(&ErrorCode::NotFound) {
+                    StatePanel::action(s.states_record_not_found, s.states_record_not_found_body, s.stock_count_not_found_back, move |_, cx| this.update(cx, |_, cx| cx.emit(CountEvent::Back)))
+                } else {
+                    StatePanel::error(cx, error_message(lang, e), move |w, cx| this.update(cx, |p, cx| p.reload(w, cx)))
+                };
+                return root.child(breadcrumb(cx, "count-back", s.stock_count_title, "", back)).child(panel);
             }
             Load::Ready(count) => count.clone(),
         };

@@ -21,7 +21,7 @@ macro_rules! strings {
 strings! {
     app_offline_note, dashboard_add_item, dashboard_incoming, dashboard_new_loan, dashboard_new_request, dashboard_col_stock_minimum, dashboard_review, dashboard_nothing_waiting,
     nav_stock_count,
-    stock_count_title, stock_count_description, stock_count_new, stock_count_new_title, stock_count_new_desc, stock_count_scope, stock_count_select_one, stock_count_create, stock_count_created, stock_count_name_hint, stock_count_add_item, stock_count_col_name, stock_count_col_items, stock_count_col_last, stock_count_col_system, stock_count_col_counted, stock_count_never, stock_count_empty_title, stock_count_empty_body, stock_count_counting_help, stock_count_search, stock_count_show, stock_count_show_all, stock_count_not_counted, stock_count_show_done, stock_count_count_placeholder, stock_count_whole_number, stock_count_no_match, stock_count_no_items, stock_count_save, stock_count_save_confirm, stock_count_remove_empty_body, stock_count_saved, stock_count_rename, stock_count_renamed, stock_count_delete, stock_count_delete_body, stock_count_deleted, stock_count_add_items, stock_count_add_desc, stock_count_add, stock_count_added, stock_count_remove_body, stock_count_history, stock_count_history_empty, stock_count_no_adjustment, stock_count_not_found_back, scan_button, scan_title, scan_help, scan_choose, scan_reading, scan_unreadable, scan_unopenable, scan_type_label, scan_find, scan_unknown_admin, scan_unknown_staff, scan_open_item, scan_outgoing, scan_loan, scan_request_loan, scan_again, scan_in_stock, scan_reserved, scan_lendable, scan_not_available, scan_inactive, errors_count_nothing, fields_count_name,
+    stock_count_title, stock_count_description, stock_count_new, stock_count_new_title, stock_count_new_desc, stock_count_scope, stock_count_select_one, stock_count_create, stock_count_created, stock_count_name_hint, stock_count_add_item, stock_count_col_name, stock_count_col_items, stock_count_col_last, stock_count_col_system, stock_count_col_counted, stock_count_never, stock_count_empty_title, stock_count_empty_body, stock_count_counting_help, stock_count_search, stock_count_show_all, stock_count_not_counted, stock_count_show_done, stock_count_count_placeholder, stock_count_whole_number, stock_count_no_match, stock_count_no_items, stock_count_save, stock_count_save_confirm, stock_count_remove_empty_body, stock_count_saved, stock_count_rename, stock_count_renamed, stock_count_delete, stock_count_delete_body, stock_count_deleted, stock_count_add_items, stock_count_add_desc, stock_count_add, stock_count_added, stock_count_remove_body, stock_count_history, stock_count_history_empty, stock_count_no_adjustment, stock_count_not_found_back, scan_button, scan_title, scan_help, scan_choose, scan_reading, scan_unreadable, scan_unopenable, scan_type_label, scan_find, scan_unknown_admin, scan_unknown_staff, scan_open_item, scan_outgoing, scan_loan, scan_request_loan, scan_again, scan_in_stock, scan_reserved, scan_lendable, scan_not_available, scan_inactive, errors_count_nothing, fields_count_name,
     loans_partly, loans_col_returned, loans_col_still_out, loans_history, dashboard_loans_due, dashboard_no_loans_due, dashboard_view_all_loans, dashboard_col_borrower, dashboard_col_due_state, fields_good, fields_damaged, fields_lost, reports_col_good, reports_col_damaged, reports_col_lost, validation_return_nothing,
     app_name, app_product, app_tagline,
     nav_dashboard, nav_group_inventory, nav_items, nav_categories, nav_suppliers, nav_stock, nav_group_operations, nav_loans,
@@ -31,7 +31,7 @@ strings! {
     common_previous, common_next, common_status, common_total, common_no, common_you, common_rows_per_page,
     user_sign_out, user_theme, user_theme_light, user_theme_dark, user_theme_system, user_account_menu, user_language,
     states_empty_title, states_error_title, states_error_body, states_no_access_title, states_no_access_body, states_not_found_title,
-    states_not_found_body,
+    states_not_found_body, states_record_not_found, states_record_not_found_body,
     errors_network, errors_signed_out, errors_rate_limited,
     auth_sign_in, auth_signing_in, auth_sign_in_title, auth_sign_in_intro, auth_setup_eyebrow, auth_setup_title, auth_setup_info, auth_setup_submit, auth_setup_done, auth_go_to_sign_in, auth_password_hint, auth_change_title, auth_change_forced_body, auth_change_submit, auth_change_done, auth_current_wrong, fields_email, fields_password, fields_current_password, fields_new_password, fields_confirm_password, fields_full_name, validation_email, validation_password_length, validation_password_match,
     dashboard_title, dashboard_admin_desc, dashboard_kpi_total, dashboard_kpi_total_caption, dashboard_kpi_stock, dashboard_kpi_stock_out, dashboard_kpi_stock_low, dashboard_kpi_approvals, dashboard_kpi_approvals_caption, dashboard_needs_attention, dashboard_view_all_items, dashboard_all_good, dashboard_col_item, dashboard_col_category, dashboard_col_stock, dashboard_col_minimum, dashboard_col_status, dashboard_my_active_loans, dashboard_my_loans_kpi, dashboard_available_kpi, dashboard_view_my_loans, dashboard_no_active_loans, dashboard_no_active_loans_body, dashboard_col_loan, dashboard_col_items, dashboard_col_due, status_stock_admin_safe, status_stock_admin_low, status_stock_admin_out, status_stock_staff_safe, status_stock_staff_low, status_stock_staff_out, status_loan_draft, status_loan_pending_approval, status_loan_approved, status_loan_rejected, status_loan_borrowed, status_loan_completed, status_loan_cancelled, status_loan_overdue,
@@ -45,7 +45,7 @@ strings! {
     fields_destination_hint,
     stock_title, stock_description, stock_incoming, stock_outgoing, stock_adjustment, stock_search_placeholder, stock_all_types, stock_all_statuses, stock_col_number, stock_col_date, stock_col_type, stock_col_items, stock_col_party, stock_col_total, stock_col_user, stock_col_status, stock_empty_title, stock_empty_body, stock_empty_filtered, stock_view, stock_void, stock_in_title, stock_in_desc, stock_out_title, stock_out_desc, stock_adj_title, stock_adj_desc, stock_items_section, stock_out_items_section, stock_add_line, stock_remove_line, stock_note_field, stock_total_purchase, stock_save_in, stock_save_out, stock_save_adj, stock_select_supplier, stock_adj_item_hint, stock_difference_label, stock_no_change, stock_reason_hint, stock_details_card, stock_lines_card, stock_col_item, stock_col_qty, stock_col_change, stock_col_balance, stock_col_unit_price, stock_col_line_total, stock_reason_label, stock_recorded_at, stock_voided_by, stock_reversal_of, stock_linked_loan, stock_void_body, stock_void_confirm, stock_voided, stock_not_found_back, fields_date, fields_destination, fields_quantity, fields_unit_price, fields_reason, fields_physical_stock, fields_system_stock, fields_item, validation_select_item, validation_at_least_one_line, validation_difference_zero, ui_invalid_date, ui_pick_item, status_tx_status_posted, status_tx_status_voided,
     categories_title, categories_description, categories_tab_categories, categories_tab_subcategories, categories_add, categories_search_placeholder, categories_col_name, categories_col_code, categories_col_description, categories_col_items, categories_empty_title, categories_empty_body, categories_add_title, categories_edit_title, categories_save, categories_saved, categories_code_hint, categories_deactivate_body, categories_activate_body, categories_delete_body, categories_deactivated, categories_activated, categories_deleted, subcategories_add, subcategories_search_placeholder, subcategories_empty_title, subcategories_empty_body, subcategories_add_title, subcategories_edit_title, subcategories_save, subcategories_saved, subcategories_code_hint, subcategories_deactivate_body, subcategories_activate_body, subcategories_delete_body, subcategories_deactivated, subcategories_activated, subcategories_deleted, suppliers_title, suppliers_description, suppliers_add, suppliers_search_placeholder, suppliers_col_name, suppliers_col_contact, suppliers_col_phone, suppliers_col_email, suppliers_col_items, suppliers_empty_title, suppliers_empty_body, suppliers_add_title, suppliers_edit_title, suppliers_save, suppliers_saved, suppliers_deactivate_body, suppliers_activate_body, suppliers_delete_body, suppliers_deactivated, suppliers_activated, suppliers_deleted, fields_code, fields_description, fields_contact_person, fields_phone, fields_address, validation_category_code, items_qr_download, ui_active_tag,
-    ui_language_id, ui_language_en, ui_browse, ui_check_file, ui_file_path, ui_file_unreadable, ui_export_saved_to, ui_server_address, ui_server_address_hint, ui_checking_server, ui_invalid_address, ui_timeout, ui_server_error, ui_setup_needed,
+    ui_language_id, ui_language_en, ui_file_dialog_failed, ui_browse, ui_check_file, ui_file_path, ui_file_unreadable, ui_export_saved_to, ui_server_address, ui_server_address_hint, ui_checking_server, ui_invalid_address, ui_timeout, ui_server_error, ui_setup_needed,
 }
 
 pub const EN: Strings = Strings {
@@ -82,7 +82,6 @@ pub const EN: Strings = Strings {
     stock_count_empty_body: "Create one to compare the shelves with the system.",
     stock_count_counting_help: "Numbers you type are kept for later. Stock changes only when you press Save.",
     stock_count_search: "Search item",
-    stock_count_show: "Show",
     stock_count_show_all: "All items",
     stock_count_not_counted: "Not counted",
     stock_count_show_done: "Counted",
@@ -143,6 +142,7 @@ pub const EN: Strings = Strings {
     states_empty_title: "Nothing here yet", states_error_title: "Could not load this page",
     states_error_body: "Check that EZI is running on the host PC, then try again.",
     states_no_access_title: "You do not have access to this page", states_no_access_body: "Ask an Admin if you need access.",
+    states_record_not_found: "Record not found", states_record_not_found_body: "It may have been removed. Go back to the list and try again.",
     states_not_found_title: "Page not found", states_not_found_body: "The page you opened does not exist or the record was removed.",
     errors_network: "Cannot reach the EZI server. Check that the EZI host PC is on and this device is on the office network, then try again.",
     errors_signed_out: "Your session has ended. Please sign in again.", errors_rate_limited: "Too many attempts. Please wait 10 minutes and try again.",
@@ -796,7 +796,7 @@ pub const EN: Strings = Strings {
     items_qr_download: "Download PNG",
     ui_active_tag: "Active",
     common_exporting: "Exporting...",
-    ui_language_id: "Bahasa Indonesia", ui_language_en: "English",
+    ui_language_id: "Bahasa Indonesia", ui_language_en: "English", ui_file_dialog_failed: "The file dialog could not be opened.",
     ui_browse: "Choose file...",
     ui_check_file: "Check file",
     ui_file_path: "File location",
@@ -870,7 +870,6 @@ pub const ID: Strings = Strings {
     stock_count_empty_body: "Buat satu untuk mencocokkan isi rak dengan sistem.",
     stock_count_counting_help: "Angka yang diketik tersimpan sementara. Stok baru berubah setelah tombol Simpan ditekan.",
     stock_count_search: "Cari barang",
-    stock_count_show: "Tampilkan",
     stock_count_show_all: "Semua barang",
     stock_count_not_counted: "Belum dihitung",
     stock_count_show_done: "Sudah dihitung",
@@ -931,6 +930,7 @@ pub const ID: Strings = Strings {
     states_empty_title: "Belum ada data", states_error_title: "Halaman gagal dimuat",
     states_error_body: "Pastikan EZI menyala di PC server, lalu coba lagi.",
     states_no_access_title: "Anda tidak punya akses ke halaman ini", states_no_access_body: "Tanyakan ke Admin kalau Anda butuh akses.",
+    states_record_not_found: "Data tidak ditemukan", states_record_not_found_body: "Mungkin sudah dihapus. Kembali ke daftar dan coba lagi.",
     states_not_found_title: "Halaman tidak ditemukan", states_not_found_body: "Halaman yang Anda buka tidak ada, atau datanya sudah dihapus.",
     errors_network: "Server EZI tidak bisa dihubungi. Pastikan PC server EZI menyala dan perangkat ini terhubung ke jaringan kantor, lalu coba lagi.",
     errors_signed_out: "Sesi Anda sudah berakhir. Silakan masuk lagi.", errors_rate_limited: "Terlalu banyak percobaan. Tunggu 10 menit, lalu coba lagi.",
@@ -1584,7 +1584,7 @@ pub const ID: Strings = Strings {
     items_qr_download: "Unduh PNG",
     ui_active_tag: "Aktif",
     common_exporting: "Mengekspor...",
-    ui_language_id: "Bahasa Indonesia", ui_language_en: "English",
+    ui_language_id: "Bahasa Indonesia", ui_language_en: "English", ui_file_dialog_failed: "Jendela pilih file tidak bisa dibuka.",
     ui_browse: "Pilih file...",
     ui_check_file: "Cek file",
     ui_file_path: "Lokasi file",
@@ -1690,9 +1690,6 @@ pub fn count_progress(lang: Lang, n: i64, total: i64) -> String {
 pub fn count_differences(lang: Lang, n: i64) -> String {
     pick(lang, format!("{n} {} so far", if n == 1 { "difference" } else { "differences" }), format!("{n} selisih sejauh ini"))
 }
-pub fn count_counted_for(lang: Lang, name: &str) -> String {
-    pick(lang, format!("Counted: {name}"), format!("Hitungan: {name}"))
-}
 pub fn count_system_was(lang: Lang, n: &str, unit: &str) -> String {
     pick(lang, format!("System had {n} {unit}"), format!("Di sistem {n} {unit}"))
 }
@@ -1711,7 +1708,8 @@ pub fn count_save_body(lang: Lang, differences: i64, not_counted: i64) -> String
     };
     let rest = match (not_counted, lang) {
         (0, _) => String::new(),
-        (n, Lang::En) => format!(" {n} not counted {} as they are.", if n == 1 { "item stays" } else { "items stay" }),
+        (1, Lang::En) => " 1 item that was not counted stays as it is.".to_string(),
+        (n, Lang::En) => format!(" {n} items that were not counted stay as they are."),
         (n, Lang::Id) => format!(" {n} barang yang belum dihitung tidak diubah."),
     };
     let last = match lang { Lang::En => "The fields are then empty for the next count.", Lang::Id => "Kolom lalu dikosongkan untuk hitungan berikutnya." };

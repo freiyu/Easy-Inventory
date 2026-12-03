@@ -17,6 +17,7 @@ use gpui_kit::*;
 use crate::state::{color, state, t};
 use crate::widgets::{
     action_button, card, icon, item_name, page_header, stock_level, stock_panel, stock_tone, tile, AlertBanner, Badge, Cell, Column, DataTable, KpiCard, StatePanel,
+    Keyboard,
 };
 
 /// The needs-attention and loans-due tables show 6 rows.
@@ -152,6 +153,7 @@ impl Dashboard {
                     .gap(px(theme::SPACE_1))
                     .h(px(theme::CONTROL_HEIGHT))
                     .cursor_pointer()
+                    .keyboard(cx)
                     .text_size(px(theme::TEXT_LABEL))
                     .font_weight(FontWeight::BOLD)
                     .text_color(color(cx, Token::Link))
