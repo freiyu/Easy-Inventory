@@ -8,7 +8,7 @@ use ezi_core::api::Client;
 use ezi_core::forms::{FieldErrors, LineFields};
 use ezi_core::format::format_number;
 use ezi_core::i18n::{self, error_message};
-use ezi_core::models::Item;
+use ezi_core::models::{Item, LookupItem};
 use ezi_core::theme::{self, Token};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -19,9 +19,9 @@ use gpui_kit::*;
 use std::sync::Arc;
 
 use crate::load::Load;
+use crate::scan::{ScanEvent, ScanPanel};
 use crate::state::{color, state, t};
-use crate::widgets::action_button;
-use crate::widgets::{FormField, StatePanel};
+use crate::widgets::{action_button, toast, FormField, StatePanel, ToastKind};
 
 type Choice = Entity<SelectState<SearchableVec<String>>>;
 
@@ -67,14 +67,59 @@ pub struct LinesEditor {
     rows: Vec<Row>,
     next_key: usize,
     errors: FieldErrors,
+    /// Open while "Scan" is in use (outgoing and loan forms).
+    scan: Option<(Entity<ScanPanel>, Subscription)>,
 }
 
 impl LinesEditor {
     /// `initial` is (item id, quantity) for an edit form; empty starts with one empty row.
     pub fn new(client: Arc<Client>, mode: LineMode, initial: Vec<(i64, i64)>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let mut editor = LinesEditor { client, mode, initial, items: Load::Loading, labels: Vec::new(), rows: Vec::new(), next_key: 0, errors: FieldErrors::new() };
+        let mut editor = LinesEditor { client, mode, initial, items: Load::Loading, labels: Vec::new(), rows: Vec::new(), next_key: 0, errors: FieldErrors::new(), scan: None };
         editor.load(window, cx);
         editor
+    }
+
+    /// Starts the form with this item (opened from a scan). Call before the items have loaded.
+    pub fn preset(&mut self, item_id: i64) {
+        self.initial.push((item_id, 1));
+    }
+
+    fn open_scan(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let client = self.client.clone();
+        let panel = cx.new(|cx| ScanPanel::new(client, true, window, cx));
+        let sub = cx.subscribe_in(&panel, window, |this, _, ev: &ScanEvent, window, cx| {
+            if let ScanEvent::Found(item) = ev {
+                this.add_scanned(item, window, cx);
+            }
+            this.scan = None;
+            cx.notify();
+        });
+        self.scan = Some((panel, sub));
+        cx.notify();
+    }
+
+    /// The scanned item goes on the first empty row, or on a new one, with quantity 1 (the web's `addScanned`).
+    fn add_scanned(&mut self, found: &LookupItem, window: &mut Window, cx: &mut Context<Self>) {
+        let lang = state(cx).lang;
+        let index = self.items_ready().iter().position(|i| i.id == found.id).filter(|_| found.status == "Active");
+        let Some(index) = index else {
+            return toast(window, cx, ToastKind::Error, i18n::item_unavailable(lang, &found.name));
+        };
+        if self.rows.iter().any(|r| r.pick == Some(index)) {
+            return toast(window, cx, ToastKind::Info, i18n::scan_already(lang, &found.name));
+        }
+        if !self.rows.iter().any(|r| r.pick.is_none()) {
+            self.add_row(window, cx);
+        }
+        if let Some(row) = self.rows.iter_mut().find(|r| r.pick.is_none()) {
+            row.pick = Some(index);
+            row.select.update(cx, |sel, cx| sel.set_selected_index(Some(IndexPath::default().row(index)), window, cx));
+            if row.quantity.read(cx).value().trim().is_empty() {
+                row.quantity.update(cx, |q, cx| q.set_value("1", window, cx));
+            }
+        }
+        toast(window, cx, ToastKind::Success, i18n::scan_added(lang, &found.name));
+        cx.notify();
     }
 
     fn load(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -234,12 +279,22 @@ impl Render for LinesEditor {
             .gap(px(theme::SPACE_3))
             .children(self.errors.get("lines").cloned().map(|e| div().text_size(px(theme::TEXT_TABLE)).font_weight(FontWeight::SEMIBOLD).text_color(color(cx, Token::DangerIcon)).child(e)))
             .children(rows)
-            .child(div().flex().child(action_button("line-add", s.stock_add_line, Some(IconName::Plus), false).on_click(cx.listener(|this, _, window, cx| {
-                this.add_row(window, cx);
-                if let Some(row) = this.rows.last_mut() {
-                    row.fresh = true;
-                }
-            }))))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap(px(theme::SPACE_3))
+                    .when(mode == LineMode::Out && self.scan.is_none(), |d| {
+                        d.child(action_button("line-scan", s.scan_button, Some(IconName::ScanLine), false).on_click(cx.listener(|this, _, window, cx| this.open_scan(window, cx))))
+                    })
+                    .child(action_button("line-add", s.stock_add_line, Some(IconName::Plus), false).on_click(cx.listener(|this, _, window, cx| {
+                        this.add_row(window, cx);
+                        if let Some(row) = this.rows.last_mut() {
+                            row.fresh = true;
+                        }
+                    }))),
+            )
+            .children(self.scan.as_ref().map(|(panel, _)| panel.clone()))
             .when(mode == LineMode::In, |d| {
                 d.child(
                     div()

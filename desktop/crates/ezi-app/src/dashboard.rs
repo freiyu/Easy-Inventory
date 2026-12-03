@@ -34,6 +34,9 @@ pub enum Go {
     Loan(i64),
     PendingLoans,
     PendingPurchases,
+    /// A new loan, or an outgoing stock form, with a scanned item on it.
+    ScanLoan(i64),
+    ScanOut(i64),
 }
 
 pub type GoTo = Rc<dyn Fn(Go, &mut Window, &mut App)>;

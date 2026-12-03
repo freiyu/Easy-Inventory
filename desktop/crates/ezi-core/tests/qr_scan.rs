@@ -68,3 +68,24 @@ fn the_web_golden_matrices_scan() {
         assert_eq!(read(&rows, 6).as_deref(), Some(code.as_str()), "web QR for {code}");
     }
 }
+
+#[test]
+fn a_photo_file_of_a_label_is_read_and_other_files_are_told_apart() {
+    let png = |image: image::GrayImage| {
+        let mut out = std::io::Cursor::new(Vec::new());
+        image::DynamicImage::ImageLuma8(image).write_to(&mut out, image::ImageFormat::Png).unwrap();
+        out.into_inner()
+    };
+    let rows = rows_of("KTR-ELK-0001");
+    let (scale, side) = (8u32, rows.len() as u32);
+    // A label with no quiet zone, in the corner of a bigger grey photo.
+    let photo = image::GrayImage::from_fn(900, 700, |x, y| {
+        let (cx, cy) = (x.wrapping_sub(60) / scale, y.wrapping_sub(60) / scale);
+        let inside = x >= 60 && y >= 60 && cx < side && cy < side;
+        let margin = x < 60 + (side + 4) * scale && y < 60 + (side + 4) * scale && x >= 28 && y >= 28;
+        image::Luma([if inside && rows[cy as usize][cx as usize] { 0 } else if inside || margin { 255 } else { 150 }])
+    });
+    assert_eq!(qr::read_photo(&png(photo)), Ok(Some("KTR-ELK-0001".into())));
+    assert_eq!(qr::read_photo(&png(image::GrayImage::from_pixel(300, 200, image::Luma([255])))), Ok(None));
+    assert_eq!(qr::read_photo(b"not a picture"), Err(()));
+}

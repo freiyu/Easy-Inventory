@@ -217,6 +217,14 @@ impl LoansPage {
         self.fetch_list(cx);
     }
 
+    /// A new loan that already has this item (from a scan).
+    pub fn new_loan_with(&mut self, item_id: i64, window: &mut Window, cx: &mut Context<Self>) {
+        self.new_loan(window, cx);
+        if let View::Form(form) = &self.view {
+            form.update(cx, |f, cx| f.preset(item_id, cx));
+        }
+    }
+
     /// The empty loan form, and the list narrowed to what waits for approval (the dashboard's buttons).
     pub fn new_loan(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.open_form(None, window, cx);

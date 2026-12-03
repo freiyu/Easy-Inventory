@@ -54,6 +54,11 @@ pub struct MoveForm {
 }
 
 impl MoveForm {
+    /// Starts the form with a scanned item.
+    pub fn preset(&mut self, item_id: i64, cx: &mut Context<Self>) {
+        self.lines.update(cx, |l, _| l.preset(item_id));
+    }
+
     pub fn new(client: Arc<Client>, mode: LineMode, on_done: Callback, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let date = cx.new(|cx| InputState::new(window, cx).default_value(today()));
         let destination = cx.new(|cx| InputState::new(window, cx));

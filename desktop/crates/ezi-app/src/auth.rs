@@ -20,7 +20,8 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use crate::dashboard::{Dashboard, Go, GoTo};
-use crate::items::ItemsPage;
+use crate::items::{ItemAction, ItemsPage};
+use crate::stock_count::StockCountPage;
 use crate::activity::ActivityPage;
 use crate::backup::BackupPage;
 use crate::expenses::ExpensesPage;
@@ -53,6 +54,7 @@ enum Outcome {
 /// The screens only an Admin gets. Each task of the Admin screens adds its page here.
 #[derive(Clone)]
 struct AdminPages {
+    counts: Entity<StockCountPage>,
     categories: Entity<MasterPage>,
     suppliers: Entity<MasterPage>,
     stock: Entity<StockPage>,
@@ -77,6 +79,8 @@ pub struct AuthGate {
     notice: Option<SharedString>,
     busy: bool,
     shell: Option<AnyView>,
+    /// Listens to the signed-in pages; dropped at sign-out.
+    page_events: Option<Subscription>,
     settings_path: Option<PathBuf>,
     _subscriptions: Vec<Subscription>,
 }
@@ -115,6 +119,7 @@ impl AuthGate {
             notice: None,
             busy: false,
             shell: None,
+            page_events: None,
             settings_path,
             _subscriptions: subs,
         }
@@ -306,7 +311,8 @@ impl AuthGate {
             let backup = cx.new(|cx| BackupPage::new(client.clone(), cx));
             let users = cx.new(|cx| UsersPage::new(client.clone(), window, cx));
             let activity = cx.new(|cx| ActivityPage::new(client.clone(), window, cx));
-            AdminPages { categories, suppliers, stock, expenses, reports, backup, users, activity }
+            let counts = cx.new(|cx| StockCountPage::new(client.clone(), window, cx));
+            AdminPages { counts, categories, suppliers, stock, expenses, reports, backup, users, activity }
         });
         // The dashboard's buttons and rows open other pages: the shell shows the page, then the page opens what was asked.
         let shell_slot: Rc<OnceCell<WeakEntity<AppShell>>> = Rc::default();
@@ -315,13 +321,19 @@ impl AuthGate {
             Rc::new(move |to: Go, window: &mut Window, cx: &mut App| {
                 let Some(shell) = shell.get().and_then(|s| s.upgrade()) else { return };
                 let page = match to {
-                    Go::NewLoan | Go::Loans | Go::Loan(_) | Go::PendingLoans => Page::Loans,
+                    Go::NewLoan | Go::Loans | Go::Loan(_) | Go::PendingLoans | Go::ScanLoan(_) => Page::Loans,
                     Go::AddItem | Go::Items | Go::Item(_) => Page::Items,
-                    Go::Incoming => Page::Stock,
+                    Go::Incoming | Go::ScanOut(_) => Page::Stock,
                     Go::PendingPurchases => Page::Purchases,
                 };
                 shell.update(cx, |s, cx| s.go(page, window, cx));
                 match to {
+                    Go::ScanLoan(id) => loans.update(cx, |p, cx| p.new_loan_with(id, window, cx)),
+                    Go::ScanOut(id) => {
+                        if let Some(admin) = &master {
+                            admin.stock.update(cx, |p, cx| p.outgoing_with(id, window, cx));
+                        }
+                    }
                     Go::NewLoan => loans.update(cx, |p, cx| p.new_loan(window, cx)),
                     Go::Loan(id) => loans.update(cx, |p, cx| p.open_detail(id, cx)),
                     Go::PendingLoans => loans.update(cx, |p, cx| p.show_pending(window, cx)),
@@ -338,6 +350,13 @@ impl AuthGate {
                 }
             })
         };
+        self.page_events = Some(cx.subscribe_in(&items, window, {
+            let go = go.clone();
+            move |_, _, ev: &ItemAction, window, cx| match *ev {
+                ItemAction::Outgoing(id) => go(Go::ScanOut(id), window, cx),
+                ItemAction::Loan(id) => go(Go::ScanLoan(id), window, cx),
+            }
+        }));
         let dashboard = cx.new(|cx| Dashboard::new(client.clone(), go, cx));
         let content: PageBuilder = {
             let (dashboard, items, loans, purchases, profile, master) = (dashboard.clone(), items.clone(), loans.clone(), purchases.clone(), profile.clone(), master.clone());
@@ -352,11 +371,7 @@ impl AuthGate {
                 Page::Categories => master.as_ref().map_or_else(|| div().into_any_element(), |a| a.categories.clone().into_any_element()),
                 Page::Suppliers => master.as_ref().map_or_else(|| div().into_any_element(), |a| a.suppliers.clone().into_any_element()),
                 Page::Stock => master.as_ref().map_or_else(|| div().into_any_element(), |a| a.stock.clone().into_any_element()),
-                // The desktop screen follows in Phase 7.
-                Page::StockCount => {
-                    let s = ezi_core::i18n::strings(state(cx).lang);
-                    StatePanel::message(cx, s.nav_stock_count, s.ui_stock_count_web).into_any_element()
-                }
+                Page::StockCount => master.as_ref().map_or_else(|| div().into_any_element(), |a| a.counts.clone().into_any_element()),
                 Page::Expenses => master.as_ref().map_or_else(|| div().into_any_element(), |a| a.expenses.clone().into_any_element()),
                 Page::Reports => master.as_ref().map_or_else(|| div().into_any_element(), |a| a.reports.clone().into_any_element()),
                 Page::Backup => master.as_ref().map_or_else(|| div().into_any_element(), |a| a.backup.clone().into_any_element()),
@@ -378,14 +393,14 @@ impl AuthGate {
                     Page::Loans => loans.update(cx, |p, cx| p.show_list(window, cx)),
                     Page::Purchases => purchases.update(cx, |p, cx| p.show_list(window, cx)),
                     Page::Profile => profile.update(cx, |p, cx| p.refresh(cx)),
-                    Page::StockCount => {}
                     // The Admin screens fetch their rows again each time they are opened.
-                    Page::Categories | Page::Suppliers | Page::Stock | Page::Expenses | Page::Reports | Page::Backup | Page::Users | Page::ActivityLog => {
+                    Page::Categories | Page::Suppliers | Page::Stock | Page::StockCount | Page::Expenses | Page::Reports | Page::Backup | Page::Users | Page::ActivityLog => {
                         if let Some(admin) = &master {
                             match page {
                                 Page::Categories => admin.categories.update(cx, |p, cx| p.show_list(cx)),
                                 Page::Suppliers => admin.suppliers.update(cx, |p, cx| p.show_list(cx)),
                                 Page::Stock => admin.stock.update(cx, |p, cx| p.show_list(cx)),
+                                Page::StockCount => admin.counts.update(cx, |p, cx| p.show_list(window, cx)),
                                 Page::Expenses => admin.expenses.update(cx, |p, cx| p.refresh(cx)),
                                 Page::Reports => admin.reports.update(cx, |p, cx| p.reload(window, cx)),
                                 Page::Backup => admin.backup.update(cx, |p, cx| p.refresh(cx)),
@@ -408,6 +423,7 @@ impl AuthGate {
             cx.background_executor().spawn(async move { client.logout().ok() }).detach();
         }
         self.shell = None;
+        self.page_events = None;
         self.user = None;
         self.screen = Screen::Login;
         self.errors.clear();

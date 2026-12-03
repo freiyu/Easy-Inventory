@@ -355,3 +355,31 @@ fn a_partial_return_posts_the_counts_per_line_and_reads_back_the_history() {
     let body: Value = serde_json::from_slice(&seen[0].body).unwrap();
     assert_eq!(body, json!({ "returnDate": "2026-12-03", "notes": "retak", "lines": [{ "lineId": 11, "good": 1, "damaged": 1, "lost": 0 }], "clientRequestId": "rid-1" }));
 }
+
+#[test]
+fn stock_count_and_lookup_calls_use_the_web_endpoints_and_read_the_answers() {
+    let count = json!({ "id": 3, "number": "SC-1", "name": "Sekali pakai", "createdAt": "2026-12-01T00:00:00.000Z", "createdByName": "Admin One", "lastSavedAt": null, "saveCount": 0,
+        "totals": { "items": 1, "counted": 1, "differences": 1, "notCounted": 0 },
+        "lines": [{ "itemId": 5, "name": "Spidol", "code": "KTR-1", "unit": "pcs", "itemActive": true, "location": "", "systemStock": 4, "counted": 3, "difference": -1 }],
+        "saves": [] });
+    let (addr, log) = serve(move |s| match s.url.as_str() {
+        "/api/items/lookup?code=KTR-1" => ok(json!({ "id": 5, "name": "Spidol", "categoryName": "Kantor", "subcategoryName": "ATK", "unit": "pcs", "status": "Active", "stockStatus": "Safe", "photoVersion": null, "lendable": true })),
+        _ => ok(count.clone()),
+    });
+    let client = Client::new(&addr).unwrap();
+    let input = ezi_core::models::CountInput { name: "Sekali pakai".into(), scope: "items".into(), category_id: None, subcategory_id: None, location: None, item_ids: Some(vec![5]) };
+    let made = client.create_stock_count(&input).unwrap();
+    assert_eq!((made.head.name.as_str(), made.head.totals.differences, made.lines[0].difference), ("Sekali pakai", 1, Some(-1)));
+    client.type_count(3, 5, Some(3)).unwrap();
+    client.type_count(3, 5, None).unwrap();
+    client.save_stock_count(3).unwrap();
+    client.remove_count_item(3, 5).unwrap();
+    let found = client.lookup_item("KTR-1").unwrap();
+    assert_eq!((found.id, found.lendable, found.code, found.current_stock), (5, true, None, None), "Staff get no code and no numbers");
+    let seen = log.lock().unwrap().clone();
+    let got: Vec<(&str, &str, Value)> = seen.iter().take(5).map(|s| (s.method.as_str(), s.url.as_str(), serde_json::from_slice(&s.body).unwrap_or(Value::Null))).collect();
+    assert_eq!(got[0], ("POST", "/api/stock-counts", json!({ "name": "Sekali pakai", "scope": "items", "itemIds": [5] })));
+    assert_eq!(got[1], ("PUT", "/api/stock-counts/3/items/5", json!({ "counted": 3 })));
+    assert_eq!(got[2], ("PUT", "/api/stock-counts/3/items/5", json!({ "counted": null })));
+    assert_eq!((got[3].0, got[3].1, got[4].0, got[4].1), ("POST", "/api/stock-counts/3/save", "DELETE", "/api/stock-counts/3/items/5"));
+}

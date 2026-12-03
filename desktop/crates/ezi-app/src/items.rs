@@ -21,6 +21,7 @@ use gpui_kit::*;
 use crate::item_form::{Done, ItemForm};
 use crate::item_import::ItemImport;
 use crate::load::Load;
+use crate::scan::{ScanEvent, ScanPanel};
 use crate::state::{color, state, t};
 use crate::widgets::{action_button, breadcrumb, confirm, detail, detail_header, icon, item_name, item_stock_panel, page_header, section_card, section_title, stock_level, stock_tone, tile, toast, Badge, Cell, Chip, Column, DataTable, Paging, PhotoView, QrView, StatePanel, ToastKind};
 use ezi_core::files;
@@ -48,6 +49,8 @@ struct Filters {
 }
 
 pub struct ItemsPage {
+    /// Open while "Scan" is in use.
+    scan: Option<(Entity<ScanPanel>, Subscription)>,
     client: Arc<Client>,
     admin: bool,
     view: View,
@@ -127,6 +130,7 @@ impl ItemsPage {
             detail_generation: 0,
             form: None,
             import: None,
+            scan: None,
             exporting: false,
             route: Default::default(),
             _subscriptions: subs,
@@ -178,8 +182,26 @@ impl ItemsPage {
         .detach();
     }
 
+    fn open_scan(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let client = self.client.clone();
+        let panel = cx.new(|cx| ScanPanel::new(client, false, window, cx));
+        let sub = cx.subscribe(&panel, |this, _, ev: &ScanEvent, cx| {
+            this.scan = None;
+            match *ev {
+                ScanEvent::Open(id) => this.open_detail(id, cx),
+                ScanEvent::Outgoing(id) => cx.emit(ItemAction::Outgoing(id)),
+                ScanEvent::Loan(id) => cx.emit(ItemAction::Loan(id)),
+                ScanEvent::Found(_) | ScanEvent::Close => {}
+            }
+            cx.notify();
+        });
+        self.scan = Some((panel, sub));
+        cx.notify();
+    }
+
     /// Back to the list, with the numbers fetched again.
     pub fn show_list(&mut self, cx: &mut Context<Self>) {
+        self.scan = None;
         self.view = View::List;
         self.fetch_list(cx);
     }
@@ -541,14 +563,15 @@ impl ItemsPage {
         };
 
         let select = |sel: &Option<Choice>| sel.as_ref().map(|s| div().w(px(theme::FILTER_SELECT_WIDTH)).child(Select::new(s).large()));
-        let actions: Vec<AnyElement> = if admin {
+        let mut actions: Vec<AnyElement> = vec![action_button("items-scan", s.scan_button, Some(IconName::ScanLine), false).on_click(cx.listener(|this, _, window, cx| this.open_scan(window, cx))).into_any_element()];
+        actions.extend(if admin {
             vec![
                 action_button("items-import", s.item_import_button, Some(IconName::Upload), false).on_click(cx.listener(|this, _, window, cx| this.open_import(window, cx))).into_any_element(),
                 action_button("items-add", s.items_add.trim_start_matches("+ "), Some(IconName::Plus), true).on_click(cx.listener(|this, _, window, cx| this.open_form(false, window, cx))).into_any_element(),
             ]
         } else {
             Vec::new()
-        };
+        });
         use ezi_core::models::StockStatus as St;
         let pills = [(None, s.items_all_pill, Token::Ghost), (Some(("Safe", St::Safe)), "", Token::FillSafe), (Some(("Low", St::Low)), "", Token::FillLow), (Some(("Out", St::Out)), "", Token::FillOut)];
         let pills = pills.into_iter().enumerate().map(|(n, (status, all, dot))| {
@@ -563,6 +586,7 @@ impl ItemsPage {
             .flex_col()
             .gap(px(theme::PANEL_GAP))
             .child(page_header(cx, s.items_title, if admin { s.items_desc_admin } else { s.items_desc_staff }, actions))
+            .children(self.scan.as_ref().map(|(panel, _)| panel.clone()))
             .child(div().flex().flex_wrap().gap(px(theme::LOGO_GAP)).children(pills))
             .child(
                 div()
@@ -726,6 +750,14 @@ fn movement_look(kind: &str) -> (IconName, Token, Token) {
         _ => (IconName::SlidersHorizontal, Token::InfoSoft, Token::InfoIcon),
     }
 }
+
+/// A scan asked for a page this one does not own; the signed-in shell opens it.
+pub enum ItemAction {
+    Outgoing(i64),
+    Loan(i64),
+}
+
+impl EventEmitter<ItemAction> for ItemsPage {}
 
 impl Render for ItemsPage {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {

@@ -49,6 +49,11 @@ pub struct LoanForm {
 }
 
 impl LoanForm {
+    /// Starts a new loan with a scanned item.
+    pub fn preset(&mut self, item_id: i64, cx: &mut Context<Self>) {
+        self.lines.update(cx, |l, _| l.preset(item_id));
+    }
+
     pub fn new(client: Arc<Client>, editing: Option<Loan>, admin: bool, on_done: Done, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let own_id = state(cx).user_id;
         let e = editing.as_ref();
@@ -264,6 +269,14 @@ impl ReturnForm {
             })
             .collect();
         let mut form = ReturnForm { client, loan, lines, request_id: forms::new_request_id(), date, notes, errors: FieldErrors::new(), form_error: None, busy: false, on_done, _subscriptions: Vec::new() };
+        // The whole figure is selected when a count field is entered, so typing replaces it (as on the web).
+        for input in form.lines.iter().flat_map(|r| [r.good.clone(), r.damaged.clone(), r.lost.clone()]) {
+            form._subscriptions.push(cx.subscribe_in(&input, window, |_, input, ev: &InputEvent, window, cx| {
+                if let InputEvent::Focus = ev {
+                    input.update(cx, |i, cx| i.select_all(window, cx));
+                }
+            }));
+        }
         // A unit counted as damaged or lost comes off Good.
         for (i, row) in form.lines.iter().enumerate() {
             for input in [row.damaged.clone(), row.lost.clone()] {

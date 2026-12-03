@@ -17,9 +17,9 @@ qrcode = { version = "0.15", default-features = false }
 png = "0.17"
 # Makes an item photo fit the server's rules before upload (already in the lock file through the UI library).
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp"] }
+# Reads a QR label from a photo (a port of ZXing, the reader the web app uses too). Pure Rust.
+rxing = { version = "0.8", default-features = false, features = ["encoding_rs"] }
 
 [dev-dependencies]
 # A real HTTP server on a random local port stands in for the EZI server in the tests.
 tiny_http = "0.12"
-# An independent QR reader (a port of ZXing): decodes what the encoder draws, so a wrong symbol shows up.
-rxing = { version = "0.8", default-features = false, features = ["encoding_rs"] }

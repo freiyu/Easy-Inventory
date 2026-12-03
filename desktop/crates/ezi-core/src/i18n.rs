@@ -20,7 +20,8 @@ macro_rules! strings {
 
 strings! {
     app_offline_note, dashboard_add_item, dashboard_incoming, dashboard_new_loan, dashboard_new_request, dashboard_col_stock_minimum, dashboard_review, dashboard_nothing_waiting,
-    nav_stock_count, ui_stock_count_web,
+    nav_stock_count,
+    stock_count_title, stock_count_description, stock_count_new, stock_count_new_title, stock_count_new_desc, stock_count_scope, stock_count_select_one, stock_count_create, stock_count_created, stock_count_name_hint, stock_count_add_item, stock_count_col_name, stock_count_col_items, stock_count_col_last, stock_count_col_system, stock_count_col_counted, stock_count_never, stock_count_empty_title, stock_count_empty_body, stock_count_counting_help, stock_count_search, stock_count_show, stock_count_show_all, stock_count_not_counted, stock_count_show_done, stock_count_count_placeholder, stock_count_whole_number, stock_count_no_match, stock_count_no_items, stock_count_save, stock_count_save_confirm, stock_count_remove_empty_body, stock_count_saved, stock_count_rename, stock_count_renamed, stock_count_delete, stock_count_delete_body, stock_count_deleted, stock_count_add_items, stock_count_add_desc, stock_count_add, stock_count_added, stock_count_remove_body, stock_count_history, stock_count_history_empty, stock_count_no_adjustment, stock_count_not_found_back, scan_button, scan_title, scan_help, scan_choose, scan_reading, scan_unreadable, scan_unopenable, scan_type_label, scan_find, scan_unknown_admin, scan_unknown_staff, scan_open_item, scan_outgoing, scan_loan, scan_request_loan, scan_again, scan_in_stock, scan_reserved, scan_lendable, scan_not_available, scan_inactive, errors_count_nothing, fields_count_name,
     loans_partly, loans_col_returned, loans_col_still_out, loans_history, dashboard_loans_due, dashboard_no_loans_due, dashboard_view_all_loans, dashboard_col_borrower, dashboard_col_due_state, fields_good, fields_damaged, fields_lost, reports_col_good, reports_col_damaged, reports_col_lost, validation_return_nothing,
     app_name, app_product, app_tagline,
     nav_dashboard, nav_group_inventory, nav_items, nav_categories, nav_suppliers, nav_stock, nav_group_operations, nav_loans,
@@ -60,7 +61,76 @@ pub const EN: Strings = Strings {
     nav_dashboard: "Dashboard", nav_group_inventory: "Inventory", nav_items: "Items", nav_categories: "Categories", nav_suppliers: "Suppliers",
     nav_stock: "Stock transactions", nav_group_operations: "Operations", nav_loans: "Loans", nav_purchases: "Purchase requests",
     nav_stock_count: "Stock count",
-    ui_stock_count_web: "Open EZI in a browser to do a stock count.",
+    stock_count_title: "Stock count",
+    stock_count_description: "Keep lists of items, count them whenever you like, and save to update stock.",
+    stock_count_new: "+ New count",
+    stock_count_new_title: "New stock count",
+    stock_count_new_desc: "Give it a name and choose the items to start with. You can add or remove items later.",
+    stock_count_scope: "Start with",
+    stock_count_select_one: "Select",
+    stock_count_create: "Create",
+    stock_count_created: "Stock count created.",
+    stock_count_name_hint: "For example: Disposable items",
+    stock_count_add_item: "Add item",
+    stock_count_col_name: "Name",
+    stock_count_col_items: "Items",
+    stock_count_col_last: "Last saved",
+    stock_count_col_system: "System at count",
+    stock_count_col_counted: "Counted",
+    stock_count_never: "Never saved",
+    stock_count_empty_title: "No stock counts yet",
+    stock_count_empty_body: "Create one to compare the shelves with the system.",
+    stock_count_counting_help: "Numbers you type are kept for later. Stock changes only when you press Save.",
+    stock_count_search: "Search item",
+    stock_count_show: "Show",
+    stock_count_show_all: "All items",
+    stock_count_not_counted: "Not counted",
+    stock_count_show_done: "Counted",
+    stock_count_count_placeholder: "Count",
+    stock_count_whole_number: "Enter a whole number.",
+    stock_count_no_match: "No items match.",
+    stock_count_no_items: "This count has no items yet.",
+    stock_count_save: "Save",
+    stock_count_save_confirm: "Save and update stock",
+    stock_count_remove_empty_body: "It stays in the inventory; it only leaves this list.",
+    stock_count_saved: "Saved. Stock is up to date.",
+    stock_count_rename: "Rename",
+    stock_count_renamed: "Name changed.",
+    stock_count_delete: "Delete",
+    stock_count_delete_body: "The list and its history are removed. Stock adjustments already made stay.",
+    stock_count_deleted: "Stock count deleted.",
+    stock_count_add_items: "Add items",
+    stock_count_add_desc: "Choose items to put in this count.",
+    stock_count_add: "Add",
+    stock_count_added: "Items added.",
+    stock_count_remove_body: "The number typed for it has not been saved and is discarded.",
+    stock_count_history: "History",
+    stock_count_history_empty: "Nothing has been saved yet.",
+    stock_count_no_adjustment: "Everything matched",
+    stock_count_not_found_back: "Back to stock counts",
+    scan_button: "Scan",
+    scan_title: "Scan item",
+    scan_help: "Photograph the QR label. The photo stays on this device.",
+    scan_choose: "Choose a photo",
+    scan_reading: "Reading...",
+    scan_unreadable: "No QR code was found in that photo. Keep all of the QR square in the picture, hold still, and try again, or type the code.",
+    scan_unopenable: "This picture cannot be opened. Take the photo again, or type the code.",
+    scan_type_label: "Or type the code on the label",
+    scan_find: "Find",
+    scan_unknown_admin: "No item has this code. Check the code on the label and try again.",
+    scan_unknown_staff: "No item you can borrow has this code.",
+    scan_open_item: "Open item",
+    scan_outgoing: "Outgoing stock",
+    scan_loan: "New loan",
+    scan_request_loan: "Request a loan",
+    scan_again: "Scan another",
+    scan_in_stock: "Current stock",
+    scan_reserved: "Reserved",
+    scan_lendable: "Can be lent",
+    scan_not_available: "Nothing is free to borrow right now.",
+    scan_inactive: "This item is no longer active. It cannot be taken out or lent.",
+    errors_count_nothing: "Count at least one item before saving.",
+    fields_count_name: "Count name",
     nav_expenses: "Expenses", nav_reports: "Reports", nav_group_admin: "Administration", nav_backup: "Backup", nav_users: "User management",
     nav_activity: "Activity log", nav_profile: "My profile", nav_open_menu: "Open menu", nav_main_nav: "Main navigation",
     common_save: "Save", common_saving: "Saving...", common_cancel: "Cancel", common_close: "Close", common_confirm: "Confirm", common_back: "Back",
@@ -779,7 +849,76 @@ pub const ID: Strings = Strings {
     nav_dashboard: "Beranda", nav_group_inventory: "Inventaris", nav_items: "Barang", nav_categories: "Area dan jenis", nav_suppliers: "Supplier",
     nav_stock: "Transaksi stok", nav_group_operations: "Operasional", nav_loans: "Peminjaman", nav_purchases: "Pengajuan beli",
     nav_stock_count: "Hitung Stok",
-    ui_stock_count_web: "Buka EZI di browser untuk menghitung stok.",
+    stock_count_title: "Hitung Stok",
+    stock_count_description: "Simpan daftar barang, hitung kapan saja, lalu Simpan untuk memperbarui stok.",
+    stock_count_new: "+ Hitung baru",
+    stock_count_new_title: "Hitung stok baru",
+    stock_count_new_desc: "Beri nama dan pilih barang awalnya. Barang bisa ditambah atau dihapus nanti.",
+    stock_count_scope: "Mulai dengan",
+    stock_count_select_one: "Pilih",
+    stock_count_create: "Buat",
+    stock_count_created: "Hitung stok dibuat.",
+    stock_count_name_hint: "Contoh: Barang sekali pakai",
+    stock_count_add_item: "Tambah barang",
+    stock_count_col_name: "Nama",
+    stock_count_col_items: "Barang",
+    stock_count_col_last: "Terakhir disimpan",
+    stock_count_col_system: "Sistem saat dihitung",
+    stock_count_col_counted: "Hitungan",
+    stock_count_never: "Belum pernah disimpan",
+    stock_count_empty_title: "Belum ada hitung stok",
+    stock_count_empty_body: "Buat satu untuk mencocokkan isi rak dengan sistem.",
+    stock_count_counting_help: "Angka yang diketik tersimpan sementara. Stok baru berubah setelah tombol Simpan ditekan.",
+    stock_count_search: "Cari barang",
+    stock_count_show: "Tampilkan",
+    stock_count_show_all: "Semua barang",
+    stock_count_not_counted: "Belum dihitung",
+    stock_count_show_done: "Sudah dihitung",
+    stock_count_count_placeholder: "Jumlah",
+    stock_count_whole_number: "Isi bilangan bulat.",
+    stock_count_no_match: "Tidak ada barang yang cocok.",
+    stock_count_no_items: "Hitung stok ini belum punya barang.",
+    stock_count_save: "Simpan",
+    stock_count_save_confirm: "Simpan dan ubah stok",
+    stock_count_remove_empty_body: "Barang tetap ada di inventaris; hanya keluar dari daftar ini.",
+    stock_count_saved: "Tersimpan. Stok sudah diperbarui.",
+    stock_count_rename: "Ganti nama",
+    stock_count_renamed: "Nama diganti.",
+    stock_count_delete: "Hapus",
+    stock_count_delete_body: "Daftar dan riwayatnya dihapus. Penyesuaian stok yang sudah dibuat tetap ada.",
+    stock_count_deleted: "Hitung stok dihapus.",
+    stock_count_add_items: "Tambah barang",
+    stock_count_add_desc: "Pilih barang untuk dimasukkan ke hitung stok ini.",
+    stock_count_add: "Tambahkan",
+    stock_count_added: "Barang ditambahkan.",
+    stock_count_remove_body: "Angka yang sudah diketik belum disimpan dan akan dibuang.",
+    stock_count_history: "Riwayat",
+    stock_count_history_empty: "Belum ada yang disimpan.",
+    stock_count_no_adjustment: "Semua cocok",
+    stock_count_not_found_back: "Kembali ke hitung stok",
+    scan_button: "Scan",
+    scan_title: "Scan barang",
+    scan_help: "Ambil foto label QR barang. Foto tidak keluar dari perangkat ini.",
+    scan_choose: "Pilih foto",
+    scan_reading: "Membaca...",
+    scan_unreadable: "Kode QR tidak terbaca. Pastikan seluruh kotak QR masuk foto dan tangan tidak goyang, lalu coba lagi atau ketik kodenya.",
+    scan_unopenable: "Gambar ini tidak bisa dibuka. Foto ulang, atau ketik kodenya.",
+    scan_type_label: "Atau ketik kode di label",
+    scan_find: "Cari",
+    scan_unknown_admin: "Tidak ada barang dengan kode ini. Periksa kode di label lalu coba lagi.",
+    scan_unknown_staff: "Tidak ada barang yang bisa dipinjam dengan kode ini.",
+    scan_open_item: "Buka barang",
+    scan_outgoing: "Barang keluar",
+    scan_loan: "Peminjaman baru",
+    scan_request_loan: "Ajukan pinjam",
+    scan_again: "Scan lagi",
+    scan_in_stock: "Stok sekarang",
+    scan_reserved: "Disiapkan",
+    scan_lendable: "Bisa dipinjam",
+    scan_not_available: "Saat ini tidak ada yang bisa dipinjam.",
+    scan_inactive: "Barang ini sudah nonaktif. Tidak bisa dikeluarkan atau dipinjamkan.",
+    errors_count_nothing: "Hitung minimal satu barang sebelum menyimpan.",
+    fields_count_name: "Nama hitung stok",
     nav_expenses: "Pengeluaran", nav_reports: "Laporan", nav_group_admin: "Administrasi", nav_backup: "Cadangan data", nav_users: "Kelola pengguna",
     nav_activity: "Riwayat aktivitas", nav_profile: "Profil saya", nav_open_menu: "Buka menu", nav_main_nav: "Navigasi utama",
     common_save: "Simpan", common_saving: "Menyimpan...", common_cancel: "Tidak jadi", common_close: "Tutup", common_confirm: "Konfirmasi",
@@ -1516,6 +1655,90 @@ pub fn error_message(lang: Lang, error: &crate::api::ApiError) -> String {
 
 // Texts with a number or a name inside, the same wording as the web app's functions in `strings.ts`.
 
+// Stock counts and scanning (`t.stockCount` and `t.scan` functions in `strings.ts`).
+
+fn pick(lang: Lang, en: String, id: String) -> String {
+    match lang { Lang::En => en, Lang::Id => id }
+}
+
+pub fn count_scope_choice(lang: Lang, scope: &str) -> &'static str {
+    let (en, id) = match scope {
+        "category" => ("One category", "Satu area"),
+        "subcategory" => ("One subcategory", "Satu jenis"),
+        "location" => ("One storage location", "Satu tempat simpan"),
+        "items" => ("Chosen items", "Barang pilihan"),
+        _ => ("All active items", "Semua barang aktif"),
+    };
+    match lang { Lang::En => en, Lang::Id => id }
+}
+
+pub fn item_unavailable(lang: Lang, name: &str) -> String {
+    pick(lang, format!("{name} is no longer active. Choose another item."), format!("{name} sudah nonaktif. Pilih barang lain."))
+}
+pub fn count_pending(lang: Lang, n: i64) -> String {
+    pick(lang, format!("{n} counted, not saved"), format!("{n} dihitung, belum disimpan"))
+}
+pub fn count_chosen(lang: Lang, n: usize) -> String {
+    pick(lang, format!("{n} {} chosen", if n == 1 { "item" } else { "items" }), format!("{n} barang dipilih"))
+}
+pub fn count_remove_item(lang: Lang, name: &str) -> String {
+    pick(lang, format!("Remove {name}"), format!("Keluarkan {name}"))
+}
+pub fn count_progress(lang: Lang, n: i64, total: i64) -> String {
+    pick(lang, format!("{n} of {total} counted"), format!("{n} dari {total} sudah dihitung"))
+}
+pub fn count_differences(lang: Lang, n: i64) -> String {
+    pick(lang, format!("{n} {} so far", if n == 1 { "difference" } else { "differences" }), format!("{n} selisih sejauh ini"))
+}
+pub fn count_counted_for(lang: Lang, name: &str) -> String {
+    pick(lang, format!("Counted: {name}"), format!("Hitungan: {name}"))
+}
+pub fn count_system_was(lang: Lang, n: &str, unit: &str) -> String {
+    pick(lang, format!("System had {n} {unit}"), format!("Di sistem {n} {unit}"))
+}
+pub fn count_unsaved(lang: Lang, names: &str) -> String {
+    pick(lang, format!("Check these entries first: {names}"), format!("Periksa dulu isian ini: {names}"))
+}
+pub fn count_save_title(lang: Lang, name: &str) -> String {
+    pick(lang, format!("Save {name} and update stock?"), format!("Simpan {name} dan perbarui stok?"))
+}
+pub fn count_save_body(lang: Lang, differences: i64, not_counted: i64) -> String {
+    let first = match (differences, lang) {
+        (0, Lang::En) => "Everything counted matches, so stock does not change.".to_string(),
+        (0, Lang::Id) => "Semua yang dihitung cocok, jadi stok tidak berubah.".to_string(),
+        (d, Lang::En) => format!("Stock is adjusted once for the {d} {} with a difference.", if d == 1 { "item" } else { "items" }),
+        (d, Lang::Id) => format!("Stok {d} barang yang berselisih disesuaikan sekaligus."),
+    };
+    let rest = match (not_counted, lang) {
+        (0, _) => String::new(),
+        (n, Lang::En) => format!(" {n} not counted {} as they are.", if n == 1 { "item stays" } else { "items stay" }),
+        (n, Lang::Id) => format!(" {n} barang yang belum dihitung tidak diubah."),
+    };
+    let last = match lang { Lang::En => "The fields are then empty for the next count.", Lang::Id => "Kolom lalu dikosongkan untuk hitungan berikutnya." };
+    format!("{first}{rest} {last}")
+}
+pub fn count_compare(lang: Lang, system: &str, counted: &str, unit: &str) -> String {
+    pick(lang, format!("System {system}, counted {counted} {unit}"), format!("Sistem {system}, hitungan {counted} {unit}"))
+}
+pub fn count_matched(lang: Lang, n: usize) -> String {
+    pick(lang, format!("{n} matched"), format!("{n} cocok"))
+}
+pub fn count_delete_title(lang: Lang, name: &str) -> String {
+    pick(lang, format!("Delete {name}?"), format!("Hapus {name}?"))
+}
+pub fn count_remove_title(lang: Lang, name: &str) -> String {
+    pick(lang, format!("Remove {name} from this count?"), format!("Keluarkan {name} dari hitung stok ini?"))
+}
+pub fn scan_added(lang: Lang, name: &str) -> String {
+    pick(lang, format!("Added: {name}"), format!("Ditambahkan: {name}"))
+}
+pub fn scan_already(lang: Lang, name: &str) -> String {
+    pick(lang, format!("{name} is already on the list."), format!("{name} sudah ada di daftar."))
+}
+pub fn scan_not_in_count(lang: Lang, name: &str) -> String {
+    pick(lang, format!("{name} is not part of this count."), format!("{name} tidak termasuk dalam hitung stok ini."))
+}
+
 pub fn staff_desc(lang: Lang, first_name: &str) -> String {
     match lang {
         Lang::En => format!("Welcome back, {first_name}. Here are your loans and the items you can request."),
@@ -2173,7 +2396,7 @@ mod tests {
         let id_src = std::fs::read_to_string(format!("{dir}strings.id.ts")).unwrap();
         let mut compared = 0;
         for (lang, src, ours) in [("en", &en_src, &EN), ("id", &id_src, &ID)] {
-            for section in ["app", "nav", "common", "user", "states", "errors", "auth", "fields", "validation", "dashboard", "items", "itemImport", "categories", "subcategories", "suppliers", "stock", "loans", "purchases", "expenses", "reports", "backup", "users", "activity", "profile"] {
+            for section in ["app", "nav", "common", "user", "states", "errors", "auth", "fields", "validation", "dashboard", "items", "itemImport", "categories", "subcategories", "suppliers", "stock", "loans", "purchases", "expenses", "reports", "backup", "users", "activity", "profile", "stockCount", "scan"] {
                 let web: HashMap<String, String> = web_section(src, section).into_iter().map(|(k, v)| (format!("{}_{}", snake(section), snake(&k)), v)).collect();
                 for (field, text) in ours.entries() {
                     if let Some(want) = web.get(field) {

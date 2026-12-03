@@ -49,3 +49,31 @@ pub fn png(value: &str, scale: u32) -> Option<Vec<u8>> {
     encoder.write_header().ok()?.write_image_data(&pixels).ok()?;
     Some(out)
 }
+
+/// The code in a photo of a label, `Ok(None)` when there is none, `Err` when the file is not a picture that opens.
+/// The picture is read here and never sent. Same sizes and white margin as the web app (`qr-decode.ts`).
+// shortcut: no sharpening pass for soft photos; add the web's `unsharp` if real photos fail here.
+#[allow(clippy::result_unit_err)]
+pub fn read_photo(bytes: &[u8]) -> Result<Option<String>, ()> {
+    use rxing::{helpers::detect_in_luma, BarcodeFormat};
+    let picture = crate::photo::open(bytes).ok_or(())?.to_luma8();
+    let sizes = [(1600, false), (1000, false), (600, false), (1600, true), (1000, true), (600, true), (400, true), (280, true)];
+    for (max, pad) in sizes {
+        let k = (f64::from(max) / f64::from(picture.width().max(picture.height()))).min(1.0);
+        let (w, h) = ((f64::from(picture.width()) * k).round().max(1.0) as u32, (f64::from(picture.height()) * k).round().max(1.0) as u32);
+        let small = image::imageops::resize(&picture, w, h, image::imageops::FilterType::Triangle);
+        // A margin gives back the quiet zone of a label cut at the edge.
+        let margin = if pad { (f64::from(w.max(h)) * 0.12).round() as u32 } else { 0 };
+        let mut sheet = image::GrayImage::from_pixel(w + 2 * margin, h + 2 * margin, image::Luma([255]));
+        image::imageops::replace(&mut sheet, &small, margin.into(), margin.into());
+        let (width, height) = sheet.dimensions();
+        if let Ok(found) = detect_in_luma(sheet.into_raw(), width, height, Some(BarcodeFormat::QR_CODE)) {
+            let text = found.getText().trim().to_string();
+            if !text.is_empty() {
+                return Ok(Some(text));
+            }
+        }
+    }
+    Ok(None)
+}
+

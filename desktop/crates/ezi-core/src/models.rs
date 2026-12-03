@@ -491,6 +491,120 @@ pub struct LoanReturnLine {
     pub lost: i64,
 }
 
+/// Stock counts (`frontend/src/lib/api/counts.ts`). Admin only.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+pub struct CountTotals {
+    pub items: i64,
+    pub counted: i64,
+    pub differences: i64,
+    #[serde(rename = "notCounted")]
+    pub not_counted: i64,
+}
+
+/// A stock count as the list shows it.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+pub struct CountHead {
+    pub id: i64,
+    pub name: String,
+    #[serde(rename = "createdAt")]
+    pub created_at: String,
+    #[serde(rename = "lastSavedAt")]
+    pub last_saved_at: Option<String>,
+    #[serde(rename = "saveCount")]
+    pub save_count: i64,
+    pub totals: CountTotals,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+pub struct CountLine {
+    #[serde(rename = "itemId")]
+    pub item_id: i64,
+    pub name: String,
+    pub code: String,
+    pub unit: String,
+    #[serde(rename = "itemActive")]
+    pub item_active: bool,
+    #[serde(default)]
+    pub location: String,
+    /// What was typed since the last save, with the stock at that moment; none until then.
+    #[serde(rename = "systemStock")]
+    pub system_stock: Option<i64>,
+    pub counted: Option<i64>,
+    pub difference: Option<i64>,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+pub struct CountSaveLine {
+    pub name: String,
+    pub unit: String,
+    #[serde(rename = "systemStock")]
+    pub system_stock: i64,
+    pub counted: i64,
+    pub difference: i64,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+pub struct CountSave {
+    pub id: i64,
+    #[serde(rename = "savedAt")]
+    pub saved_at: String,
+    #[serde(rename = "savedByName")]
+    pub saved_by_name: String,
+    #[serde(rename = "transactionNumber")]
+    pub transaction_number: Option<String>,
+    pub lines: Vec<CountSaveLine>,
+}
+
+/// One stock count with its items and history.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+pub struct StockCount {
+    #[serde(flatten)]
+    pub head: CountHead,
+    pub lines: Vec<CountLine>,
+    pub saves: Vec<CountSave>,
+}
+
+/// A new count: the name and which items it starts with. The server checks the choice.
+#[derive(Clone, Debug, serde::Serialize, PartialEq, Eq)]
+pub struct CountInput {
+    pub name: String,
+    /// `all`, `category`, `subcategory`, `location` or `items`.
+    pub scope: String,
+    #[serde(rename = "categoryId", skip_serializing_if = "Option::is_none")]
+    pub category_id: Option<i64>,
+    #[serde(rename = "subcategoryId", skip_serializing_if = "Option::is_none")]
+    pub subcategory_id: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub location: Option<String>,
+    #[serde(rename = "itemIds", skip_serializing_if = "Option::is_none")]
+    pub item_ids: Option<Vec<i64>>,
+}
+
+/// An item found by its code (`/items/lookup`). Staff get no code and no numbers: the server leaves them out.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+pub struct LookupItem {
+    pub id: i64,
+    pub name: String,
+    #[serde(default)]
+    pub code: Option<String>,
+    #[serde(rename = "categoryName", default)]
+    pub category_name: Option<String>,
+    #[serde(rename = "subcategoryName", default)]
+    pub subcategory_name: Option<String>,
+    /// `Active` or `Inactive`.
+    pub status: String,
+    #[serde(rename = "stockStatus")]
+    pub stock_status: StockStatus,
+    /// Something is free to borrow now.
+    pub lendable: bool,
+    #[serde(rename = "currentStock", default)]
+    pub current_stock: Option<i64>,
+    #[serde(default)]
+    pub reserved: Option<i64>,
+    #[serde(rename = "availableForLoan", default)]
+    pub available_for_loan: Option<i64>,
+}
+
 /// A person for the borrower choice (Admin).
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 pub struct UserOption {

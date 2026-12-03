@@ -48,7 +48,7 @@ pub fn prepare(lang: Lang, bytes: Vec<u8>) -> Result<(Vec<u8>, &'static str), St
 const MAX_PIXELS: u64 = 120_000_000;
 
 /// Decodes the picture the way a camera meant it to be seen (phone photos carry their rotation as a tag).
-fn open(bytes: &[u8]) -> Option<image::DynamicImage> {
+pub(crate) fn open(bytes: &[u8]) -> Option<image::DynamicImage> {
     use image::ImageDecoder;
     let mut decoder = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().ok()?.into_decoder().ok()?;
     let (width, height) = decoder.dimensions();

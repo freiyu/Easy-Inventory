@@ -180,6 +180,14 @@ impl StockPage {
         self.open_move(LineMode::In, window, cx);
     }
 
+    /// The outgoing form with this item already on it (from a scan).
+    pub fn outgoing_with(&mut self, item_id: i64, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_move(LineMode::Out, window, cx);
+        if let View::Move(form) = &self.view {
+            form.update(cx, |f, cx| f.preset(item_id, cx));
+        }
+    }
+
     fn open_detail(&mut self, id: i64, cx: &mut Context<Self>) {
         self.view = View::Detail(id);
         self.detail = Load::Loading;

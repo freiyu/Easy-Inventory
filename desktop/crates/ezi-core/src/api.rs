@@ -548,6 +548,60 @@ impl Client {
         Ok(self.get::<Vec<crate::models::UserOption>>("/users", &[("status", "Active"), ("pageSize", "500"), ("sort", "name:asc")])?.data)
     }
 
+    // Stock counts (Admin only).
+
+    pub fn stock_counts(&self, query: &[(&str, &str)]) -> Result<Success<Vec<crate::models::CountHead>>, ApiError> {
+        self.get("/stock-counts", query)
+    }
+
+    pub fn stock_count(&self, id: i64) -> Result<crate::models::StockCount, ApiError> {
+        Ok(self.get::<crate::models::StockCount>(&format!("/stock-counts/{id}"), &[])?.data)
+    }
+
+    pub fn create_stock_count(&self, input: &crate::models::CountInput) -> Result<crate::models::StockCount, ApiError> {
+        Ok(self.post::<crate::models::StockCount, _>("/stock-counts", input)?.data)
+    }
+
+    pub fn rename_stock_count(&self, id: i64, name: &str) -> Result<(), ApiError> {
+        self.put::<serde_json::Value, _>(&format!("/stock-counts/{id}"), &serde_json::json!({ "name": name })).map(|_| ())
+    }
+
+    pub fn delete_stock_count(&self, id: i64) -> Result<(), ApiError> {
+        self.delete::<Option<serde_json::Value>>(&format!("/stock-counts/{id}")).map(|_| ())
+    }
+
+    pub fn add_count_items(&self, id: i64, item_ids: &[i64]) -> Result<(), ApiError> {
+        self.post::<serde_json::Value, _>(&format!("/stock-counts/{id}/items"), &serde_json::json!({ "itemIds": item_ids })).map(|_| ())
+    }
+
+    pub fn remove_count_item(&self, id: i64, item_id: i64) -> Result<(), ApiError> {
+        self.delete::<serde_json::Value>(&format!("/stock-counts/{id}/items/{item_id}")).map(|_| ())
+    }
+
+    /// Keeps a typed number (none empties it). The server records the stock of this moment with it.
+    pub fn type_count(&self, id: i64, item_id: i64, counted: Option<i64>) -> Result<(), ApiError> {
+        self.put::<serde_json::Value, _>(&format!("/stock-counts/{id}/items/{item_id}"), &serde_json::json!({ "counted": counted })).map(|_| ())
+    }
+
+    /// One adjustment with the differences, or nothing (the server decides).
+    pub fn save_stock_count(&self, id: i64) -> Result<(), ApiError> {
+        self.post_empty::<serde_json::Value>(&format!("/stock-counts/{id}/save")).map(|_| ())
+    }
+
+    pub fn export_stock_count(&self, id: i64) -> Result<Download, ApiError> {
+        self.get_file(&format!("/stock-counts/{id}/export"), &[])
+    }
+
+    /// Storage locations in use, for the "one location" choice.
+    pub fn item_locations(&self) -> Result<Vec<String>, ApiError> {
+        Ok(self.get::<Vec<String>>("/items/locations", &[])?.data)
+    }
+
+    /// The item with this code (a scanned or typed QR label).
+    pub fn lookup_item(&self, code: &str) -> Result<crate::models::LookupItem, ApiError> {
+        Ok(self.get::<crate::models::LookupItem>("/items/lookup", &[("code", code)])?.data)
+    }
+
     // Purchase requests.
 
     pub fn purchases(&self, query: &[(&str, &str)]) -> Result<Success<Vec<crate::models::Purchase>>, ApiError> {
