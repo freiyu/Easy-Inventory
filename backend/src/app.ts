@@ -10,14 +10,15 @@ import { langOf, runInLang } from "./shared";
 import { api } from "./routes";
 import { trackRequests } from "./services/update";
 
-// Basic security headers (PRD 6.7). The static export uses small inline scripts, hence 'unsafe-inline'.
+// Basic security headers (PRD 6.7). The static export uses small inline scripts, hence 'unsafe-inline'; the QR reader
+// is WebAssembly, hence 'wasm-unsafe-eval' (it permits compiling wasm, not eval of JavaScript).
 const securityHeaders: RequestHandler = (_req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "same-origin");
   res.setHeader(
     "Content-Security-Policy",
-    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+    "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
   );
   next();
 };

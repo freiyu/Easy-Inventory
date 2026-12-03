@@ -16,11 +16,11 @@ license. The full license texts ship inside the installed program folder, next t
 - EZI ships the unmodified MariaDB Windows binaries. EZI talks to MariaDB as a separate program over a local network connection.
 - Source for the bundled version: https://downloads.mariadb.org/rest-api/mariadb/11.8.9/mariadb-11.8.9.tar.gz (also available from https://mariadb.org/download/).
 
-## jsQR 1.4.0 (QR reading in the web app)
+## zxing-wasm 3.1.8 and ZXing-C++ (QR reading in the web app)
 
-- License: Apache License, Version 2.0.
-- Compiled into the web files; the full text is at https://www.apache.org/licenses/LICENSE-2.0.
-- Source: https://github.com/cozmo/jsQR
+- License: MIT License (zxing-wasm), Apache License, Version 2.0 (ZXing-C++, compiled into the .wasm file).
+- Served with the web files; license texts at https://opensource.org/license/mit and https://www.apache.org/licenses/LICENSE-2.0.
+- Source: https://github.com/Sec-ant/zxing-wasm and https://github.com/zxing-cpp/zxing-cpp
 
 ## WinSW 2.12.0 (Windows service wrapper)
 
