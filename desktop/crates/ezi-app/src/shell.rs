@@ -27,6 +27,8 @@ pub struct AppShell {
     /// For the sidebar numbers; without it the numbers are simply not shown.
     client: Option<Arc<Client>>,
     badges: Badges,
+    /// `Client::writes` at the last badge read.
+    seen_writes: u64,
     route: crate::motion::RouteTracker,
     menu_open: bool,
     on_sign_out: Option<Rc<dyn Fn(&mut Window, &mut App)>>,
@@ -62,7 +64,7 @@ fn group_label(s: &Strings, g: Group) -> &'static str {
 
 impl AppShell {
     pub fn new(content: PageBuilder) -> Self {
-        AppShell { page: Page::Dashboard, content, client: None, badges: Badges::default(), route: Default::default(), menu_open: false, on_sign_out: None, on_page: None }
+        AppShell { page: Page::Dashboard, content, client: None, badges: Badges::default(), seen_writes: 0, route: Default::default(), menu_open: false, on_sign_out: None, on_page: None }
     }
 
     /// The client the sidebar numbers are read with (Admin only: Staff get no numbers).
@@ -231,6 +233,12 @@ pub fn set_lang(lang: Lang, cx: &mut App) {
 
 impl Render for AppShell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // Like the web: a saved change reads the sidebar numbers again, not only a change of page.
+        let writes = self.client.as_ref().map_or(0, |c| c.writes());
+        if writes != self.seen_writes {
+            self.seen_writes = writes;
+            self.refresh_badges(cx);
+        }
         let s = t(cx);
         let role = state(cx).role;
         let name = state(cx).user_name.clone();

@@ -194,6 +194,8 @@ pub struct Client {
     agent: ureq::Agent,
     cookie: Mutex<Option<String>>,
     lang: Mutex<Lang>,
+    /// Writes the server accepted so far: whoever shows derived numbers reads them again when this moves.
+    writes: std::sync::atomic::AtomicU64,
 }
 
 /// `192.168.1.10:3000`, `http://eziserver:3000/` and `HTTP://host` all become a base like `http://host:3000`.
@@ -260,7 +262,7 @@ impl Client {
             .max_redirects(0)
             .build()
             .into();
-        Ok(Client { base, agent, cookie: Mutex::new(None), lang: Mutex::new(Lang::Id) })
+        Ok(Client { base, agent, cookie: Mutex::new(None), lang: Mutex::new(Lang::Id), writes: Default::default() })
     }
 
     pub fn base_url(&self) -> &str {
@@ -274,6 +276,10 @@ impl Client {
     /// True after a successful login and until logout or an `UNAUTHENTICATED` answer.
     pub fn has_session(&self) -> bool {
         self.cookie.lock().unwrap().is_some()
+    }
+
+    pub fn writes(&self) -> u64 {
+        self.writes.load(std::sync::atomic::Ordering::Relaxed)
     }
 
     // ------------------------------------------------------------------ generic requests
@@ -705,6 +711,9 @@ impl Client {
             other => ApiError::Network(other.to_string()),
         })?;
         self.remember_cookie(&headers);
+        if method != "GET" && (200..300).contains(&status) {
+            self.writes.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
         Ok(Reply { status, headers, body })
     }
 

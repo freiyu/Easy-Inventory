@@ -341,6 +341,18 @@ pub struct AdjustmentInput {
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 pub struct LoanLine {
+    /// The loan line itself: what a return names (`lineId`).
+    #[serde(default)]
+    pub id: i64,
+    /// Returned so far, and what is still out (v1.3).
+    #[serde(default)]
+    pub good: i64,
+    #[serde(default)]
+    pub damaged: i64,
+    #[serde(default)]
+    pub lost: i64,
+    #[serde(default)]
+    pub outstanding: i64,
     #[serde(rename = "itemId")]
     pub item_id: i64,
     #[serde(rename = "itemName")]
@@ -369,6 +381,12 @@ pub struct Loan {
     pub display_status: LoanStatus,
     #[serde(rename = "daysOverdue")]
     pub days_overdue: i64,
+    /// 0 to 3 for a Borrowed loan due soon, otherwise none.
+    #[serde(default, rename = "dueInDays")]
+    pub due_in_days: Option<i64>,
+    /// Each return recorded so far, oldest first.
+    #[serde(default)]
+    pub returns: Vec<LoanReturn>,
     #[serde(rename = "returnFloor")]
     pub return_floor: String,
     #[serde(rename = "itemsSummary")]
@@ -438,6 +456,39 @@ pub struct ReturnInput {
     #[serde(rename = "returnDate")]
     pub return_date: String,
     pub notes: String,
+    /// How many of each line came back now. The server checks them against what is still out.
+    pub lines: Vec<ReturnLineInput>,
+    #[serde(rename = "clientRequestId")]
+    pub client_request_id: String,
+}
+
+#[derive(Clone, Debug, serde::Serialize, PartialEq, Eq)]
+pub struct ReturnLineInput {
+    #[serde(rename = "lineId")]
+    pub line_id: i64,
+    pub good: i64,
+    pub damaged: i64,
+    pub lost: i64,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+pub struct LoanReturn {
+    pub id: i64,
+    #[serde(rename = "returnDate")]
+    pub return_date: String,
+    #[serde(rename = "receivedByName")]
+    pub received_by_name: String,
+    pub notes: String,
+    pub lines: Vec<LoanReturnLine>,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+pub struct LoanReturnLine {
+    #[serde(rename = "itemName")]
+    pub item_name: String,
+    pub good: i64,
+    pub damaged: i64,
+    pub lost: i64,
 }
 
 /// A person for the borrower choice (Admin).

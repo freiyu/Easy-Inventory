@@ -1,11 +1,12 @@
 //! The loan form (new, or edit a draft) and the return form. Same fields, rules and messages as the web: an Admin books for
 //! anyone active, a Staff member always borrows for themselves. Whether the stock is enough is the server's rule (BR-08):
-//! its message comes back at the quantity of the line. This return form has no quantities yet: it returns everything still out (per-unit condition follows in Phase 7).
+//! its message comes back at the quantity of the line. A return counts good, damaged and
+//! lost units per line; it may be one of several, and the server decides what is still out.
 
 use std::sync::Arc;
 
 use ezi_core::api::Client;
-use ezi_core::forms::{self, FieldErrors, LineFields};
+use ezi_core::forms::{self, FieldErrors, LineFields, ReturnFields};
 use ezi_core::format::{days_from_today, today};
 use ezi_core::i18n::{self, error_message};
 use ezi_core::models::{Loan, UserOption};
@@ -226,6 +227,10 @@ impl Render for LoanForm {
 pub struct ReturnForm {
     client: Arc<Client>,
     loan: Loan,
+    /// The lines with something still out, in the order they are sent (`lines.N.good` in the server's errors).
+    lines: Vec<ReturnRow>,
+    /// One id for this form, so a repeated Save is recorded once (BR-19).
+    request_id: String,
     date: Entity<InputState>,
     notes: Entity<InputState>,
     errors: FieldErrors,
@@ -235,13 +240,47 @@ pub struct ReturnForm {
     _subscriptions: Vec<Subscription>,
 }
 
+struct ReturnRow {
+    line_id: i64,
+    name: SharedString,
+    outstanding: i64,
+    good: Entity<InputState>,
+    damaged: Entity<InputState>,
+    lost: Entity<InputState>,
+}
+
 impl ReturnForm {
     pub fn new(client: Arc<Client>, loan: Loan, on_done: Done, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let date = cx.new(|cx| InputState::new(window, cx).default_value(today()));
         let notes = cx.new(|cx| InputState::new(window, cx));
-        let mut form = ReturnForm { client, loan, date, notes, errors: FieldErrors::new(), form_error: None, busy: false, on_done, _subscriptions: Vec::new() };
+        // Everything still out comes back good unless the Admin says otherwise.
+        let lines: Vec<ReturnRow> = loan
+            .lines
+            .iter()
+            .filter(|l| l.outstanding > 0)
+            .map(|l| {
+                let mut input = |value: String| cx.new(|cx| InputState::new(window, cx).default_value(value));
+                ReturnRow { line_id: l.id, name: l.item_name.clone().into(), outstanding: l.outstanding, good: input(l.outstanding.to_string()), damaged: input("0".into()), lost: input("0".into()) }
+            })
+            .collect();
+        let mut form = ReturnForm { client, loan, lines, request_id: forms::new_request_id(), date, notes, errors: FieldErrors::new(), form_error: None, busy: false, on_done, _subscriptions: Vec::new() };
+        // A unit counted as damaged or lost comes off Good.
+        for (i, row) in form.lines.iter().enumerate() {
+            for input in [row.damaged.clone(), row.lost.clone()] {
+                form._subscriptions.push(cx.subscribe_in(&input, window, move |this, _, ev: &InputEvent, window, cx| {
+                    if let InputEvent::Change = ev {
+                        let row = &this.lines[i];
+                        let value = |e: &Entity<InputState>| e.read(cx).value();
+                        if let Some(good) = forms::good_after(row.outstanding, &value(&row.good), &value(&row.damaged), &value(&row.lost)) {
+                            row.good.clone().update(cx, |input, cx| input.set_value(good.to_string(), window, cx));
+                        }
+                    }
+                }));
+            }
+        }
         // Enter in a field sends the form, like the web forms.
-        for input in [form.date.clone(), form.notes.clone()] {
+        let counts: Vec<_> = form.lines.iter().flat_map(|r| [r.good.clone(), r.damaged.clone(), r.lost.clone()]).collect();
+        for input in [form.date.clone(), form.notes.clone()].into_iter().chain(counts) {
             let sub = cx.subscribe_in(&input, window, |this, _, ev: &InputEvent, window, cx| {
                 if let InputEvent::PressEnter { .. } = ev {
                     this.save(window, cx);
@@ -257,7 +296,9 @@ impl ReturnForm {
             return;
         }
         let lang = state(cx).lang;
-        let body = match forms::loan_return(lang, &self.date.read(cx).value(), &self.notes.read(cx).value()) {
+        let typed: Vec<_> = self.lines.iter().map(|r| (r.line_id, r.good.read(cx).value(), r.damaged.read(cx).value(), r.lost.read(cx).value())).collect();
+        let counts: Vec<ReturnFields> = typed.iter().map(|(id, good, damaged, lost)| ReturnFields { line_id: *id, good, damaged, lost }).collect();
+        let body = match forms::loan_return(lang, &self.date.read(cx).value(), &self.notes.read(cx).value(), &counts, &self.request_id) {
             Ok(b) => b,
             Err(e) => {
                 self.errors = e;
@@ -308,10 +349,32 @@ impl Render for ReturnForm {
             .flex_col()
             .gap(px(theme::PANEL_GAP))
             .child(breadcrumb(cx, "return-back", s.loans_title, self.loan.number.clone(), move |w, cx| back(Some(id), w, cx)))
-            .child(page_header(cx, title, s.ui_loans_return_body, Vec::new()))
+            .child(page_header(cx, title, s.loans_return_body, Vec::new()))
             .child(
                 section_card(cx)
                     .max_w(px(theme::FORM_WIDE_WIDTH))
+                    .children(self.lines.iter().enumerate().map(|(i, row)| {
+                        let count = |key: &str, label: &str, input: &Entity<InputState>| {
+                            div().flex_1().min_w_0().child(FormField::new(label.to_string(), Input::new(input).large()).error(error(&format!("lines.{i}.{key}"))))
+                        };
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(theme::SPACE_3))
+                            .p(px(theme::SPACE_3))
+                            .rounded(px(theme::RADIUS_BLOCK))
+                            .border_1()
+                            .border_color(color(cx, Token::Border))
+                            .child(
+                                div()
+                                    .flex()
+                                    .justify_between()
+                                    .gap(px(theme::SPACE_3))
+                                    .child(div().font_weight(FontWeight::BOLD).text_color(color(cx, Token::Heading)).child(row.name.clone()))
+                                    .child(div().text_size(px(theme::TEXT_META)).text_color(color(cx, Token::MutedForeground)).child(i18n::still_out_line(lang, row.outstanding))),
+                            )
+                            .child(div().flex().items_start().gap(px(theme::SPACE_3)).child(count("good", s.fields_good, &row.good)).child(count("damaged", s.fields_damaged, &row.damaged)).child(count("lost", s.fields_lost, &row.lost)))
+                    }))
                     .child(pair(
                         FormField::new(s.fields_return_date.to_string(), Input::new(&self.date).large()).required().error(error("returnDate")),
                         FormField::new(
@@ -320,7 +383,7 @@ impl Render for ReturnForm {
                         ),
                     ))
                     .child(FormField::new(s.fields_return_note.to_string(), Input::new(&self.notes).large()))
-                    .children(self.form_error.clone().filter(|_| self.errors.is_empty()).map(AlertBanner::danger))
+                    .children(self.form_error.clone().map(AlertBanner::danger))
                     .child(
                         form_actions()
                             .child(action_button("return-cancel", s.common_cancel, None, false).disabled(self.busy).on_click(move |_, w, cx| cancel(Some(id), w, cx)))

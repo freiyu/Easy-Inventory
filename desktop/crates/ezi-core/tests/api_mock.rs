@@ -226,9 +226,12 @@ fn put_post_delete_and_empty_posts_use_the_right_method_and_accept_null_data() {
     client.post::<Option<()>, _>("/items", &json!({ "name": "y" })).unwrap();
     client.delete::<Option<()>>("/items/3").unwrap();
     client.post_empty::<Option<()>>("/items/3/activate").unwrap();
+    assert_eq!(client.writes(), 4);
+    client.get::<Option<()>>("/items", &[]).unwrap();
+    assert_eq!(client.writes(), 4, "reading is not a change");
     let seen = log.lock().unwrap().clone();
     let got: Vec<(&str, &str)> = seen.iter().map(|s| (s.method.as_str(), s.url.as_str())).collect();
-    assert_eq!(got, [("PUT", "/api/items/3"), ("POST", "/api/items"), ("DELETE", "/api/items/3"), ("POST", "/api/items/3/activate")]);
+    assert_eq!(got, [("PUT", "/api/items/3"), ("POST", "/api/items"), ("DELETE", "/api/items/3"), ("POST", "/api/items/3/activate"), ("GET", "/api/items")]);
     assert_eq!(seen[3].body, Vec::<u8>::new());
 }
 
@@ -331,4 +334,24 @@ fn a_short_list_of_items_is_one_request() {
     let (addr, log) = serve(|_| json_reply(200, json!({ "success": true, "data": [{ "id": 1, "name": "A", "categoryName": "K", "subcategoryName": "S", "unit": "pcs", "status": "Active", "stockStatus": "Safe", "availableForLoan": 1 }], "meta": { "page": 1, "pageSize": 500, "total": 1 } })));
     assert_eq!(Client::new(&addr).unwrap().pickable_items().unwrap().len(), 1);
     assert_eq!(log.lock().unwrap().len(), 1);
+}
+
+#[test]
+fn a_partial_return_posts_the_counts_per_line_and_reads_back_the_history() {
+    let (addr, log) = serve(|_| {
+        ok(json!({ "id": 4, "number": "LN-202612-0001", "borrowerId": 8, "borrowerName": "Staff One", "status": "Borrowed", "displayStatus": "Borrowed", "daysOverdue": 0, "dueInDays": 2,
+            "returnFloor": "2026-12-01", "itemsSummary": "Proyektor x3", "loanDate": "2026-12-01", "expectedReturnDate": "2026-12-05", "purpose": "Rapat", "notes": "", "rejectReason": "",
+            "approvedBy": 7, "approvedByName": "Admin One", "approvedAt": null, "issuedBy": 7, "issuedByName": "Admin One", "issuedAt": null, "returnedAt": null, "receivedBy": null, "receivedByName": "", "returnNotes": "",
+            "lines": [{ "id": 11, "itemId": 1, "itemName": "Proyektor", "unit": "pcs", "quantity": 3, "good": 1, "damaged": 1, "lost": 0, "outstanding": 1 }],
+            "returns": [{ "id": 1, "returnDate": "2026-12-03", "receivedByName": "Admin One", "notes": "retak", "lines": [{ "lineId": 11, "itemName": "Proyektor", "good": 1, "damaged": 1, "lost": 0 }] }],
+            "createdAt": "2026-12-01T00:00:00.000Z", "allowedActions": ["return"] }))
+    });
+    let client = Client::new(&addr).unwrap();
+    let input = ezi_core::forms::loan_return(Lang::En, "2026-12-03", "retak", &[ezi_core::forms::ReturnFields { line_id: 11, good: "1", damaged: "1", lost: "0" }], "rid-1").unwrap();
+    let loan = client.return_loan(4, &input).unwrap();
+    assert_eq!((loan.due_in_days, loan.lines[0].outstanding, loan.returns[0].lines[0].damaged), (Some(2), 1, 1));
+    let seen = log.lock().unwrap().clone();
+    assert_eq!((seen[0].method.as_str(), seen[0].url.as_str()), ("POST", "/api/loans/4/return"));
+    let body: Value = serde_json::from_slice(&seen[0].body).unwrap();
+    assert_eq!(body, json!({ "returnDate": "2026-12-03", "notes": "retak", "lines": [{ "lineId": 11, "good": 1, "damaged": 1, "lost": 0 }], "clientRequestId": "rid-1" }));
 }

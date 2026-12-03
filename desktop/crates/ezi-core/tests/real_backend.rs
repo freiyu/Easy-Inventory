@@ -274,9 +274,10 @@ fn the_client_works_against_the_real_backend() {
     let counts_for = |chip: &str| admin.loans(&[("status", chip), ("pageSize", "500")]).unwrap().data.len();
     assert!(counts_for("Borrowed") >= 1 && counts_for("closed") >= 2, "the status filters the web page uses");
     assert_eq!(admin.loans(&[("borrowerId", &staff_id.to_string())]).unwrap().data.iter().filter(|l| l.borrower_id != staff_id).count(), 0);
-    let early = admin.return_loan(edited.id, &ReturnInput { return_date: "2000-01-01".into(), notes: "".into() }).unwrap_err();
+    let all_good = |l: &ezi_core::models::Loan| l.lines.iter().map(|x| ezi_core::models::ReturnLineInput { line_id: x.id, good: x.outstanding, damaged: 0, lost: 0 }).collect::<Vec<_>>();
+    let early = admin.return_loan(edited.id, &ReturnInput { return_date: "2000-01-01".into(), notes: "".into(), lines: all_good(&borrowed), client_request_id: ezi_core::forms::new_request_id() }).unwrap_err();
     assert!(matches!(early.code(), Some(ErrorCode::Validation | ErrorCode::BusinessRule)), "a return before the loan date is refused: {early:?}");
-    let returned = admin.return_loan(edited.id, &ReturnInput { return_date: today.clone(), notes: "Lengkap".into() }).unwrap();
+    let returned = admin.return_loan(edited.id, &ReturnInput { return_date: today.clone(), notes: "Lengkap".into(), lines: all_good(&borrowed), client_request_id: ezi_core::forms::new_request_id() }).unwrap();
     assert_eq!((returned.status, returned.return_notes.as_str(), returned.received_by_name.as_str()), (LoanStatus::Completed, "Lengkap", "Admin Rust"));
     assert!(admin.loan(edited.id).unwrap().allowed_actions.iter().all(|a| a != "return"), "a loan is returned only once");
     assert_eq!(staff.loan(9_999_999).unwrap_err().code(), Some(&ErrorCode::NotFound));

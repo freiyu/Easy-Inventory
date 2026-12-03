@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use crate::api::Lang;
 use crate::i18n::{at_least, greater_than_zero, required, strings, too_long, whole_number};
-use crate::models::{UserInput, AdjustmentInput, GroupInput, ItemInput, LoanInput, NewItemInput, PurchaseInput, PurchaseLineInput, ReceiveInput, ReceiveLineInput, ReturnInput, StockLineInput, StockMoveInput, SupplierInput};
+use crate::models::{UserInput, AdjustmentInput, GroupInput, ItemInput, LoanInput, NewItemInput, PurchaseInput, PurchaseLineInput, ReceiveInput, ReceiveLineInput, ReturnInput, ReturnLineInput, StockLineInput, StockMoveInput, SupplierInput};
 
 /// Field key to message. An empty map means the form is valid.
 pub type Errors = BTreeMap<&'static str, String>;
@@ -299,14 +299,39 @@ pub fn loan(lang: Lang, borrower_id: Option<i64>, lines: &[LineFields], loan_dat
     }
 }
 
-/// The return of a loan (`returnSchema`): a date and an optional note. The date limits are the server's.
-pub fn loan_return(lang: Lang, date: &str, notes: &str) -> Result<ReturnInput, FieldErrors> {
+/// The three counts of one returned line as typed.
+pub struct ReturnFields<'a> {
+    pub line_id: i64,
+    pub good: &'a str,
+    pub damaged: &'a str,
+    pub lost: &'a str,
+}
+
+/// What Good should show after Damaged or Lost changes: a unit counted there is taken off Good, so the line never
+/// exceeds what is still out (the web's `setCount`). `None` leaves Good as typed.
+pub fn good_after(outstanding: i64, good: &str, damaged: &str, lost: &str) -> Option<i64> {
+    let number = |v: &str| if v.trim().is_empty() { Some(0) } else { v.trim().parse::<i64>().ok() };
+    let room = outstanding.saturating_sub(number(damaged)?).saturating_sub(number(lost)?);
+    (number(good)? > room).then_some(room.max(0))
+}
+
+/// A return (`returnSchema`): a date and whole counts per line. "Too many" and "nothing returned" are the server's rules.
+pub fn loan_return(lang: Lang, date: &str, notes: &str, lines: &[ReturnFields], request_id: &str) -> Result<ReturnInput, FieldErrors> {
+    let s = strings(lang);
     let mut e = FieldErrors::new();
-    date_field_as(lang, "returnDate", strings(lang).fields_return_date, date, &mut e);
+    date_field_as(lang, "returnDate", s.fields_return_date, date, &mut e);
+    let mut out = Vec::new();
+    for (i, l) in lines.iter().enumerate() {
+        let mut count = |key: &str, label: &str, raw: &str| whole_at_least(lang, label, raw, 0).map_err(|m| e.insert(format!("lines.{i}.{key}"), m)).ok();
+        let (good, damaged, lost) = (count("good", s.fields_good, l.good), count("damaged", s.fields_damaged, l.damaged), count("lost", s.fields_lost, l.lost));
+        if let (Some(good), Some(damaged), Some(lost)) = (good, damaged, lost) {
+            out.push(ReturnLineInput { line_id: l.line_id, good, damaged, lost });
+        }
+    }
     if !e.is_empty() {
         return Err(e);
     }
-    Ok(ReturnInput { return_date: date.trim().to_string(), notes: notes.trim().to_string() })
+    Ok(ReturnInput { return_date: date.trim().to_string(), notes: notes.trim().to_string(), lines: out, client_request_id: request_id.to_string() })
 }
 
 /// One purchase line as typed: an existing item, or a new one (name, area, kind, unit).
@@ -568,10 +593,20 @@ mod tests {
         let e = loan(Lang::En, Some(1), &[line(Some(1), "1")], "2026-11-26", "2026-11-23", "x", "", true, None).unwrap_err();
         assert_eq!(e["expectedReturnDate"], "Expected return date cannot be before the loan date.");
         assert_eq!(loan(Lang::Id, Some(1), &[line(Some(1), "1")], "2026-11-26", "2026-11-23", "x", "", true, None).unwrap_err()["expectedReturnDate"], "Tanggal kembali tidak boleh sebelum tanggal pinjam.");
-        let r = loan_return(Lang::En, " 2026-11-24 ", " ok ").unwrap();
+        let counted = |good: &'static str, damaged: &'static str| [ReturnFields { line_id: 9, good, damaged, lost: "0" }];
+        let r = loan_return(Lang::En, " 2026-11-24 ", " ok ", &counted(" 2 ", "1"), "rid").unwrap();
         assert_eq!((r.return_date.as_str(), r.notes.as_str()), ("2026-11-24", "ok"));
-        assert_eq!(loan_return(Lang::En, "", "").unwrap_err()["returnDate"], "Return date is required.");
-        assert_eq!(loan_return(Lang::En, "24-11-2026", "").unwrap_err()["returnDate"], "Use the date format YYYY-MM-DD.");
+        assert_eq!(serde_json::to_value(&r).unwrap()["lines"], serde_json::json!([{ "lineId": 9, "good": 2, "damaged": 1, "lost": 0 }]));
+        assert_eq!(serde_json::to_value(&r).unwrap()["clientRequestId"], "rid");
+        assert_eq!(loan_return(Lang::En, "", "", &[], "rid").unwrap_err()["returnDate"], "Return date is required.");
+        assert_eq!(loan_return(Lang::En, "24-11-2026", "", &[], "rid").unwrap_err()["returnDate"], "Use the date format YYYY-MM-DD.");
+        let e = loan_return(Lang::En, "2026-11-24", "", &counted("", "x"), "rid").unwrap_err();
+        assert_eq!((e["lines.0.good"].as_str(), e["lines.0.damaged"].as_str()), ("Good is required.", "Damaged must be a whole number."));
+        // A unit counted as damaged or lost comes off Good; Good that already fits, or text, is left alone.
+        assert_eq!(good_after(3, "3", "1", "0"), Some(2));
+        assert_eq!(good_after(3, "3", "2", "2"), Some(0));
+        assert_eq!(good_after(3, "1", "1", ""), None);
+        assert_eq!(good_after(3, "3", "x", "0"), None);
     }
 
     #[test]

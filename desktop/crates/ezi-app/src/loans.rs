@@ -375,13 +375,14 @@ impl LoansPage {
             }
             Load::Ready((rows, meta)) => {
                 let first = if admin { Column::new(s.loans_col_borrower).width(theme::COL_STATUS_WIDE) } else { Column::new(s.loans_col_number).width(theme::COL_NUMBER) };
-                let columns = vec![first, Column::new(s.loans_col_items), Column::new(s.loans_col_loan_date).width(theme::COL_DATE_SHORT), Column::new(s.loans_col_expected).width(theme::COL_CATEGORY), Column::new(s.loans_col_status).width(theme::COL_STATUS_WIDE)];
+                let columns = vec![first, Column::new(s.loans_col_items), Column::new(s.loans_col_loan_date).width(theme::COL_DATE_SHORT), Column::new(s.loans_col_expected).width(theme::COL_PERSON), Column::new(s.loans_col_status).width(theme::COL_STATUS_WIDE)];
                 let cells: Vec<Vec<Cell>> = rows
                     .iter()
                     .map(|l| {
                         let who: Cell = if admin { Cell::Element(person(cx, &l.borrower_name, &l.number).into_any_element()) } else { Cell::Element(record_number(cx, &l.number).into_any_element()) };
-                        // Under the expected date: how late it is, or when it came back (as the web `Due`).
+                        // Under the expected date: how late or how soon it is due, or when it came back (as the web `Due`).
                         let late = (l.days_overdue > 0).then(|| (i18n::days_late(lang, l.days_overdue), Token::DangerIcon));
+                        let late = late.or_else(|| l.due_in_days.map(|d| (i18n::due_in(lang, d), Token::WarningIcon)));
                         let back = l.returned_at.as_deref().map(|d| (format!("{} {}", s.loans_returned_on, format_date(d)), Token::MutedForeground));
                         let due = div()
                             .child(format_date(&l.expected_return_date))
@@ -513,8 +514,12 @@ impl LoansPage {
                         .when(loan.received_by.is_some(), |d| d.child(detail_half(cx, s.loans_received_by, loan.received_by_name.clone())))
                         .when(!loan.return_notes.is_empty(), |d| d.child(detail(cx, s.loans_return_note, loan.return_notes.clone()).w_full())),
                 );
+                // Once handed over the table shows what came back instead of the stock numbers.
+                let issued = loan.issued_at.is_some();
                 let mut columns = vec![Column::new(s.loans_col_item), Column::new(s.loans_col_qty).right().width(120.)];
-                if admin {
+                if issued {
+                    columns.extend([Column::new(s.loans_col_returned).right().width(theme::COL_PERSON), Column::new(s.loans_col_still_out).right().width(120.)]);
+                } else if admin {
                     columns.extend([Column::new(s.loans_col_stock_now).right().width(120.), Column::new(s.loans_col_available).right().width(170.)]);
                 }
                 let rows: Vec<Vec<Cell>> = loan
@@ -522,7 +527,10 @@ impl LoansPage {
                     .iter()
                     .map(|l| {
                         let mut row: Vec<Cell> = vec![l.item_name.clone().into(), format!("{} {}", format_number(l.quantity), l.unit).into()];
-                        if admin {
+                        if issued {
+                            row.push(i18n::returned_counts(lang, l.good, l.damaged, l.lost).into());
+                            row.push(format_number(l.outstanding).into());
+                        } else if admin {
                             row.push(l.current_stock.map_or("-".to_string(), format_number).into());
                             row.push(l.available_for_loan.map_or("-".to_string(), format_number).into());
                         }
@@ -556,18 +564,44 @@ impl LoansPage {
                     .children(progress_note.map(|n| div().text_size(px(theme::TEXT_LABEL)).text_color(color(cx, Token::MutedForeground)).child(n)));
                 let head = div().px(px(theme::CARD_PADDING)).py(px(theme::SPACE_3)).child(section_title(cx, s.loans_items_card));
 
+                // Newest return first.
+                let history = (!loan.returns.is_empty()).then(|| {
+                    section_card(cx).child(section_title(cx, s.loans_history)).children(loan.returns.iter().rev().map(|r| {
+                        let muted = || div().text_size(px(theme::TEXT_META)).text_color(color(cx, Token::MutedForeground));
+                        div()
+                            .flex()
+                            .flex_col()
+                            .child(div().flex().justify_between().gap(px(theme::SPACE_3)).child(div().font_weight(FontWeight::BOLD).text_color(color(cx, Token::Heading)).child(format_date(&r.return_date))).child(muted().child(i18n::history_received(lang, &r.received_by_name))))
+                            .children(r.lines.iter().map(|l| div().text_size(px(theme::TEXT_LABEL)).child(format!("{}: {}", l.item_name, i18n::returned_counts(lang, l.good, l.damaged, l.lost)))))
+                            .when(!r.notes.is_empty(), |d| d.child(muted().child(r.notes.clone())))
+                    }))
+                });
+                let out: i64 = loan.lines.iter().map(|l| l.outstanding).sum();
+                let partly = (loan.status == LoanStatus::Borrowed && out < total_units).then(|| i18n::still_out(lang, out, total_units));
+                let with_out = |text: String| match &partly {
+                    Some(p) => format!("{text} {p}"),
+                    None => text,
+                };
+                let due_alert = if status == LoanStatus::Overdue {
+                    Some(AlertBanner::danger(with_out(i18n::loan_overdue_note(lang, loan.days_overdue))))
+                } else if let Some(days) = loan.due_in_days {
+                    Some(AlertBanner::warning(with_out(i18n::due_note(lang, days, &format_date(&loan.expected_return_date)))))
+                } else {
+                    partly.as_ref().map(|p| AlertBanner::info(format!("{} {p}", s.loans_partly)))
+                };
+
                 div()
                     .flex()
                     .flex_col()
                     .gap(px(theme::PANEL_GAP))
                     .when(admin && loan.status == LoanStatus::PendingApproval && loan.borrower_id == own_id, |d| d.child(AlertBanner::warning(s.loans_own_request)))
-                    .when(status == LoanStatus::Overdue, |d| d.child(AlertBanner::danger(i18n::loan_overdue_note(lang, loan.days_overdue))))
+                    .children(due_alert)
                     .child(
                         div()
                             .flex()
                             .items_start()
                             .gap(px(theme::PANEL_GAP))
-                            .child(div().flex().flex_col().flex_1().min_w_0().gap(px(theme::PANEL_GAP)).child(details).child(DataTable::new("loan-lines", columns).head(head).rows(rows)))
+                            .child(div().flex().flex_col().flex_1().min_w_0().gap(px(theme::PANEL_GAP)).child(details).child(DataTable::new("loan-lines", columns).head(head).rows(rows)).children(history))
                             .child(div().flex().flex_col().flex_none().w(px(theme::SIDE_CARD_WIDTH)).gap(px(theme::PANEL_GAP)).child(progress).when(loan.can("approve"), |d| d.child(AlertBanner::info(i18n::loan_approve_info(lang, total_units))))),
                     )
                     .into_any_element()
