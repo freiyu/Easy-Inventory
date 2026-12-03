@@ -1,10 +1,10 @@
-// Loans (PRD 4.6, 6.2, BR-07 to BR-13, BR-19, BR-20, BR-24). Full return only.
+// Loans (PRD 4.6, 6.2, BR-07 to BR-13, BR-19, BR-20, BR-24). Returns may be partial (BR-10, v1.3).
 // Who may do what is decided once, by loanActions (domain/rules.ts); every write checks it.
 import type { Prisma } from "../db";
 import { availableForLoan, daysOverdue, loanActions, loanDisplayStatus, returnFloor, totalsByItem, type LoanAction } from "../domain/rules";
 import { fail, forbidden, notFound } from "../http";
 import { filterId, filterValue, paged, searchRows, type Query } from "../list";
-import type { LoanInput } from "../schemas";
+import type { LoanInput, ReturnInput } from "../schemas";
 import { dayDiff, t, type LoanDisplayStatus, type LoanStatus } from "../shared";
 import {
   assertActive, iso, isAdmin, isoOrNull, localDay, lockItems, lockRow, log, nextNumber, once, postTransaction, reader, requestKey, reservedByItem,
@@ -16,14 +16,31 @@ const name = { select: { name: true } } as const;
 const loanInclude = {
   borrower: name, approvedBy: name, issuedBy: name, receivedBy: name,
   lines: { orderBy: { id: "asc" }, include: { item: { select: { name: true, unit: true, currentStock: true } } } },
+  returns: { orderBy: { id: "asc" }, include: { receivedBy: name, lines: { orderBy: { loanItemId: "asc" } } } },
 } satisfies Prisma.LoanInclude;
 type LoanRow = Prisma.LoanGetPayload<{ include: typeof loanInclude }>;
+
+type Counts = { good: number; damaged: number; lost: number };
+const NOTHING: Counts = { good: 0, damaged: 0, lost: 0 };
+const units = (x: Counts) => x.good + x.damaged + x.lost;
+
+/** What has come back so far, per loan line. */
+export function returnedByLine(rows: (Counts & { loanItemId: number })[]) {
+  const sum = new Map<number, Counts>();
+  for (const r of rows) {
+    const s = sum.get(r.loanItemId) ?? NOTHING;
+    sum.set(r.loanItemId, { good: s.good + r.good, damaged: s.damaged + r.damaged, lost: s.lost + r.lost });
+  }
+  return sum;
+}
 
 function loanDto(c: Ctx, l: LoanRow, reserved: Map<number, number>) {
   const status = l.status as LoanStatus;
   const expected = ymd(l.expectedReturnDate);
+  const back = returnedByLine(l.returns.flatMap((r) => r.lines));
   const lines = l.lines.map((x) => ({
-    itemId: x.itemId, itemName: x.item.name, unit: x.item.unit, quantity: x.quantity,
+    id: x.id, itemId: x.itemId, itemName: x.item.name, unit: x.item.unit, quantity: x.quantity,
+    ...(back.get(x.id) ?? NOTHING), outstanding: x.quantity - units(back.get(x.id) ?? NOTHING),
     // Admin only: stock on hand and what can still be lent (BR-07). Staff never get stock numbers.
     ...(isAdmin(c) ? { currentStock: x.item.currentStock, availableForLoan: availableForLoan(x.item.currentStock, reserved.get(x.itemId) ?? 0) } : {}),
   }));
@@ -38,6 +55,10 @@ function loanDto(c: Ctx, l: LoanRow, reserved: Map<number, number>) {
     returnFloor: returnFloor(ymd(l.loanDate), l.issuedAt ? localDay(l.issuedAt) : null),
     itemsSummary: lines.map((x) => `${x.itemName} x${x.quantity}`).join(", "),
     lines,
+    returns: l.returns.map((r) => ({
+      id: r.id, returnDate: ymd(r.returnDate), receivedByName: r.receivedBy?.name ?? "-", notes: r.notes,
+      lines: r.lines.map((x) => ({ lineId: x.loanItemId, itemName: l.lines.find((y) => y.id === x.loanItemId)!.item.name, good: x.good, damaged: x.damaged, lost: x.lost })),
+    })),
     allowedActions: loanActions({ status, borrowerId: l.borrowerId }, c.actor),
   };
 }
@@ -216,20 +237,56 @@ export function issueLoan(actor: SessionUser, id: number) {
   });
 }
 
-/** BR-10, BR-11, BR-20: full return in one transaction; the loan is then Completed. */
-export function returnLoan(actor: SessionUser, id: number, input: { returnDate: string; notes: string }) {
+/**
+ * BR-10, BR-11, BR-20: one return, possibly partial. Only good units go back to stock; the loan is Completed when
+ * nothing is still out.
+ */
+export function returnLoan(actor: SessionUser, id: number, input: ReturnInput) {
   return write(actor, async (c) => {
+    // BR-19: a repeated request must answer even when it completed the loan; the row lock serializes the two.
+    await lockRow(c.tx, "loans", id);
+    const key = requestKey(actor, input.clientRequestId);
+    if (key && (await c.tx.loanReturn.findFirst({ where: { loanId: id, clientRequestId: key } }))) return oneLoan(c, id);
     const loan = await load(c, id, "return");
     if (input.returnDate < returnFloor(ymd(loan.loanDate), loan.issuedAt ? localDay(loan.issuedAt) : null)) {
       throw fail("VALIDATION_ERROR", e.fix, { returnDate: t.validation.returnBeforeLoan });
     }
     if (dayDiff(c.today, input.returnDate) > 0) throw fail("VALIDATION_ERROR", e.fix, { returnDate: t.validation.returnInFuture });
-    await postTransaction(c, {
-      type: "LOAN_RETURN", date: input.returnDate, loanId: loan.id, notes: loan.number,
-      lines: loan.lines.map((l) => ({ itemId: l.itemId, change: l.quantity })),
+
+    const back = returnedByLine(await c.tx.loanReturnItem.findMany({ where: { loanReturn: { loanId: id } } }));
+    const out = new Map(loan.lines.map((l) => [l.id, l.quantity - units(back.get(l.id) ?? NOTHING)]));
+    const lines = input.lines ?? loan.lines.map((l) => ({ lineId: l.id, good: out.get(l.id)!, damaged: 0, lost: 0 }));
+    const seen = new Set<number>();
+    lines.forEach((x, i) => {
+      const left = out.get(x.lineId);
+      if (left === undefined || seen.has(x.lineId)) throw fail("VALIDATION_ERROR", e.fix, { [`lines.${i}.lineId`]: t.validation.selectItem });
+      if (units(x) > left) {
+        const msg = t.validation.returnTooMany(left);
+        throw fail("VALIDATION_ERROR", msg, { [`lines.${i}.good`]: msg });
+      }
+      seen.add(x.lineId);
     });
-    await c.tx.loan.update({ where: { id }, data: { status: "Completed", returnedAt: toDate(input.returnDate), receivedById: actor.id, returnNotes: input.notes } });
-    await log(c, "Loan returned", "Loans", loan.number);
+    const filled = lines.filter((x) => units(x) > 0);
+    if (filled.length === 0) throw fail("VALIDATION_ERROR", t.validation.returnNothing, { lines: t.validation.returnNothing });
+
+    const good = filled.filter((x) => x.good > 0);
+    if (good.length > 0) {
+      await postTransaction(c, {
+        type: "LOAN_RETURN", date: input.returnDate, loanId: loan.id, notes: loan.number,
+        lines: good.map((x) => ({ itemId: loan.lines.find((l) => l.id === x.lineId)!.itemId, change: x.good })),
+      });
+    }
+    await c.tx.loanReturn.create({
+      data: {
+        loanId: id, returnDate: toDate(input.returnDate), receivedById: actor.id, notes: input.notes, clientRequestId: key,
+        lines: { create: filled.map((x) => ({ loanItemId: x.lineId, good: x.good, damaged: x.damaged, lost: x.lost })) },
+      },
+    });
+    const stillOut = [...out.values()].reduce((n, q) => n + q, 0) - filled.reduce((n, x) => n + units(x), 0);
+    if (stillOut === 0) {
+      await c.tx.loan.update({ where: { id }, data: { status: "Completed", returnedAt: toDate(input.returnDate), receivedById: actor.id, returnNotes: input.notes } });
+    }
+    await log(c, stillOut === 0 ? "Loan returned" : "Loan partly returned", "Loans", loan.number);
     return oneLoan(c, id);
   });
 }

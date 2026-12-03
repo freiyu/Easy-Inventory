@@ -95,6 +95,9 @@ export interface LoanReportRow {
   loanDate: string;
   expectedReturnDate: string;
   returnedAt: string | null;
+  good: number;
+  damaged: number;
+  lost: number;
   status: LoanDisplayStatus;
 }
 

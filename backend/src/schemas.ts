@@ -109,7 +109,9 @@ function build(t: Strings) {
       clientRequestId,
     })
     .refine((d) => d.expectedReturnDate >= d.loanDate, { path: ["expectedReturnDate"], message: v.expectedAfterLoan });
-  const returnSchema = z.object({ returnDate: date(f.returnDate), notes: optText(f.returnNote) });
+  // Without `lines`, everything still out comes back as good: clients from before 1.3 keep working.
+  const returnLine = z.object({ lineId: id(v.selectItem), good: whole(f.good, 0), damaged: whole(f.damaged, 0), lost: whole(f.lost, 0) });
+  const returnSchema = z.object({ returnDate: date(f.returnDate), notes: optText(f.returnNote), lines: lines(returnLine).optional(), clientRequestId });
 
   // A line is an existing item or a new item, never both (BR-31). The service checks names, categories and units.
   const purchaseLine = z.object({
@@ -154,4 +156,5 @@ export const isUnit = (u: string) => UNITS.includes(u);
 
 export type ItemInput = z.output<typeof itemSchema>;
 export type LoanInput = z.output<typeof loanSchema>;
+export type ReturnInput = z.output<typeof returnSchema>;
 export type PurchaseInput = z.output<typeof purchaseSchema>;

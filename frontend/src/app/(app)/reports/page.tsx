@@ -126,6 +126,10 @@ function LoansReport() {
     { id: "loanDate", header: t.reports.colLoanDate, cell: (l) => <span className="tabular">{formatDate(l.loanDate)}</span>, sortable: true, hideOnMobile: true },
     { id: "expected", header: t.reports.colExpected, cell: (l) => <span className="tabular">{formatDate(l.expectedReturnDate)}</span>, sortable: true },
     { id: "returned", header: t.reports.colReturned, cell: (l) => <span className="tabular">{formatDate(l.returnedAt)}</span>, sortable: true, hideOnMobile: true },
+    ...(["good", "damaged", "lost"] as const).map((k): Column<LoanReportRow> => ({
+      id: k, header: { good: t.reports.colGood, damaged: t.reports.colDamaged, lost: t.reports.colLost }[k],
+      cell: (l) => <span className="tabular">{formatNumber(l[k])}</span>, hideOnMobile: true,
+    })),
     { id: "status", header: t.reports.colStatus, cell: (l) => <LoanBadge status={l.status} />, sortable: true },
   ];
   return (

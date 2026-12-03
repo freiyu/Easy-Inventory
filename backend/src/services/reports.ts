@@ -113,9 +113,11 @@ export async function loansReport(c: Ctx, q: Query) {
   const from = filterValue(q, "from"), to = filterValue(q, "to");
   const loans = await c.tx.loan.findMany({
     where: from || to ? { loanDate: { gte: from ? toDate(from) : undefined, lte: to ? toDate(to) : undefined } } : {},
-    include: { borrower: { select: { name: true } }, ...briefInclude },
+    include: { borrower: { select: { name: true } }, returns: { select: { lines: true } }, ...briefInclude },
   });
+  const total = (rows: { good: number; damaged: number; lost: number }[], k: "good" | "damaged" | "lost") => rows.reduce((n, x) => n + x[k], 0);
   let rows = loans.map((l) => ({
+    good: total(l.returns.flatMap((r) => r.lines), "good"), damaged: total(l.returns.flatMap((r) => r.lines), "damaged"), lost: total(l.returns.flatMap((r) => r.lines), "lost"),
     id: l.id, number: l.number, borrowerName: l.borrower.name, summary: l.lines.map((x) => `${x.item.name} x${x.quantity}`).join(", "),
     loanDate: ymd(l.loanDate), expectedReturnDate: ymd(l.expectedReturnDate), returnedAt: ymdOrNull(l.returnedAt),
     status: loanDisplayStatus(l.status as LoanStatus, ymd(l.expectedReturnDate), c.today),
@@ -175,8 +177,8 @@ export async function exportReport(c: Ctx, type: string, q: Query) {
   }
   if (type === "loans") {
     const rows = await allRows((p) => loansReport(c, p), q);
-    return workbook(rc.loansCaption, [rc.colLoan, rc.colBorrower, rc.colItem, rc.colLoanDate, rc.colExpected, rc.colReturned, rc.colStatus],
-      rows.map((r) => [r.number, r.borrowerName, r.summary, day(r.loanDate), day(r.expectedReturnDate), day(r.returnedAt), t.status.loan[r.status]]));
+    return workbook(rc.loansCaption, [rc.colLoan, rc.colBorrower, rc.colItem, rc.colLoanDate, rc.colExpected, rc.colReturned, rc.colGood, rc.colDamaged, rc.colLost, rc.colStatus],
+      rows.map((r) => [r.number, r.borrowerName, r.summary, day(r.loanDate), day(r.expectedReturnDate), day(r.returnedAt), r.good, r.damaged, r.lost, t.status.loan[r.status]]));
   }
   throw fail("NOT_FOUND", t.errors.notFound);
 }

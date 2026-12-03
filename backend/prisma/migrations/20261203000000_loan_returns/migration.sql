@@ -5,9 +5,10 @@ CREATE TABLE `loan_returns` (
     `return_date` DATE NOT NULL,
     `received_by` INTEGER NULL,
     `notes` TEXT NOT NULL,
+    `client_request_id` VARCHAR(64) NULL,
     `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
 
-    INDEX `loan_returns_loan_id_idx`(`loan_id`),
+    UNIQUE INDEX `loan_returns_loan_id_client_request_id_key`(`loan_id`, `client_request_id`),
     INDEX `loan_returns_received_by_idx`(`received_by`),
     PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;

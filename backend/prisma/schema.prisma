@@ -263,13 +263,15 @@ model LoanReturn {
   returnDate   DateTime @map("return_date") @db.Date
   receivedById Int?     @map("received_by")
   notes        String   @db.Text
+  /// Unique per loan, so a repeated request records one return (BR-19).
+  clientRequestId String? @map("client_request_id") @db.VarChar(64)
   createdAt    DateTime @default(now()) @map("created_at")
 
   loan       Loan             @relation(fields: [loanId], references: [id], onDelete: Cascade)
   receivedBy User?            @relation("loanReturnReceiver", fields: [receivedById], references: [id])
   lines      LoanReturnItem[]
 
-  @@index([loanId])
+  @@unique([loanId, clientRequestId])
   @@index([receivedById])
   @@map("loan_returns")
 }
