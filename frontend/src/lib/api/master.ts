@@ -70,6 +70,9 @@ const group = (path: "/categories" | "/subcategories") => ({
   remove: (id: number) => del<null>(`${path}/${id}`),
   setStatus: (id: number, kind: "deactivate" | "activate") => post<null>(`${path}/${id}/${kind}`),
 });
+export type LookupDto = Pick<ItemDto, "id" | "name" | "categoryName" | "subcategoryName" | "unit" | "status" | "stockStatus" | "photoVersion">
+  & Partial<{ code: string; currentStock: number; reserved: number; availableForLoan: number }>;
+
 export const categories = group("/categories");
 export const subcategories = group("/subcategories");
 
@@ -111,6 +114,8 @@ export interface ImportReportDto {
 }
 
 export const items = {
+  /** The item behind a QR label; Staff get no code and no stock numbers. */
+  lookup: (code: string) => get<LookupDto>("/items/lookup", { code }),
   /** Validates a CSV file and returns one result per row. Saves nothing. */
   importPreview: (csv: string) => post<ImportReportDto>("/items/import/preview", { csv }),
   /** Confirms the import: re-validates, takes a backup, creates the ready rows in one transaction. */

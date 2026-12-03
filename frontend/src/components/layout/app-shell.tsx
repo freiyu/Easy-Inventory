@@ -13,6 +13,7 @@ import {
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Logo } from "@/components/shared/logo";
+import { ScanButton } from "@/components/scan/scan";
 import { NoAccess } from "@/components/shared/states";
 import { UpdateProvider } from "@/components/layout/update-context";
 import { UpdateNotice } from "@/components/layout/update-notice";
@@ -76,7 +77,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Menu className="size-5.5" aria-hidden="true" />
           </Button>
           <Logo />
-          <Avatar name={user.name} />
+          <span className="flex items-center gap-2">
+            <ScanButton iconOnly />
+            <Avatar name={user.name} />
+          </span>
         </div>
         <main id="main" className="mx-auto w-full max-w-(--content-max) flex-1 px-4 pt-4 pb-24 lg:px-(--page-x) lg:pt-(--page-top)">
           <div key={pathname} className={animateRoute ? "ezi-route" : undefined}>

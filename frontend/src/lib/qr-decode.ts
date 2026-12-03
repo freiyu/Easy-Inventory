@@ -14,9 +14,9 @@ export function scaledSize(width: number, height: number, max: number): [number,
 /** Phone photos are far larger than needed. A label that is small in the frame needs the second, finer try. */
 const SIZES = [1000, 1600, 600];
 
+/** The code in the photo, or null when there is none. Rejects when the browser cannot open the file at all. */
 export async function readQrFromFile(file: Blob): Promise<string | null> {
-  const bitmap = await createImageBitmap(file).catch(() => null); // not a picture
-  if (!bitmap) return null;
+  const bitmap = await createImageBitmap(file);
   const canvas = document.createElement("canvas");
   const g = canvas.getContext("2d", { willReadFrequently: true });
   try {

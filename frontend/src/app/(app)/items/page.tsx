@@ -23,6 +23,7 @@ import { EmptyState, LoadGate } from "@/components/shared/states";
 import { api, tableProps, useCurrentUser, useGet, useListParams } from "@/lib/api";
 import type { CategoryOption, ItemDto, SupplierDto } from "@/lib/api/master";
 import { formatNumber } from "@/lib/format";
+import { ScanButton } from "@/components/scan/scan";
 import { t } from "@/lib/strings";
 
 type Pending = { kind: "deactivate" | "activate" | "delete"; item: ItemDto } | null;
@@ -147,10 +148,13 @@ export default function ItemsPage() {
       <PageHeader
         title={t.items.title}
         description={isAdmin ? t.items.descAdmin : t.items.descStaff}
-        actions={isAdmin && (
+        actions={(
           <>
+            <ScanButton />
+            {isAdmin && <>
             <Link href="/items/import" className={buttonVariants({ variant: "outline" })}><Upload aria-hidden="true" />{t.itemImport.button}</Link>
             <Link href="/items/new" className={buttonVariants()}><PlusLabel text={t.items.add} /></Link>
+            </>}
           </>
         )}
       />
