@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { prepareZXingModule } from "zxing-wasm/reader";
 import { qrMatrix } from "./qr";
-import { decodeQr, scaledSize } from "./qr-decode";
+import { decodeQr, scaledSize, unsharp } from "./qr-decode";
 
 beforeAll(() => {
   // In the browser the file is served by EZI; here it is read from disk.
@@ -38,5 +38,18 @@ describe("scaledSize", () => {
     expect(scaledSize(4000, 3000, 1000)).toEqual([1000, 750]);
     expect(scaledSize(3000, 4000, 1600)).toEqual([1200, 1600]);
     expect(scaledSize(800, 600, 1000)).toEqual([800, 600]);
+  });
+});
+
+describe("unsharp", () => {
+  it("steepens a soft edge and leaves flat areas alone", () => {
+    const greys = [200, 200, 200, 170, 120, 70, 40, 40, 40];
+    const image = { data: new Uint8ClampedArray(greys.flatMap((g) => [g, g, g, 255])), width: greys.length, height: 1, colorSpace: "srgb" } as ImageData;
+    const out = unsharp(image, 2, 2);
+    const at = (i: number) => out.data[i * 4];
+    expect(at(0)).toBe(200);
+    expect(at(8)).toBe(40);
+    expect(at(3)).toBeGreaterThan(170);
+    expect(at(5)).toBeLessThan(70);
   });
 });

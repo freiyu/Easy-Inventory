@@ -727,7 +727,7 @@ export const id: Strings = {
     take: "Ambil foto",
     choose: "Pilih foto",
     reading: "Membaca...",
-    unreadable: "Tidak ada kode QR di foto itu. Penuhi bingkai dengan label lalu coba lagi, atau ketik kodenya.",
+    unreadable: "Kode QR tidak terbaca. Pastikan seluruh kotak QR masuk foto dan tangan tidak goyang, lalu coba lagi atau ketik kodenya.",
     unopenable: "Gambar ini tidak bisa dibuka. Foto ulang, atau ketik kodenya.",
     typeLabel: "Atau ketik kode di label",
     find: "Cari",

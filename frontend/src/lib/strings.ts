@@ -726,7 +726,7 @@ export const en = {
     take: "Take a photo",
     choose: "Choose a photo",
     reading: "Reading...",
-    unreadable: "No QR code was found in that photo. Fill the frame with the label and try again, or type the code.",
+    unreadable: "No QR code was found in that photo. Keep all of the QR square in the picture, hold still, and try again, or type the code.",
     unopenable: "This picture cannot be opened. Take the photo again, or type the code.",
     typeLabel: "Or type the code on the label",
     find: "Find",

@@ -105,7 +105,7 @@ test("on a phone, a form has only its own Scan button", async ({ browser }) => {
 
 // A simulated phone photo of a label shown on a screen (tilted, soft, with the screen's pixel pattern). It carries
 // OFF-ELK-0005, which no test item has: "no item" means the code was read.
-test("a photo of a label on a screen is read", async ({ browser, baseURL }) => {
+for (const [what, photo] of [["on a screen", "label-photo-of-a-screen.jpg"], ["with an edge cut off", "label-photo-cut-off.jpg"], ["that is blurred", "label-photo-blurred.jpg"]]) test(`a photo of a label ${what} is read`, async ({ browser, baseURL }) => {
   const admin = await as(browser, ADMIN_STATE);
   const outside: string[] = [];
   const wasm: number[] = [];
@@ -114,7 +114,7 @@ test("a photo of a label on a screen is read", async ({ browser, baseURL }) => {
   await admin.goto("/items");
   await admin.getByRole("button", { name: "Scan", exact: true }).first().click();
   const dialog = admin.getByRole("dialog");
-  await dialog.locator("input[type=file]").setInputFiles("e2e/data/label-photo-of-a-screen.jpg");
+  await dialog.locator("input[type=file]").setInputFiles(`e2e/data/${photo}`);
   await expect(dialog.getByText("No item has this code.")).toBeVisible();
   expect(wasm).toEqual([200]); // the reader came from EZI itself
   expect(outside).toEqual([]);
