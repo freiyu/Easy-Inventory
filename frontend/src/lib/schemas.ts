@@ -189,6 +189,7 @@ export const receiveSchema = z.object({
 export const returnSchema = z.object({
   returnDate: dateField(f.returnDate),
   notes: optText,
+  lines: z.array(z.object({ lineId: z.number(), good: wholeNumber(f.good, 0), damaged: wholeNumber(f.damaged, 0), lost: wholeNumber(f.lost, 0) })),
 });
 
 export type LoginInput = z.output<typeof loginSchema>;

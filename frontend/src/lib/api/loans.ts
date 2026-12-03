@@ -8,6 +8,12 @@ import type { Query } from "./types";
 export type LoanAction = "edit" | "submit" | "cancel" | "approve" | "reject" | "issue" | "return";
 
 export interface LoanLineDto {
+  id: number;
+  /** Returned so far, and what is still out (v1.3). */
+  good: number;
+  damaged: number;
+  lost: number;
+  outstanding: number;
   itemId: number;
   itemName: string;
   unit: string;
@@ -15,6 +21,14 @@ export interface LoanLineDto {
   /** Admin only: stock on hand and what can still be lent (BR-07). */
   currentStock?: number;
   availableForLoan?: number;
+}
+
+export interface LoanReturnDto {
+  id: number;
+  returnDate: string;
+  receivedByName: string;
+  notes: string;
+  lines: { lineId: number; itemName: string; good: number; damaged: number; lost: number }[];
 }
 
 export interface LoanDto extends Omit<Loan, "lines"> {
@@ -31,6 +45,7 @@ export interface LoanDto extends Omit<Loan, "lines"> {
   /** "Item xQty, Item xQty" for lists. */
   itemsSummary: string;
   lines: LoanLineDto[];
+  returns: LoanReturnDto[];
   /** What the current user may do with this loan right now. */
   allowedActions: LoanAction[];
 }
@@ -45,5 +60,5 @@ export const loans = {
   approve: (id: number) => post<LoanDto>(`/loans/${id}/approve`),
   reject: (id: number, reason: string) => post<LoanDto>(`/loans/${id}/reject`, { reason }),
   issue: (id: number) => post<LoanDto>(`/loans/${id}/issue`),
-  return: (id: number, v: ReturnInput) => post<LoanDto>(`/loans/${id}/return`, v),
+  return: (id: number, v: ReturnInput, clientRequestId: string) => post<LoanDto>(`/loans/${id}/return`, { ...v, clientRequestId }),
 };

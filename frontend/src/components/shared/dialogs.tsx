@@ -8,13 +8,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/shared/form-field";
 import { InlineAlert } from "@/components/shared/inline-alert";
 import { t } from "@/lib/strings";
+import { cn } from "@/lib/utils";
 import { validate, reasonSchema } from "@/lib/schemas";
 import type { Envelope } from "@/lib/api";
 
 /** Modal form: submit disables and shows progress, input is never cleared on failure (PRD 5.4). */
 export function FormDialog({
-  open, onOpenChange, title, description, submitLabel, pendingLabel = t.common.saving, pending, destructive, onSubmit, error, children,
+  open, onOpenChange, title, description, submitLabel, pendingLabel = t.common.saving, pending, destructive, onSubmit, error, children, className,
 }: {
+  className?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
@@ -29,7 +31,7 @@ export function FormDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={(o) => !pending && onOpenChange(o)}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+      <DialogContent className={cn("max-h-[calc(100dvh-2rem)] overflow-y-auto", className)}>
         <form onSubmit={(e) => { e.preventDefault(); onSubmit(); }} className="contents" noValidate>
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>

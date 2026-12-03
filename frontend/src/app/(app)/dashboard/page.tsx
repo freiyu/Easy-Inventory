@@ -18,6 +18,8 @@ import { StockSummaryPanel } from "@/components/shared/stock-panel";
 import { api, useCurrentUser, useGet } from "@/lib/api";
 import type { AdminDashboard, DashboardSummary, StaffDashboard } from "@/lib/api/admin";
 import { formatDate, formatNumber } from "@/lib/format";
+import { DueNote } from "@/components/shared/due-note";
+import { InlineAlert } from "@/components/shared/inline-alert";
 import { t } from "@/lib/strings";
 import { cn } from "@/lib/utils";
 
@@ -88,6 +90,8 @@ function AdminView({ data, purchases }: { data: AdminDashboard; /** Purchase req
         <Approvals total={data.pendingApprovals} purchases={purchases} />
       </div>
 
+      <LoansDue loans={[...data.overdueLoans, ...data.dueSoonLoans]} />
+
       <Card className="gap-0 py-2">
         <CardHead title={t.dashboard.needsAttention} href="/items" link={t.dashboard.viewAllItems} />
         {attention.length === 0 ? (
@@ -154,6 +158,53 @@ function AdminView({ data, purchases }: { data: AdminDashboard; /** Purchase req
   );
 }
 
+/** Overdue first, then due soon. */
+function LoansDue({ loans }: { loans: AdminDashboard["overdueLoans"] }) {
+  return (
+    <Card className="gap-0 py-2">
+      <CardHead title={t.dashboard.loansDue} href="/loans" link={t.dashboard.viewAllLoans} />
+      {loans.length === 0 ? (
+        <p className="border-t px-5 py-7 text-(length:--text-body) text-muted-foreground sm:px-7">{t.dashboard.noLoansDue}</p>
+      ) : (
+        <>
+          <ul className="flex flex-col divide-y border-t sm:hidden" aria-label={t.dashboard.loansDue}>
+            {loans.map((l) => (
+              <li key={l.id} className={cn("flex flex-col gap-1.5 px-5 py-3.5", l.status === "Overdue" && "bg-danger-soft")}>
+                <span className="font-(weight:--weight-bold) text-heading">{l.borrowerName}</span>
+                <LoanLink id={l.id} number={l.number} />
+                <span className="tabular text-(length:--text-meta)">{t.dashboard.colDue}: {formatDate(l.expectedReturnDate)}</span>
+                <DueNote daysOverdue={l.daysOverdue} dueInDays={l.dueInDays} />
+              </li>
+            ))}
+          </ul>
+          <div className="hidden sm:block">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t.dashboard.colBorrower}</TableHead>
+                  <TableHead>{t.dashboard.colLoan}</TableHead>
+                  <TableHead>{t.dashboard.colDue}</TableHead>
+                  <TableHead>{t.dashboard.colDueState}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loans.map((l) => (
+                  <TableRow key={l.id} className={l.status === "Overdue" ? "bg-danger-soft hover:bg-danger-soft" : undefined}>
+                    <TableCell className="font-(weight:--weight-bold) text-heading">{l.borrowerName}</TableCell>
+                    <TableCell><LoanLink id={l.id} number={l.number} /></TableCell>
+                    <TableCell className="tabular">{formatDate(l.expectedReturnDate)}</TableCell>
+                    <TableCell><DueNote daysOverdue={l.daysOverdue} dueInDays={l.dueInDays} /></TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </>
+      )}
+    </Card>
+  );
+}
+
 function ItemLink({ id, name }: { id: number; name: string }) {
   return <Link href={`/items/view?id=${id}`} className="font-(weight:--weight-bold) break-words text-heading hover:text-link hover:underline">{name}</Link>;
 }
@@ -197,6 +248,7 @@ function ReviewRow({ href, icon: Icon, tone, text }: { href: string; icon: Lucid
 
 function StaffView({ data }: { data: StaffDashboard }) {
   const { activeLoans, overdueFirst } = data;
+  const soon = activeLoans.filter((l) => l.dueInDays !== null).sort((a, b) => a.dueInDays! - b.dueInDays!);
 
   return (
     <div className="flex flex-col gap-(--panel-gap)">
@@ -206,8 +258,13 @@ function StaffView({ data }: { data: StaffDashboard }) {
           <p>{t.dashboard.overdueAlert(overdueFirst.number, overdueFirst.summary, formatDate(overdueFirst.expectedReturnDate), overdueFirst.daysOverdue)}</p>
         </div>
       )}
+      {soon[0] && (
+        <InlineAlert tone="warning" role="alert" className="rounded-2xl px-5 py-4 text-(length:--text-body)">
+          {t.dashboard.dueSoonAlert(soon[0].number, soon[0].summary, soon[0].dueInDays!, formatDate(soon[0].expectedReturnDate))}
+        </InlineAlert>
+      )}
       <div className="grid gap-4 sm:grid-cols-2 sm:gap-(--panel-gap)">
-        <KpiCard big label={t.dashboard.myLoansKpi} value={activeLoans.length} caption={t.dashboard.myLoansCaption(data.overdueCount)} icon={HandHelping} />
+        <KpiCard big label={t.dashboard.myLoansKpi} value={activeLoans.length} caption={t.dashboard.myLoansCaption(data.overdueCount, soon.length)} icon={HandHelping} />
         <KpiCard big label={t.dashboard.availableKpi} value={data.requestable} caption={t.dashboard.availableCaption(data.activeItems)} icon={Package} />
       </div>
       {activeLoans.length === 0 ? (
@@ -221,7 +278,7 @@ function StaffView({ data }: { data: StaffDashboard }) {
                 <LoanLink id={l.id} number={l.number} />
                 <span className="text-(length:--text-label)">{l.summary}</span>
                 <span className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="tabular text-(length:--text-meta)">{t.dashboard.colDue}: {formatDate(l.expectedReturnDate)}</span>
+                  <span className="tabular text-(length:--text-meta)">{t.dashboard.colDue}: {formatDate(l.expectedReturnDate)}<DueNote daysOverdue={l.daysOverdue} dueInDays={l.dueInDays} /></span>
                   <LoanBadge status={l.status} />
                 </span>
               </li>
@@ -242,7 +299,7 @@ function StaffView({ data }: { data: StaffDashboard }) {
                   <TableRow key={l.id} className={l.status === "Overdue" ? "bg-danger-soft hover:bg-danger-soft" : undefined}>
                     <TableCell><LoanLink id={l.id} number={l.number} /></TableCell>
                     <TableCell className="max-w-64 truncate">{l.summary}</TableCell>
-                    <TableCell className="tabular">{formatDate(l.expectedReturnDate)}</TableCell>
+                    <TableCell className="tabular">{formatDate(l.expectedReturnDate)}<DueNote daysOverdue={l.daysOverdue} dueInDays={l.dueInDays} /></TableCell>
                     <TableCell><LoanBadge status={l.status} /></TableCell>
                   </TableRow>
                 ))}

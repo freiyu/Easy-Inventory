@@ -16,7 +16,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { LoadGate, RecordNotFound, TableSkeleton } from "@/components/shared/states";
 import { LoanBadge } from "@/components/shared/status-badge";
 import { useQueryId } from "@/hooks/use-query-id";
-import { api, useCurrentUser, useGet, type Envelope } from "@/lib/api";
+import { api, useCurrentUser, useGet, useRequestId, type Envelope } from "@/lib/api";
 import type { LoanDto } from "@/lib/api/loans";
 import { formatDate, formatDateTime, formatNumber, today } from "@/lib/format";
 import { loanStep } from "@/lib/steps";
@@ -49,6 +49,10 @@ function LoanDetail({ loan, userId, userName, isAdmin }: { loan: LoanDto; userId
   const status = loan.displayStatus;
   const own = loan.borrowerId === userId;
   const totalQty = loan.lines.reduce((n, l) => n + l.quantity, 0);
+  const outQty = loan.lines.reduce((n, l) => n + l.outstanding, 0);
+  const issued = !!loan.issuedAt; // from here on the table shows what came back instead of stock numbers
+  const borrowed = loan.status === "Borrowed";
+  const stillOut = borrowed && outQty < totalQty ? ` ${t.loans.stillOut(outQty, totalQty)}` : "";
   const can = (a: LoanDto["allowedActions"][number]) => loan.allowedActions.includes(a);
 
   const act = async (key: string, fn: () => Promise<Envelope<unknown>>, message: string) => {
@@ -94,7 +98,13 @@ function LoanDetail({ loan, userId, userName, isAdmin }: { loan: LoanDto; userId
         <InlineAlert tone="warning" role="note" className="mb-(--panel-gap)">{t.loans.ownRequest}</InlineAlert>
       )}
       {status === "Overdue" && (
-        <InlineAlert tone="danger" role="note" className="mb-(--panel-gap)">{t.loans.overdueNote(loan.daysOverdue)}</InlineAlert>
+        <InlineAlert tone="danger" role="note" className="mb-(--panel-gap)">{t.loans.overdueNote(loan.daysOverdue)}{stillOut}</InlineAlert>
+      )}
+      {loan.dueInDays !== null && (
+        <InlineAlert tone="warning" role="note" className="mb-(--panel-gap)">{t.loans.dueNote(loan.dueInDays, formatDate(loan.expectedReturnDate))}{stillOut}</InlineAlert>
+      )}
+      {stillOut && status !== "Overdue" && loan.dueInDays === null && (
+        <InlineAlert tone="info" role="note" className="mb-(--panel-gap)">{t.loans.partly}{stillOut}</InlineAlert>
       )}
 
       <div className="grid items-start gap-(--panel-gap) lg:grid-cols-[minmax(0,1fr)_21rem]">
@@ -111,9 +121,6 @@ function LoanDetail({ loan, userId, userName, isAdmin }: { loan: LoanDto; userId
               {loan.approvedBy && <Detail label={loan.status === "Rejected" ? t.loans.rejectedBy : t.loans.approvedBy}>{loan.approvedByName} · {formatDate(loan.approvedAt)}</Detail>}
               {loan.rejectReason && <div className="sm:col-span-2"><Detail label={t.loans.rejectReason}>{loan.rejectReason}</Detail></div>}
               {loan.issuedBy && <Detail label={t.loans.issuedBy}>{loan.issuedByName} · {formatDate(loan.issuedAt)}</Detail>}
-              {loan.returnedAt && <Detail label={t.loans.returnedOn}>{formatDate(loan.returnedAt)}</Detail>}
-              {loan.receivedBy && <Detail label={t.loans.receivedBy}>{loan.receivedByName}</Detail>}
-              {loan.returnNotes && <div className="sm:col-span-2"><Detail label={t.loans.returnNote}>{loan.returnNotes}</Detail></div>}
             </dl>
           </Card>
 
@@ -125,8 +132,10 @@ function LoanDetail({ loan, userId, userName, isAdmin }: { loan: LoanDto; userId
                   <TableRow>
                     <TableHead>{t.loans.colItem}</TableHead>
                     <TableHead className="text-right">{t.loans.colQty}</TableHead>
-                    {isAdmin && <TableHead className="text-right">{t.loans.colStockNow}</TableHead>}
-                    {isAdmin && <TableHead className="text-right">{t.loans.colAvailable}</TableHead>}
+                    {issued && <TableHead className="text-right">{t.loans.colReturned}</TableHead>}
+                    {issued && <TableHead className="text-right">{t.loans.colStillOut}</TableHead>}
+                    {isAdmin && !issued && <TableHead className="text-right">{t.loans.colStockNow}</TableHead>}
+                    {isAdmin && !issued && <TableHead className="text-right">{t.loans.colAvailable}</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -134,8 +143,10 @@ function LoanDetail({ loan, userId, userName, isAdmin }: { loan: LoanDto; userId
                     <TableRow key={l.itemId}>
                       <TableCell className="font-(weight:--weight-bold) text-heading">{l.itemName}</TableCell>
                       <TableCell className="tabular text-right">{formatNumber(l.quantity)} {l.unit}</TableCell>
-                      {isAdmin && <TableCell className="tabular text-right">{l.currentStock !== undefined ? formatNumber(l.currentStock) : "-"}</TableCell>}
-                      {isAdmin && <TableCell className="tabular text-right">{l.availableForLoan !== undefined ? formatNumber(l.availableForLoan) : "-"}</TableCell>}
+                      {issued && <TableCell className="tabular text-right whitespace-normal">{t.loans.returnedCounts(l.good, l.damaged, l.lost)}</TableCell>}
+                      {issued && <TableCell className="tabular text-right">{formatNumber(l.outstanding)}</TableCell>}
+                      {isAdmin && !issued && <TableCell className="tabular text-right">{l.currentStock !== undefined ? formatNumber(l.currentStock) : "-"}</TableCell>}
+                      {isAdmin && !issued && <TableCell className="tabular text-right">{l.availableForLoan !== undefined ? formatNumber(l.availableForLoan) : "-"}</TableCell>}
                     </TableRow>
                   ))}
                 </TableBody>
@@ -148,11 +159,14 @@ function LoanDetail({ loan, userId, userName, isAdmin }: { loan: LoanDto; userId
                     <span className="font-(weight:--weight-bold) text-heading">{l.itemName}</span>
                     <span className="tabular">{formatNumber(l.quantity)} {l.unit}</span>
                   </span>
-                  {isAdmin && <span className="tabular text-(length:--text-meta) text-muted-foreground">{t.loans.colStockNow}: {l.currentStock !== undefined ? formatNumber(l.currentStock) : "-"} · {t.loans.colAvailable}: {l.availableForLoan !== undefined ? formatNumber(l.availableForLoan) : "-"}</span>}
+                  {issued && <span className="tabular text-(length:--text-meta) text-muted-foreground">{t.loans.colReturned}: {t.loans.returnedCounts(l.good, l.damaged, l.lost)} · {t.loans.colStillOut}: {formatNumber(l.outstanding)}</span>}
+                  {isAdmin && !issued && <span className="tabular text-(length:--text-meta) text-muted-foreground">{t.loans.colStockNow}: {l.currentStock !== undefined ? formatNumber(l.currentStock) : "-"} · {t.loans.colAvailable}: {l.availableForLoan !== undefined ? formatNumber(l.availableForLoan) : "-"}</span>}
                 </li>
               ))}
             </ul>
           </Card>
+
+          {loan.returns.length > 0 && <History returns={loan.returns} />}
         </div>
 
         <div className="flex flex-col gap-(--panel-gap)">
@@ -215,18 +229,45 @@ function LoanDetail({ loan, userId, userName, isAdmin }: { loan: LoanDto; userId
   );
 }
 
+/** Newest first. */
+function History({ returns }: { returns: LoanDto["returns"] }) {
+  return (
+    <Card size="sm" className="gap-0 overflow-hidden p-0">
+      <h2 className="px-5 py-4 sm:px-7 text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{t.loans.history}</h2>
+      <ul className="flex flex-col divide-y border-t">
+        {[...returns].reverse().map((r) => (
+          <li key={r.id} className="flex flex-col gap-1 px-5 py-3.5 sm:px-7">
+            <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <span className="font-(weight:--weight-bold) text-heading">{formatDate(r.returnDate)}</span>
+              <span className="text-(length:--text-meta) text-muted-foreground">{t.loans.historyReceived(r.receivedByName)}</span>
+            </span>
+            {r.lines.map((l) => <span key={l.lineId} className="text-(length:--text-label)">{l.itemName}: {t.loans.returnedCounts(l.good, l.damaged, l.lost)}</span>)}
+            {r.notes && <span className="text-(length:--text-meta) text-muted-foreground">{r.notes}</span>}
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+const CONDITIONS = ["good", "damaged", "lost"] as const;
+
 function ReturnDialog({ loan, receiver, onClose }: { loan: LoanDto; receiver: string; onClose: () => void }) {
+  const requestId = useRequestId();
+  const [open] = useState(() => loan.lines.filter((l) => l.outstanding > 0));
   const [returnDate, setReturnDate] = useState(today());
   const [notes, setNotes] = useState("");
+  // Everything still out comes back good unless the Admin says otherwise.
+  const [lines, setLines] = useState(() => open.map((l) => ({ lineId: l.id, good: String(l.outstanding), damaged: "0", lost: "0" })));
   const [errors, setErrors] = useState<FieldErrors>({});
   const [pending, setPending] = useState(false);
 
   const submit = async () => {
-    const v = validate(returnSchema, { returnDate, notes });
+    const v = validate(returnSchema, { returnDate, notes, lines });
     setErrors(v.ok ? {} : v.errors);
     if (!v.ok) return;
     setPending(true);
-    const r = await api.loans.return(loan.id, v.data);
+    const r = await api.loans.return(loan.id, v.data, requestId.id);
     setPending(false);
     if (!r.success) return setErrors({ ...(r.error.fields ?? {}), _form: r.error.message });
     toast.success(t.loans.returned);
@@ -243,7 +284,24 @@ function ReturnDialog({ loan, receiver, onClose }: { loan: LoanDto; receiver: st
       pending={pending}
       onSubmit={submit}
       error={errors._form}
+      className="sm:max-w-140"
     >
+      {open.map((line, i) => (
+        <fieldset key={line.id} className="flex min-w-0 flex-col gap-2.5 rounded-2xl border bg-background p-3">
+          <legend className="sr-only">{line.itemName}</legend>
+          <p className="flex items-baseline justify-between gap-3" aria-hidden="true">
+            <span className="font-(weight:--weight-bold) text-heading">{line.itemName}</span>
+            <span className="text-(length:--text-meta) text-muted-foreground">{t.loans.stillOutLine(line.outstanding)}</span>
+          </p>
+          <div className="grid grid-cols-3 items-start gap-2">
+            {CONDITIONS.map((k) => (
+              <Field key={k} label={t.fields[k]} error={errors[`lines.${i}.${k}`]}>
+                {(p) => <Input {...p} inputMode="numeric" value={lines[i][k]} onChange={(e) => setLines((all) => all.map((x, j) => (j === i ? { ...x, [k]: e.target.value } : x)))} />}
+              </Field>
+            ))}
+          </div>
+        </fieldset>
+      ))}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={t.fields.returnDate} required error={errors.returnDate}>
           {(p) => <Input {...p} type="date" min={loan.returnFloor} max={today()} value={returnDate} onChange={(e) => setReturnDate(e.target.value)} />}
@@ -253,7 +311,7 @@ function ReturnDialog({ loan, receiver, onClose }: { loan: LoanDto; receiver: st
         </Field>
       </div>
       <Field label={t.fields.returnNote}>
-        {(p) => <Textarea {...p} rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />}
+        {(p) => <Textarea {...p} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />}
       </Field>
     </FormDialog>
   );

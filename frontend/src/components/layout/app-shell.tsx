@@ -105,8 +105,8 @@ function ShellSkeleton() {
 
 function Sidebar({ user }: { user: User }) {
   const pathname = usePathname();
-  // Sidebar badges come from the dashboard summary (Admin only). Without it the badges are simply hidden.
-  const summary = useGet<{ badges: Badges }>(user.role === "Admin" ? "/dashboard/summary" : null);
+  // Sidebar badges come from the dashboard summary (Staff: loans only). Without it the badges are simply hidden.
+  const summary = useGet<{ badges: Badges }>("/dashboard/summary");
   const counts: Badges = summary.data?.badges ?? { items: 0, loans: 0, purchases: 0 };
   const showGroupLabels = user.role === "Admin";
 
@@ -127,7 +127,7 @@ function Sidebar({ user }: { user: User }) {
               <ul className="flex flex-col gap-0.5">
                 {entries.map((e) => {
                   const active = isActivePath(pathname, e.href);
-                  const badge = user.role === "Admin" && e.badge ? counts[e.badge] : 0;
+                  const badge = e.badge ? counts[e.badge] : 0;
                   return (
                     <li key={e.href}>
                       <Link

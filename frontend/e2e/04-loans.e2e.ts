@@ -80,6 +80,51 @@ test("issue deducts stock, full return restores it and completes the loan", asyn
   expect(await stockLine(admin, "Proyektor Uji")).toEqual({ stock: "5 pcs", reserved: "0", available: "5" });
 });
 
+test("partial then final return, with the due-soon reminders", async ({ browser }) => {
+  const staff = await as(browser, STAFF_STATE);
+  await staff.goto("/loans/new");
+  await choose(staff, "Item", /Kursi Lipat Uji/);
+  await textbox(staff, "Quantity").fill("2");
+  await textbox(staff, "Purpose").fill("Pengembalian bertahap");
+  await textbox(staff, "Expected return date").fill(inDays(2));
+  await staff.getByRole("button", { name: "Submit request" }).click();
+  await expect(staff).toHaveURL(/\/loans\/view\?id=\d+/);
+  const id = new URL(staff.url()).searchParams.get("id")!;
+  const admin = await as(browser, ADMIN_STATE);
+  await act(admin, id, "Approve loan");
+  await act(admin, id, "Issue items");
+
+  // Due in 2 days: Staff alert and menu badge, Admin dashboard card, loan list wording.
+  await staff.goto("/dashboard");
+  await expect(staff.getByRole("alert").filter({ hasText: "due in 2 days" })).toBeVisible();
+  await expect(staff.getByRole("navigation").getByRole("link", { name: /Loans/ }).first()).toContainText(/\d/);
+  await admin.goto("/dashboard");
+  await expect(admin.getByRole("heading", { name: "Loans due" })).toBeVisible();
+  await admin.goto("/loans");
+  await expect(admin.getByText("Due in 2 days").first()).toBeVisible();
+
+  await admin.goto(`/loans/view?id=${id}`);
+  await admin.getByRole("button", { name: "Record return", exact: true }).click();
+  const dialog = admin.getByRole("dialog");
+  await expect(dialog.getByLabel("Good")).toHaveValue("2");
+  await dialog.getByLabel("Good").fill("3");
+  await dialog.getByRole("button", { name: "Record return" }).click();
+  await expect(dialog.getByText("Only 2 still out.").first()).toBeVisible();
+  await dialog.getByLabel("Good").fill("1");
+  await dialog.getByRole("button", { name: "Record return" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(admin.getByRole("heading", { name: "Return history" })).toBeVisible();
+  await expect(admin.getByText("1 of 2 units are still out.")).toBeVisible();
+  await expect(admin.getByText("Borrowed", { exact: true }).first()).toBeVisible();
+
+  await admin.getByRole("button", { name: "Record return", exact: true }).click();
+  await expect(dialog.getByLabel("Good")).toHaveValue("1");
+  await dialog.getByRole("button", { name: "Record return" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(admin.getByText("Completed", { exact: true }).first()).toBeVisible();
+  expect((await stockLine(admin, "Kursi Lipat Uji")).available).toBe("4");
+});
+
 test("reject needs a reason and the Staff user sees it", async ({ browser }) => {
   const staff = await as(browser, STAFF_STATE);
   const id = await requestLoan(staff, /Speaker Uji/, "1", "Acara kantor");

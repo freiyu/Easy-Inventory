@@ -15,6 +15,7 @@ import { EmptyState, LoadGate } from "@/components/shared/states";
 import { tableProps, useCurrentUser, useGet, useListParams } from "@/lib/api";
 import type { LoanDto } from "@/lib/api/loans";
 import { formatDate } from "@/lib/format";
+import { DueNote } from "@/components/shared/due-note";
 import { t } from "@/lib/strings";
 import type { LoanDisplayStatus } from "@/lib/types";
 
@@ -31,7 +32,7 @@ function Due({ loan }: { loan: LoanDto }) {
   return (
     <span className="tabular block">
       {formatDate(loan.expectedReturnDate)}
-      {loan.displayStatus === "Overdue" && <span className="block text-(length:--text-meta) font-(weight:--weight-bold) text-danger-icon">{t.loans.daysLate(loan.daysOverdue)}</span>}
+      <DueNote daysOverdue={loan.daysOverdue} dueInDays={loan.dueInDays} />
       {loan.returnedAt && <span className="block text-(length:--text-meta) text-muted-foreground">{t.loans.returnedOn} {formatDate(loan.returnedAt)}</span>}
     </span>
   );
