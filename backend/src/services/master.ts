@@ -199,9 +199,10 @@ export async function lookupItem(c: Ctx, code: unknown) {
   if (!item || (!admin && item.status !== "Active")) throw notFound();
   const reserved = (await reservedByItem(c.tx, [item.id])).get(item.id) ?? 0;
   const dto = itemDto(admin, item, reserved);
-  if (admin) return { ...dto, reserved };
+  const lendable = dto.availableForLoan > 0; // counts reservations, unlike stockStatus
+  if (admin) return { ...dto, reserved, lendable };
   const { id, name, categoryName, subcategoryName, unit, status, stockStatus, photoVersion } = dto;
-  return { id, name, categoryName, subcategoryName, unit, status, stockStatus, photoVersion };
+  return { id, name, categoryName, subcategoryName, unit, status, stockStatus, photoVersion, lendable };
 }
 
 export async function oneItem(c: Ctx, id: number) {

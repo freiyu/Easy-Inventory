@@ -138,7 +138,7 @@ test("items: Admin adds a photo in the edit form, a bad file is refused inline, 
   await page.getByRole("link", { name: "Edit" }).click();
   const file = page.getByLabel("Photo", { exact: true });
   await file.setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hello") });
-  await expect(page.getByText("The photo must be a JPEG, PNG or WebP image.")).toBeVisible();
+  await expect(page.getByText(/This picture cannot be used/)).toBeVisible();
   await file.setInputFiles({ name: "p.png", mimeType: "image/png", buffer: PNG_1X1 });
   await expect(page.getByText("New photo selected. It is saved with the item.")).toBeVisible();
   await page.getByRole("button", { name: "Save item" }).click();

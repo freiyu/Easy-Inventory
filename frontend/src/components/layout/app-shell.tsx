@@ -78,7 +78,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Button>
           <Logo />
           <span className="flex items-center gap-2">
-            <ScanButton iconOnly />
+            {!FORM_ROUTE.test(pathname) && <ScanButton iconOnly />}
             <Avatar name={user.name} />
           </span>
         </div>
@@ -106,6 +106,9 @@ function ShellSkeleton() {
     </div>
   );
 }
+
+/** Forms have their own Scan (or none): the top bar one would leave the page, and lose what was typed. */
+const FORM_ROUTE = /\/(new|edit|import|in|out|adjustment)$|^\/stock-count\/view/;
 
 function Sidebar({ user }: { user: User }) {
   const pathname = usePathname();

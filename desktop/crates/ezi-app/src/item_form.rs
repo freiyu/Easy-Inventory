@@ -34,6 +34,7 @@ struct Selects {
 
 enum Outcome {
     Failed(ApiError),
+    PhotoRejected(String),
     Saved { id: i64, photo_error: Option<ApiError> },
 }
 
@@ -228,22 +229,8 @@ impl ItemForm {
                 None
             }
         };
-        // The photo is checked here, before anything is sent, with the same messages as the server.
         let path = Self::value(&self.photo_path, cx).trim().to_string();
-        let mut upload: Option<(Vec<u8>, &'static str)> = None;
-        if !path.is_empty() {
-            match std::fs::read(PathBuf::from(&path)) {
-                Err(_) => {
-                    errors.insert("photo", s.ui_file_unreadable.to_string());
-                }
-                Ok(bytes) => match photo::prepare(lang, bytes) {
-                    Ok(ready) => upload = Some(ready),
-                    Err(message) => {
-                        errors.insert("photo", message);
-                    }
-                },
-            }
-        }
+        let unreadable = s.ui_file_unreadable;
         let Some(input) = input.filter(|_| errors.is_empty()) else {
             self.errors = errors;
             self.form_error = None;
@@ -261,6 +248,15 @@ impl ItemForm {
             let outcome = cx
                 .background_executor()
                 .spawn(async move {
+                    // Decoding and shrinking a camera photo takes a while, so it happens here, before anything is sent.
+                    let upload = match (!path.is_empty()).then(|| std::fs::read(PathBuf::from(&path))) {
+                        None => None,
+                        Some(Err(_)) => return Outcome::PhotoRejected(unreadable.to_string()),
+                        Some(Ok(bytes)) => match photo::prepare(lang, bytes) {
+                            Ok(ready) => Some(ready),
+                            Err(message) => return Outcome::PhotoRejected(message),
+                        },
+                    };
                     let saved = match editing_id {
                         Some(id) => client.update_item(id, &input),
                         None => client.create_item(&input),
@@ -282,6 +278,9 @@ impl ItemForm {
                 this.busy = false;
                 match outcome {
                     Outcome::Failed(e) => this.show_failure(&e, cx),
+                    Outcome::PhotoRejected(message) => {
+                        this.errors.insert("photo", message);
+                    }
                     Outcome::Saved { id, photo_error } => {
                         let s = t(cx);
                         toast(window, cx, ToastKind::Success, if creating { s.items_saved_add } else { s.items_saved_edit });

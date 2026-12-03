@@ -55,7 +55,7 @@ export function ItemForm({ item }: { item?: ItemDto }) {
     const next = file ? await preparePhoto(file).catch(() => null) : null;
     if (chosen.current !== file) return; // another file was chosen meanwhile
     setPreparing(false);
-    setErrors((s) => ({ ...s, photo: file && !next ? t.errors.photoType : "" }));
+    setErrors((s) => ({ ...s, photo: file && !next ? t.items.photoUnusable : "" }));
     if (file && !next) input.value = "";
     if (previewRef.current) URL.revokeObjectURL(previewRef.current);
     previewRef.current = next ? URL.createObjectURL(next) : undefined;
@@ -161,7 +161,7 @@ export function ItemForm({ item }: { item?: ItemDto }) {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
             <ItemPhoto name={values.name || t.items.fieldPhoto} src={preview} version={removePhoto ? null : item?.photoVersion} id={item?.id} emptyLabel={t.items.photoNone} />
             <div className="flex min-w-0 flex-1 flex-col gap-2">
-              <Field label={t.items.fieldPhoto} hint={photo ? t.items.photoSelected : t.items.photoHint} error={errors.photo}>
+              <Field label={t.items.fieldPhoto} hint={preparing ? t.items.photoPreparing : photo ? t.items.photoSelected : t.items.photoHint} error={errors.photo}>
                 {(p) => <Input {...p} type="file" accept="image/*" onChange={choosePhoto} />}
               </Field>
               {item?.photoVersion && !photo && !removePhoto && (

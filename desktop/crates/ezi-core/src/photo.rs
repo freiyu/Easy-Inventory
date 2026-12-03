@@ -32,28 +32,45 @@ pub fn prepare(lang: Lang, bytes: Vec<u8>) -> Result<(Vec<u8>, &'static str), St
     if let Some(kind) = sniff(&bytes).filter(|_| bytes.len() <= PHOTO_MAX_BYTES) {
         return Ok((bytes, kind));
     }
-    let img = open(&bytes).ok_or_else(|| s.errors_photo_type.to_string())?;
+    let img = open(&bytes).ok_or_else(|| s.items_photo_unusable.to_string())?;
     for (side, quality) in STEPS {
         let small = if img.width() > side || img.height() > side { img.thumbnail(side, side) } else { img.clone() };
         let mut out = Vec::new();
         let jpeg = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, quality);
-        if small.to_rgb8().write_with_encoder(jpeg).is_ok() && out.len() <= PHOTO_MAX_BYTES {
+        if on_white(&small).write_with_encoder(jpeg).is_ok() && out.len() <= PHOTO_MAX_BYTES {
             return Ok((out, "image/jpeg"));
         }
     }
     Err(s.errors_photo_too_big.to_string())
 }
 
+/// Far above any phone camera; a file declaring more would only exhaust memory.
+const MAX_PIXELS: u64 = 120_000_000;
+
 /// Decodes the picture the way a camera meant it to be seen (phone photos carry their rotation as a tag).
 fn open(bytes: &[u8]) -> Option<image::DynamicImage> {
     use image::ImageDecoder;
     let mut decoder = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().ok()?.into_decoder().ok()?;
+    let (width, height) = decoder.dimensions();
+    if u64::from(width) * u64::from(height) > MAX_PIXELS {
+        return None;
+    }
     let turned = decoder.orientation().ok();
     let mut img = image::DynamicImage::from_decoder(decoder).ok()?;
     if let Some(o) = turned {
         img.apply_orientation(o);
     }
     Some(img)
+}
+
+/// JPEG has no transparency: see-through parts become white, as in the web app.
+fn on_white(img: &image::DynamicImage) -> image::RgbImage {
+    let src = img.to_rgba8();
+    image::RgbImage::from_fn(src.width(), src.height(), |x, y| {
+        let [r, g, b, a] = src.get_pixel(x, y).0;
+        let mix = |c: u8| ((u16::from(c) * u16::from(a) + 255 * (255 - u16::from(a))) / 255) as u8;
+        image::Rgb([mix(r), mix(g), mix(b)])
+    })
 }
 
 #[cfg(test)]
@@ -92,8 +109,17 @@ mod tests {
     }
 
     #[test]
+    fn refuses_a_small_file_that_declares_an_enormous_picture() {
+        // A 1 x 1 GIF frame on a 12000 x 12000 canvas: a few bytes that would decode into hundreds of megabytes.
+        let mut gif = b"GIF89a".to_vec();
+        gif.extend([0xe0, 0x2e, 0xe0, 0x2e, 0x80, 0, 0, 0, 0, 0, 255, 255, 255]);
+        gif.extend([0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 2, 0x44, 1, 0, 0x3b]);
+        assert_eq!(prepare(Lang::En, gif), Err("This picture cannot be used. Choose another one, such as a JPG or PNG.".into()));
+    }
+
+    #[test]
     fn refuses_what_is_not_a_picture_with_the_web_messages() {
-        assert_eq!(prepare(Lang::En, b"<script>.jpg".to_vec()), Err("The photo must be a JPEG, PNG or WebP image.".into()));
+        assert_eq!(prepare(Lang::En, b"<script>.jpg".to_vec()), Err("This picture cannot be used. Choose another one, such as a JPG or PNG.".into()));
         assert_eq!(prepare(Lang::Id, Vec::new()), Err("Pilih file foto.".into()));
     }
 }

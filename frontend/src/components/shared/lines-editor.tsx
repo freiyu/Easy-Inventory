@@ -67,7 +67,7 @@ export function LinesEditor({
   const taken = (key: number) => new Set(lines.filter((l) => l.key !== key && !l.isNew).map((l) => l.itemId));
   /** A scanned item takes the first empty line, or a new one. */
   const addScanned = (found: LookupDto) => {
-    if (found.status !== "Active") return void toast.error(t.scan.inactive);
+    if (found.status !== "Active") return void toast.error(t.stock.itemUnavailable(found.name));
     const itemId = String(found.id);
     if (lines.some((l) => l.itemId === itemId)) return void toast.info(t.scan.already(found.name));
     const empty = lines.find((l) => !l.itemId);

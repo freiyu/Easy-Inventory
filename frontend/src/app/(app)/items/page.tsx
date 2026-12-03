@@ -150,7 +150,7 @@ export default function ItemsPage() {
         description={isAdmin ? t.items.descAdmin : t.items.descStaff}
         actions={(
           <>
-            <ScanButton />
+            <ScanButton className="hidden lg:inline-flex" />
             {isAdmin && <>
             <Link href="/items/import" className={buttonVariants({ variant: "outline" })}><Upload aria-hidden="true" />{t.itemImport.button}</Link>
             <Link href="/items/new" className={buttonVariants()}><PlusLabel text={t.items.add} /></Link>

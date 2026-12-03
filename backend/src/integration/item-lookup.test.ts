@@ -31,15 +31,21 @@ describe("item lookup by code", () => {
     for (const typed of [code, ` ${code.toLowerCase()} `]) {
       const r = await find(admin, typed);
       expect(r.status).toBe(200);
-      expect(r.body.data).toMatchObject({ id: projector, name: "Proyektor", code, currentStock: 4, reserved: 1, availableForLoan: 3, status: "Active" });
+      expect(r.body.data).toMatchObject({ id: projector, name: "Proyektor", code, currentStock: 4, reserved: 1, availableForLoan: 3, lendable: true, status: "Active" });
     }
   });
 
   it("gives Staff only what identifies the item and whether it is available", async () => {
     const r = await find(staff, code);
     expect(r.status).toBe(200);
-    expect(Object.keys(r.body.data).sort()).toEqual(["categoryName", "id", "name", "photoVersion", "status", "stockStatus", "subcategoryName", "unit"]);
+    expect(Object.keys(r.body.data).sort()).toEqual(["categoryName", "id", "lendable", "name", "photoVersion", "status", "stockStatus", "subcategoryName", "unit"]);
     expect(JSON.stringify(r.body)).not.toContain(code);
+  });
+
+  it("says nothing can be borrowed when all stock is reserved, without sending a number", async () => {
+    await prisma.item.update({ where: { id: projector }, data: { currentStock: 1 } }); // the one unit is reserved
+    for (const who of [admin, staff]) expect((await find(who, code)).body.data.lendable).toBe(false);
+    await prisma.item.update({ where: { id: projector }, data: { currentStock: 4 } });
   });
 
   it("hides an inactive item from Staff but not from Admin", async () => {

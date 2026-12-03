@@ -1,7 +1,7 @@
 "use client";
 // Scan an item's QR label from a photo or a typed code (REQUIREMENT 5.4). The photo is read here and never sent.
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ScanLine } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -43,12 +43,20 @@ function ScanDialog({ onClose, onFound }: { onClose: () => void; onFound?: (item
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem>(null);
   const file = useRef<HTMLInputElement>(null);
+  // Reading and looking up take a moment; a dialog closed meanwhile must not still add a line.
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => { alive.current = false; };
+  }, []);
 
   const find = async (value: string) => {
     setBusy(true);
     const r = await api.items.lookup(value);
+    if (!alive.current) return;
     setBusy(false);
-    if (!r.success) return setProblem(r.status === 404 ? "unknown" : { message: r.error.message });
+    // A refused value (an address from some other QR, say) is simply not one of our codes.
+    if (!r.success) return setProblem(r.status === 404 || r.error.code === "VALIDATION_ERROR" ? "unknown" : { message: r.error.message });
     setProblem(null);
     if (!onFound) return setItem(r.data);
     onFound(r.data);
@@ -62,6 +70,7 @@ function ScanDialog({ onClose, onFound }: { onClose: () => void; onFound?: (item
     setProblem(null);
     setBusy(true);
     const found = await readQrFromFile(photo).catch(() => undefined);
+    if (!alive.current) return;
     setBusy(false);
     if (found) await find(found);
     else setProblem(found === null ? "unreadable" : "unopenable");
@@ -84,7 +93,7 @@ function ScanDialog({ onClose, onFound }: { onClose: () => void; onFound?: (item
               <DialogDescription>{t.scan.help}</DialogDescription>
             </DialogHeader>
             {message && <InlineAlert tone={problem === "unknown" ? "warning" : "danger"} role="alert">{message}</InlineAlert>}
-            <p role="status" className="empty:hidden">{busy ? t.scan.reading : ""}</p>
+            <p role="status" className="empty:sr-only">{busy ? t.scan.reading : ""}</p>
             <input ref={file} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={read} />
             <Button type="button" disabled={busy} onClick={() => file.current?.click()}>
               <span className="sm:hidden">{t.scan.take}</span>
@@ -95,8 +104,8 @@ function ScanDialog({ onClose, onFound }: { onClose: () => void; onFound?: (item
               <Field label={t.scan.typeLabel}>
                 {(p) => (
                   <span className="flex gap-2">
-                    <Input {...p} autoCapitalize="characters" autoComplete="off" placeholder={t.scan.codePlaceholder} value={code} onChange={(e) => setCode(e.target.value)} />
-                    <Button type="submit" variant="outline" disabled={busy}>{t.scan.find}</Button>
+                    <Input {...p} autoCapitalize="characters" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} />
+                    <Button type="submit" variant="outline" disabled={busy || !code.trim()}>{t.scan.find}</Button>
                   </span>
                 )}
               </Field>
@@ -113,7 +122,7 @@ function ScanDialog({ onClose, onFound }: { onClose: () => void; onFound?: (item
 
 function Result({ item, isAdmin, onClose, onAgain }: { item: LookupDto; isAdmin: boolean; onClose: () => void; onAgain: () => void }) {
   const active = item.status === "Active";
-  const lendable = isAdmin ? (item.availableForLoan ?? 0) > 0 : item.stockStatus !== "Out";
+  const { lendable } = item;
   const link = (href: string, label: string, primary?: boolean) => (
     <Link href={href} onClick={onClose} className={buttonVariants({ variant: primary ? "default" : "outline" })}>{label}</Link>
   );
@@ -122,7 +131,7 @@ function Result({ item, isAdmin, onClose, onAgain }: { item: LookupDto; isAdmin:
   return (
     <>
       <DialogHeader>
-        <span className="flex flex-wrap items-center justify-between gap-2">
+        <span className="flex flex-wrap items-center gap-2 pr-10">
           <DialogTitle>{item.name}</DialogTitle>
           <StockBadge status={item.stockStatus} role={isAdmin ? "Admin" : "Staff"} />
         </span>
@@ -143,13 +152,12 @@ function Result({ item, isAdmin, onClose, onAgain }: { item: LookupDto; isAdmin:
       {!active && <InlineAlert tone="warning" role="note">{t.scan.inactive}</InlineAlert>}
       {active && !lendable && <p className="text-(length:--text-label)">{t.scan.notAvailable}</p>}
       <div className="flex flex-col gap-2">
-        {link(`/items/view?id=${item.id}`, t.scan.openItem)}
-        {active && isAdmin && (item.currentStock ?? 0) > 0 && link(`/stock/out?item=${item.id}`, t.scan.outgoing)}
         {active && lendable && link(`/loans/new?item=${item.id}`, isAdmin ? t.scan.loan : t.scan.requestLoan, true)}
+        {active && isAdmin && (item.currentStock ?? 0) > 0 && link(`/stock/out?item=${item.id}`, t.scan.outgoing)}
+        {link(`/items/view?id=${item.id}`, t.scan.openItem)}
       </div>
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onAgain}>{t.scan.again}</Button>
-        <Button type="button" variant="outline" onClick={onClose}>{t.common.close}</Button>
       </DialogFooter>
     </>
   );

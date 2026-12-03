@@ -71,6 +71,7 @@ const group = (path: "/categories" | "/subcategories") => ({
   setStatus: (id: number, kind: "deactivate" | "activate") => post<null>(`${path}/${id}/${kind}`),
 });
 export type LookupDto = Pick<ItemDto, "id" | "name" | "categoryName" | "subcategoryName" | "unit" | "status" | "stockStatus" | "photoVersion">
+  & { lendable: boolean }
   & Partial<{ code: string; currentStock: number; reserved: number; availableForLoan: number }>;
 
 export const categories = group("/categories");

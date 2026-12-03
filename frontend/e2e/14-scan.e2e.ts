@@ -24,7 +24,7 @@ test("a photo of an EZI label opens the item's actions, without any outside requ
   await expect(dialog.getByText(/No QR code was found/)).toBeVisible();
   await dialog.locator("input[type=file]").setInputFiles(label);
   await expect(dialog.getByRole("heading", { name: "Kursi Lipat Uji" })).toBeVisible();
-  await expect(dialog.getByText("In stock")).toBeVisible();
+  await expect(dialog.getByText("Current stock")).toBeVisible();
   await expect(dialog.getByRole("link", { name: "Outgoing stock" })).toBeVisible();
 
   await dialog.getByRole("button", { name: "Scan another" }).click();
@@ -44,7 +44,7 @@ test("Staff see availability only and can start a loan request", async ({ browse
   await dialog.getByRole("textbox", { name: "Or type the code on the label" }).fill(code);
   await dialog.getByRole("button", { name: "Find" }).click();
   await expect(dialog.getByRole("heading", { name: "Kursi Lipat Uji" })).toBeVisible();
-  await expect(dialog.getByText("In stock")).toHaveCount(0);
+  await expect(dialog.getByText("Current stock")).toHaveCount(0);
   await expect(dialog.getByRole("link", { name: "Outgoing stock" })).toHaveCount(0);
   await dialog.getByRole("link", { name: "Request a loan" }).click();
   await expect(staff).toHaveURL(/\/loans\/new\?item=\d+/);
@@ -88,4 +88,17 @@ test("scanning fills the loan form from the sheet, adds a line in outgoing stock
   await expect(admin.getByRole("textbox", { name: "Counted: Kursi Lipat Uji" })).toBeFocused();
   await admin.getByRole("button", { name: "Cancel count" }).click();
   await admin.getByRole("alertdialog").getByRole("button", { name: "Cancel count" }).click();
+});
+
+test("on a phone, a form has only its own Scan button", async ({ browser }) => {
+  const admin = await (await browser.newContext({ storageState: ADMIN_STATE, viewport: { width: 390, height: 844 } })).newPage();
+  await admin.goto("/items");
+  await expect(admin.getByRole("button", { name: "Scan", exact: true })).toHaveCount(1); // the top bar's
+  for (const form of ["/stock/out", "/loans/new"]) {
+    await admin.goto(form);
+    await expect(admin.getByRole("button", { name: "Scan", exact: true })).toHaveCount(1); // the form's
+    await expect(admin.getByRole("button", { name: "Add another item" })).toBeVisible();
+  }
+  await admin.goto("/purchases/new");
+  await expect(admin.getByRole("button", { name: "Scan", exact: true })).toHaveCount(0);
 });
