@@ -49,3 +49,43 @@ test("Staff see availability only and can start a loan request", async ({ browse
   await dialog.getByRole("link", { name: "Request a loan" }).click();
   await expect(staff).toHaveURL(/\/loans\/new\?item=\d+/);
 });
+
+test("scanning fills the loan form from the sheet, adds a line in outgoing stock and finds the row in a count", async ({ browser }) => {
+  const admin = await as(browser, ADMIN_STATE);
+  await admin.goto("/items");
+  await admin.getByRole("link", { name: "Kursi Lipat Uji" }).first().click();
+  const download = admin.waitForEvent("download");
+  await admin.getByRole("button", { name: "Download PNG: Kursi Lipat Uji" }).click();
+  const label = await (await download).path();
+  const scan = async () => {
+    await admin.getByRole("button", { name: "Scan", exact: true }).first().click();
+    await admin.getByRole("dialog").locator("input[type=file]").setInputFiles(label);
+  };
+  const itemBox = admin.getByRole("combobox", { name: "Item", exact: true });
+  const qty = admin.getByRole("textbox", { name: "Quantity", exact: true });
+
+  await admin.goto("/items");
+  await scan();
+  await admin.getByRole("dialog").getByRole("link", { name: "New loan" }).click();
+  await expect(itemBox).toHaveValue(/Kursi Lipat Uji/);
+  await expect(qty).toHaveValue("1");
+
+  await admin.goto("/stock/out");
+  await scan();
+  await expect(admin.getByText("Added: Kursi Lipat Uji")).toBeVisible();
+  await expect(admin.getByRole("dialog")).toBeHidden();
+  await expect(itemBox).toHaveCount(1); // the empty first line was used
+  await expect(itemBox).toHaveValue(/Kursi Lipat Uji/);
+  await scan();
+  await expect(admin.getByText("Kursi Lipat Uji is already on the list.")).toBeVisible();
+  await expect(itemBox).toHaveCount(1);
+
+  await admin.goto("/stock-count");
+  await admin.getByRole("button", { name: "New count" }).first().click();
+  await admin.getByRole("dialog").getByRole("button", { name: "Start count" }).click();
+  await expect(admin).toHaveURL(/\/stock-count\/view\?id=\d+/);
+  await scan();
+  await expect(admin.getByRole("textbox", { name: "Counted: Kursi Lipat Uji" })).toBeFocused();
+  await admin.getByRole("button", { name: "Cancel count" }).click();
+  await admin.getByRole("alertdialog").getByRole("button", { name: "Cancel count" }).click();
+});

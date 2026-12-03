@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { Check, Plus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ScanButton } from "@/components/scan/scan";
 import { Field } from "@/components/shared/form-field";
 import { ItemPicker } from "@/components/shared/item-picker";
 import { SelectField } from "@/components/shared/select-field";
@@ -12,7 +14,7 @@ import { formatIDR } from "@/lib/format";
 import type { FieldErrors } from "@/lib/schemas";
 import { t } from "@/lib/strings";
 import { cn } from "@/lib/utils";
-import type { CategoryOption, ItemDto } from "@/lib/api/master";
+import type { CategoryOption, ItemDto, LookupDto } from "@/lib/api/master";
 
 export interface LineDraft {
   key: number;
@@ -33,6 +35,9 @@ export interface LineDraft {
 
 let counter = 0;
 export const newLine = (): LineDraft => ({ key: ++counter, itemId: "", quantity: "", unitPrice: "", isNew: false, name: "", categoryId: "", subcategoryId: "", unit: "" });
+
+/** A form's first line when it was opened for one item (from a scan). */
+export const firstLine = (itemId: number | null): LineDraft => (itemId ? { ...newLine(), itemId: String(itemId), quantity: "1" } : newLine());
 
 export const parseInt0 = (v: string) => (/^\d+$/.test(v.trim()) ? Number(v) : 0);
 
@@ -60,6 +65,16 @@ export function LinesEditor({
   const update = (key: number, patch: Partial<LineDraft>) =>
     onChange(lines.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const taken = (key: number) => new Set(lines.filter((l) => l.key !== key && !l.isNew).map((l) => l.itemId));
+  /** A scanned item takes the first empty line, or a new one. */
+  const addScanned = (found: LookupDto) => {
+    if (found.status !== "Active") return void toast.error(t.scan.inactive);
+    const itemId = String(found.id);
+    if (lines.some((l) => l.itemId === itemId)) return void toast.info(t.scan.already(found.name));
+    const empty = lines.find((l) => !l.itemId);
+    if (empty) update(empty.key, { itemId, quantity: empty.quantity || "1" });
+    else onChange([...lines, firstLine(found.id)]);
+    toast.success(t.scan.added(found.name));
+  };
 
   return (
     <div className="flex flex-col gap-3">
@@ -167,10 +182,13 @@ export function LinesEditor({
           </div>
         );
       })}
-      <Button type="button" variant="outline" className="self-start" onClick={() => onChange([...lines, newLine()])}>
-        <Plus className="size-4" aria-hidden="true" />
-        {addLabel.replace(/^\+\s*/, "")}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        {(mode === "out" || mode === "loan") && <ScanButton onFound={addScanned} />}
+        <Button type="button" variant="outline" onClick={() => onChange([...lines, newLine()])}>
+          <Plus className="size-4" aria-hidden="true" />
+          {addLabel.replace(/^\+\s*/, "")}
+        </Button>
+      </div>
     </div>
   );
 }

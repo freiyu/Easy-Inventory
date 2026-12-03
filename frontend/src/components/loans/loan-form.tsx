@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/shared/form-field";
 import { InlineAlert } from "@/components/shared/inline-alert";
-import { LinesEditor, newLine, type LineDraft } from "@/components/shared/lines-editor";
+import { LinesEditor, firstLine, newLine, type LineDraft } from "@/components/shared/lines-editor";
 import { SelectField } from "@/components/shared/select-field";
 import { daysFromToday, today } from "@/lib/format";
 import { api, useCurrentUser, useGet, useRequestId } from "@/lib/api";
@@ -17,7 +17,7 @@ import type { LoanDto } from "@/lib/api/loans";
 import { loanSchema, serverErrors, validate, type FieldErrors } from "@/lib/schemas";
 import { t } from "@/lib/strings";
 
-export function LoanForm({ loan }: { loan?: LoanDto }) {
+export function LoanForm({ loan, itemId = null }: { loan?: LoanDto; itemId?: number | null }) {
   const router = useRouter();
   const user = useCurrentUser()!;
   const isAdmin = user.role === "Admin";
@@ -30,7 +30,7 @@ export function LoanForm({ loan }: { loan?: LoanDto }) {
   const [purpose, setPurpose] = useState(loan?.purpose ?? "");
   const [notes, setNotes] = useState(loan?.notes ?? "");
   const [lines, setLines] = useState<LineDraft[]>(() =>
-    loan ? loan.lines.map((l) => ({ ...newLine(), itemId: String(l.itemId), itemName: l.itemName, quantity: String(l.quantity) })) : [newLine()]);
+    loan ? loan.lines.map((l) => ({ ...newLine(), itemId: String(l.itemId), itemName: l.itemName, quantity: String(l.quantity) })) : [firstLine(itemId)]);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [pending, setPending] = useState<"draft" | "submit" | null>(null);
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,9 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/shared/form-field";
 import { InlineAlert } from "@/components/shared/inline-alert";
-import { LinesEditor, newLine, type LineDraft } from "@/components/shared/lines-editor";
+import { LinesEditor, firstLine, type LineDraft } from "@/components/shared/lines-editor";
+import { TableSkeleton } from "@/components/shared/states";
+import { useQueryId } from "@/hooks/use-query-id";
 import { PageHeader } from "@/components/shared/page-header";
 import { today } from "@/lib/format";
 import { api, useRequestId } from "@/lib/api";
@@ -17,12 +19,17 @@ import { outgoingSchema, serverErrors, validate, type FieldErrors } from "@/lib/
 import { t } from "@/lib/strings";
 
 export default function OutgoingStockPage() {
+  return <Suspense fallback={<TableSkeleton />}><OutgoingStockForm /></Suspense>;
+}
+
+function OutgoingStockForm() {
+  const scanned = useQueryId("item");
   const router = useRouter();
   const requestId = useRequestId();
   const [date, setDate] = useState(today);
   const [destination, setDestination] = useState("");
   const [notes, setNotes] = useState("");
-  const [lines, setLines] = useState<LineDraft[]>(() => [newLine()]);
+  const [lines, setLines] = useState<LineDraft[]>(() => [firstLine(scanned)]);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [pending, setPending] = useState(false);
 

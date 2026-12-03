@@ -743,6 +743,8 @@ export const id: Strings = {
     notAvailable: "Saat ini tidak ada yang bisa dipinjam.",
     inactive: "Barang ini sudah nonaktif. Tidak bisa dikeluarkan atau dipinjamkan.",
     added: (name: string) => `Ditambahkan: ${name}`,
+    already: (name: string) => `${name} sudah ada di daftar.`,
+    notInCount: (name: string) => `${name} tidak termasuk dalam opname ini.`,
   },
 
   loans: {

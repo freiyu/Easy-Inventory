@@ -742,6 +742,8 @@ export const en = {
     notAvailable: "Nothing is free to borrow right now.",
     inactive: "This item is no longer active. It cannot be taken out or lent.",
     added: (name: string) => `Added: ${name}`,
+    already: (name: string) => `${name} is already on the list.`,
+    notInCount: (name: string) => `${name} is not part of this count.`,
   },
 
   loans: {

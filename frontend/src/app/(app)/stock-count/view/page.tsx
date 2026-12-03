@@ -1,12 +1,13 @@
 "use client";
 
-import { Suspense, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ScanButton } from "@/components/scan/scan";
 import { CountBadge, scopeText } from "@/components/shared/count-badge";
 import { ConfirmDialog } from "@/components/shared/dialogs";
 import { DownloadButton } from "@/components/shared/download-button";
@@ -164,6 +165,13 @@ function Counting({ count, drafts }: { count: CountDto; drafts: Drafts }) {
   const [search, setSearch] = useState("");
   const [show, setShow] = useState<Show>("all");
   const list = useRef<HTMLUListElement>(null);
+  const [scanned, setScanned] = useState<number | null>(null);
+  // After a scan the item's field gets the cursor, once the dialog has given the focus back.
+  useEffect(() => {
+    if (scanned === null) return;
+    const timer = setTimeout(() => { document.getElementById(`count-${scanned}`)?.focus(); setScanned(null); }, 250);
+    return () => clearTimeout(timer);
+  }, [scanned]);
   const { totals } = count;
   const needle = search.trim().toLowerCase();
   const lines = count.lines.filter((l) =>
@@ -189,6 +197,13 @@ function Counting({ count, drafts }: { count: CountDto; drafts: Drafts }) {
       </Card>
       <FilterBar dirty={!!search} onClear={() => setSearch("")}>
         <SearchBox value={search} onChange={setSearch} placeholder={t.stockCount.search} />
+        <ScanButton onFound={(found) => {
+          const line = count.lines.find((l) => l.itemId === found.id);
+          if (!line) return void toast.error(t.scan.notInCount(found.name));
+          setSearch(line.code);
+          setShow("all");
+          setScanned(line.itemId);
+        }} />
         <SegmentedControl label={t.stockCount.show} value={show} onChange={(v) => setShow(v as Show)}
           chips={[{ value: "all", label: t.stockCount.showAll, count: totals.items }, { value: "open", label: t.stockCount.notCounted, count: totals.notCounted }, { value: "done", label: t.stockCount.showDone, count: totals.counted }]} />
       </FilterBar>
@@ -223,6 +238,7 @@ function CountRow({ line, drafts, next }: { line: CountLineDto; drafts: Drafts; 
       </span>
       <span className="justify-self-end sm:order-3"><Difference line={line} /></span>
       <Input
+        id={`count-${line.itemId}`}
         className="w-28"
         inputMode="numeric"
         aria-label={t.stockCount.countedFor(line.name)}
