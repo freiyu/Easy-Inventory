@@ -64,6 +64,14 @@ async function scopeOf(c: Ctx, input: CountInput): Promise<{ where: Prisma.ItemW
     if (!input.location) throw bad("location", t.validation.selectLocation);
     return { where: { location: input.location }, label: input.location };
   }
+  if (input.scope === "items") {
+    const ids = [...new Set(input.itemIds ?? [])];
+    if (ids.length === 0) throw bad("itemIds", t.validation.selectItems);
+    const picked = await c.tx.item.findMany({ where: { id: { in: ids }, status: "Active" }, select: { name: true }, orderBy: { name: "asc" } });
+    if (picked.length !== ids.length) throw bad("itemIds", e.countItemsGone);
+    const names = picked.map((i) => i.name).join(", ");
+    return { where: { id: { in: ids } }, label: names.length > 200 ? `${names.slice(0, 197)}...` : names };
+  }
   return { where: {}, label: "" };
 }
 

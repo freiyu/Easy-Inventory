@@ -3,8 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { X } from "lucide-react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { ItemPicker } from "@/components/shared/item-picker";
 import { Card } from "@/components/ui/card";
 import { CountBadge, scopeText } from "@/components/shared/count-badge";
 import { DataTable, type Column } from "@/components/shared/data-table";
@@ -16,7 +18,7 @@ import { SelectField, type Option } from "@/components/shared/select-field";
 import { EmptyState, LoadGate } from "@/components/shared/states";
 import { api, tableProps, useGet, useListParams } from "@/lib/api";
 import type { CountHead, CountScope } from "@/lib/api/counts";
-import type { CategoryOption } from "@/lib/api/master";
+import type { CategoryOption, ItemDto } from "@/lib/api/master";
 import { formatDate } from "@/lib/format";
 import { serverErrors, type FieldErrors } from "@/lib/schemas";
 import { t } from "@/lib/strings";
@@ -84,12 +86,13 @@ function NewCountDialog({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const [scope, setScope] = useState<CountScope>("all");
   const [value, setValue] = useState("");
+  const [chosen, setChosen] = useState<ItemDto[]>([]);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [pending, setPending] = useState(false);
   const categories = useGet<CategoryOption[]>(scope === "category" ? "/categories" : null, { status: "Active", pageSize: 500, sort: "name:asc" });
   const types = useGet<CategoryOption[]>(scope === "subcategory" ? "/subcategories" : null, { status: "Active", pageSize: 500, sort: "name:asc" });
   const places = useGet<string[]>(scope === "location" ? "/items/locations" : null);
-  const target = scope === "all" ? null : {
+  const target = scope === "all" || scope === "items" ? null : {
     category: { field: "categoryId", label: t.fields.category, options: byId(categories.data) },
     subcategory: { field: "subcategoryId", label: t.fields.subcategory, options: byId(types.data) },
     location: { field: "location", label: t.fields.location, options: (places.data ?? []).map((p) => ({ value: p, label: p })) },
@@ -102,6 +105,7 @@ function NewCountDialog({ onClose }: { onClose: () => void }) {
       categoryId: scope === "category" && value ? Number(value) : undefined,
       subcategoryId: scope === "subcategory" && value ? Number(value) : undefined,
       location: scope === "location" ? value : undefined,
+      itemIds: scope === "items" ? chosen.map((i) => i.id) : undefined,
     });
     setPending(false);
     if (!r.success) return setErrors(serverErrors(r.error));
@@ -114,9 +118,33 @@ function NewCountDialog({ onClose }: { onClose: () => void }) {
       <Field label={t.stockCount.scope} required>
         {(p) => (
           <SelectField {...p} value={scope} onChange={(v) => { setScope(v as CountScope); setValue(""); setErrors({}); }}
-            options={(["all", "category", "subcategory", "location"] as const).map((k) => ({ value: k, label: t.stockCount.scopeChoice[k] }))} />
+            options={(["all", "category", "subcategory", "location", "items"] as const).map((k) => ({ value: k, label: t.stockCount.scopeChoice[k] }))} />
         )}
       </Field>
+      {scope === "items" && (
+        <>
+          <Field label={t.stockCount.addItem} required error={errors.itemIds} hint={chosen.length ? t.stockCount.chosen(chosen.length) : undefined}>
+            {/* The key empties the search box after each pick. */}
+            {(p) => <ItemPicker key={chosen.length} {...p} value="" exclude={new Set(chosen.map((i) => String(i.id)))}
+              onChange={(x) => { if (x) { setChosen((all) => [...all, x]); setErrors({}); } }} />}
+          </Field>
+          {chosen.length > 0 && (
+            <ul className="flex max-h-52 flex-col divide-y overflow-y-auto rounded-xl border">
+              {chosen.map((i) => (
+                <li key={i.id} className="flex items-center justify-between gap-2 py-1 pr-1 pl-3.5">
+                  <span className="min-w-0 break-words">
+                    {i.name}
+                    <span className="block font-mono text-(length:--text-meta) text-muted-foreground">{i.code}</span>
+                  </span>
+                  <Button type="button" variant="ghost" size="icon" aria-label={t.stockCount.removeItem(i.name)} onClick={() => setChosen((all) => all.filter((x) => x.id !== i.id))}>
+                    <X className="size-4" aria-hidden="true" />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
       {target && (
         <Field label={target.label} required error={errors[target.field]}>
           {(p) => <SelectField {...p} value={value} onChange={setValue} options={target.options} placeholder={t.stockCount.selectOne} />}

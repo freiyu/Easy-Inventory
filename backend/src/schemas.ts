@@ -97,10 +97,11 @@ function build(t: Strings) {
   });
   const reasonSchema = z.object({ reason: text(f.reason, 2000) });
   const countSchema = z.object({
-    scope: z.enum(["all", "category", "subcategory", "location"]),
+    scope: z.enum(["all", "category", "subcategory", "location", "items"]),
     categoryId: id(v.selectCategory).optional(),
     subcategoryId: id(v.selectSubcategory).optional(),
     location: optText(f.location, 100),
+    itemIds: z.array(id(v.selectItem)).max(500, v.tooLarge(f.item)).optional(),
   });
   const countedSchema = z.object({ counted: whole(f.counted, 0).nullable() });
 

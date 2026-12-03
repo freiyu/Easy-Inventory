@@ -2,7 +2,7 @@
 import { clean, get, getFile, post, put } from "./client";
 import type { Query } from "./types";
 
-export type CountScope = "all" | "category" | "subcategory" | "location";
+export type CountScope = "all" | "category" | "subcategory" | "location" | "items";
 export type CountStatus = "Open" | "Approved" | "Cancelled";
 
 export interface CountLineDto {
@@ -41,6 +41,7 @@ export interface CountInput {
   categoryId?: number;
   subcategoryId?: number;
   location?: string;
+  itemIds?: number[];
 }
 
 export const counts = {

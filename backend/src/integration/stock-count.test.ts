@@ -151,3 +151,23 @@ describe("stock count", () => {
     expect(office.itemIds).toHaveLength(3);
   });
 });
+
+describe("stock count of chosen items", () => {
+  it("takes exactly the items picked, and labels the session with their names", async () => {
+    const c = await open({ scope: "items", itemIds: [kettle, paper, kettle] });
+    expect([c.scope, c.scopeLabel]).toEqual(["items", "Kettle, Paper"]);
+    expect(ids(c)).toEqual([paper, kettle].sort((a, b) => a - b));
+    await count(c.id, kettle, (await stockOf(kettle)) + 1);
+    expect((await admin.put(`/stock-counts/${c.id}/items/${pen}`, { counted: 1 })).status).toBe(404);
+  });
+
+  it("refuses no items, unknown items and inactive items", async () => {
+    await admin.ok("POST", `/items/${stapler}/deactivate`);
+    for (const itemIds of [undefined, [], [999999], [paper, stapler], ["1"]]) {
+      const r = await admin.post("/stock-counts", { scope: "items", itemIds });
+      expect(r.body.error?.code, JSON.stringify(itemIds)).toBe("VALIDATION_ERROR");
+    }
+    expect(await prisma.stockCount.count({ where: { status: "Open" } })).toBe(0);
+    await admin.ok("POST", `/items/${stapler}/activate`);
+  });
+});

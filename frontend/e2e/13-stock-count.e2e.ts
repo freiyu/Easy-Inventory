@@ -76,3 +76,23 @@ test("a cancelled count changes nothing, and Staff cannot open the page", async 
   await expect(staff.getByRole("link", { name: "Stock count" })).toHaveCount(0);
   await expect(staff.getByRole("button", { name: "New count" })).toHaveCount(0);
 });
+
+test("a count of chosen items only holds those items", async ({ browser }) => {
+  const admin = await as(browser, ADMIN_STATE);
+  await admin.goto("/stock-count");
+  await admin.getByRole("button", { name: "New count" }).first().click();
+  const dialog = admin.getByRole("dialog");
+  await choose(admin, "Scope", "Chosen items", dialog);
+  await dialog.getByRole("button", { name: "Start count" }).click();
+  await expect(dialog.getByText("Choose at least one item.").first()).toBeVisible();
+  for (const name of ["Kursi Lipat Uji", "Speaker Uji"]) {
+    await dialog.getByRole("combobox", { name: "Add item" }).fill(name.slice(0, 6));
+    await admin.getByRole("option", { name: new RegExp(name) }).click();
+  }
+  await expect(dialog.getByRole("listitem")).toHaveCount(2);
+  await dialog.getByRole("button", { name: "Start count" }).click();
+  await expect(admin).toHaveURL(/\/stock-count\/view\?id=\d+/);
+  await expect(admin.getByRole("textbox", { name: /^Counted: / })).toHaveCount(2);
+  await admin.getByRole("button", { name: "Cancel count" }).click();
+  await admin.getByRole("alertdialog").getByRole("button", { name: "Cancel count" }).click();
+});

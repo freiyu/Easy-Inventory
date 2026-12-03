@@ -110,6 +110,7 @@ export const en = {
     returnTooMany: (n: number) => `Good, damaged and lost together exceed the ${n} still out.`,
     returnNothing: "Enter at least one returned unit.",
     selectLocation: "Select a storage location.",
+    selectItems: "Choose at least one item.",
     atLeastOneLine: "Add at least one item.",
     differenceZero: "Physical stock equals system stock. There is nothing to adjust.",
     tooLong: (label: string, max: number) => `${label} must be ${max} characters or fewer.`,
@@ -261,6 +262,7 @@ export const en = {
     countClosed: "This stock count is already closed.",
     countEmpty: "No active items match this scope.",
     countNothing: "Count at least one item before approving.",
+    countItemsGone: "Some chosen items are no longer active. Remove them and try again.",
     countBlocked: (negative: string, inactive: string) =>
       ["Nothing was changed.", negative && `Stock would drop below zero: ${negative}.`, inactive && `No longer active: ${inactive}.`, "Count them again or clear them, then approve."].filter(Boolean).join(" "),
   },
@@ -665,9 +667,9 @@ export const en = {
     newTitle: "New stock count",
     newDesc: "Choose what to count. Only one count can be open at a time.",
     scope: "Scope",
-    scopeChoice: { all: "All active items", category: "One category", subcategory: "One subcategory", location: "One storage location" },
+    scopeChoice: { all: "All active items", category: "One category", subcategory: "One subcategory", location: "One storage location", items: "Chosen items" },
     scopeAll: "All active items",
-    scopeKind: { category: "Category", subcategory: "Subcategory", location: "Storage location" },
+    scopeKind: { category: "Category", subcategory: "Subcategory", location: "Storage location", items: "Chosen items" },
     selectOne: "Select",
     start: "Start count",
     started: "Stock count started.",
@@ -717,6 +719,9 @@ export const en = {
     empty: { differences: "No differences so far.", matching: "Nothing matches yet.", notCounted: "Every item was counted." },
     unsaved: (names: string) => `Not saved yet: ${names}`,
     finishFirst: "Finish or cancel this count before starting another.",
+    addItem: "Add item",
+    removeItem: (name: string) => `Remove ${name}`,
+    chosen: (n: number) => `${n} ${n === 1 ? "item" : "items"} chosen`,
   },
 
   scan: {
