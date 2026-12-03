@@ -26,6 +26,14 @@ export function loanDisplayStatus(status: LoanStatus, expectedReturnDate: string
 export const daysOverdue = (status: LoanStatus, expectedReturnDate: string, today: string) =>
   status === "Borrowed" ? Math.max(0, dayDiff(expectedReturnDate, today)) : 0;
 
+/** v1.3: a Borrowed loan due from today to this many days ahead is "due soon". Fixed: there is no Settings page. */
+export const DUE_SOON_DAYS = 3;
+export function dueInDays(status: LoanStatus, expectedReturnDate: string, today: string): number | null {
+  if (status !== "Borrowed") return null;
+  const days = dayDiff(today, expectedReturnDate);
+  return days >= 0 && days <= DUE_SOON_DAYS ? days : null;
+}
+
 /** BR-20: a return is not before the loan date; a loan issued early can be returned from its issue day. */
 export function returnFloor(loanDate: string, issuedOn: string | null): string {
   return issuedOn && issuedOn < loanDate ? issuedOn : loanDate;

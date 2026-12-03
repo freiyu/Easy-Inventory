@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseCsv, UNCLOSED_QUOTE } from "./csv";
 import {
-  availableForLoan, daysOverdue, formatSequence, itemCode, loanActions, loanDisplayStatus, monthsBetween, purchaseActions, returnFloor,
+  availableForLoan, daysOverdue, dueInDays, formatSequence, itemCode, loanActions, loanDisplayStatus, monthsBetween, purchaseActions, returnFloor,
   safeCell, sequenceKey, stockStatus, suggestCode, totalsByItem,
 } from "./rules";
 
@@ -38,6 +38,14 @@ describe("loan display status and overdue (BR-12)", () => {
     expect(daysOverdue("Borrowed", "2026-10-20", "2026-10-25")).toBe(5);
     expect(daysOverdue("Borrowed", "2026-10-30", "2026-10-25")).toBe(0);
     expect(daysOverdue("Completed", "2026-10-20", "2026-10-25")).toBe(0);
+  });
+});
+
+describe("due soon (v1.3)", () => {
+  it("covers a Borrowed loan due today up to 3 days ahead, and nothing else", () => {
+    const due = (expected: string) => dueInDays("Borrowed", expected, "2026-12-30");
+    expect(["2026-12-29", "2026-12-30", "2027-01-02", "2027-01-03"].map(due)).toEqual([null, 0, 3, null]);
+    expect(dueInDays("Approved", "2026-12-30", "2026-12-30")).toBeNull();
   });
 });
 

@@ -25,6 +25,7 @@ export interface LoanDto extends Omit<Loan, "lines"> {
   /** Status with Overdue applied. */
   displayStatus: LoanDisplayStatus;
   daysOverdue: number;
+  dueInDays: number | null;
   /** Earliest allowed return date (BR-20). */
   returnFloor: string;
   /** "Item xQty, Item xQty" for lists. */

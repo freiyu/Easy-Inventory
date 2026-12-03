@@ -1,7 +1,7 @@
 // Loans (PRD 4.6, 6.2, BR-07 to BR-13, BR-19, BR-20, BR-24). Returns may be partial (BR-10, v1.3).
 // Who may do what is decided once, by loanActions (domain/rules.ts); every write checks it.
 import type { Prisma } from "../db";
-import { availableForLoan, daysOverdue, loanActions, loanDisplayStatus, returnFloor, totalsByItem, type LoanAction } from "../domain/rules";
+import { availableForLoan, daysOverdue, dueInDays, loanActions, loanDisplayStatus, returnFloor, totalsByItem, type LoanAction } from "../domain/rules";
 import { fail, forbidden, notFound } from "../http";
 import { filterId, filterValue, paged, searchRows, type Query } from "../list";
 import type { LoanInput, ReturnInput } from "../schemas";
@@ -51,7 +51,7 @@ function loanDto(c: Ctx, l: LoanRow, reserved: Map<number, number>) {
     returnedAt: ymdOrNull(l.returnedAt), receivedBy: l.receivedById, returnNotes: l.returnNotes,
     createdAt: iso(l.createdAt), updatedAt: iso(l.updatedAt),
     borrowerName: l.borrower.name, approvedByName: l.approvedBy?.name ?? "-", issuedByName: l.issuedBy?.name ?? "-", receivedByName: l.receivedBy?.name ?? "-",
-    displayStatus: loanDisplayStatus(status, expected, c.today), daysOverdue: daysOverdue(status, expected, c.today),
+    displayStatus: loanDisplayStatus(status, expected, c.today), daysOverdue: daysOverdue(status, expected, c.today), dueInDays: dueInDays(status, expected, c.today),
     returnFloor: returnFloor(ymd(l.loanDate), l.issuedAt ? localDay(l.issuedAt) : null),
     itemsSummary: lines.map((x) => `${x.itemName} x${x.quantity}`).join(", "),
     lines,

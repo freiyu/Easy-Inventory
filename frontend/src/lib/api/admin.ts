@@ -31,6 +31,9 @@ export interface LoanBrief {
   expectedReturnDate: string;
   status: LoanDisplayStatus;
   daysOverdue: number;
+  borrowerName: string;
+  /** 0 to 3 for a Borrowed loan due soon, otherwise null. */
+  dueInDays: number | null;
 }
 
 export interface AdminDashboard {
@@ -42,6 +45,7 @@ export interface AdminDashboard {
   loans: { pending: number; approved: number; borrowed: number; overdue: number; active: number };
   needsAttention: AttentionItem[];
   overdueLoans: LoanBrief[];
+  dueSoonLoans: LoanBrief[];
 }
 
 /** Staff see only their own loans and counts: no stock numbers and no money (PRD 3.2). */

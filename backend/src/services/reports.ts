@@ -1,6 +1,6 @@
 // Dashboard, expense summary, the three reports and the Excel exports (PRD 4.1, 4.7 to 4.9, 7.5).
 import XLSX from "xlsx";
-import { daysOverdue, loanDisplayStatus, monthsBetween, safeCell, stockStatus } from "../domain/rules";
+import { DUE_SOON_DAYS, daysOverdue, dueInDays, loanDisplayStatus, monthsBetween, safeCell, stockStatus } from "../domain/rules";
 import { fail } from "../http";
 import { ALL_ROWS, filterId, filterValue, paged, searchRows, type Query } from "../list";
 import { monthKey, t, type LoanStatus } from "../shared";
@@ -9,15 +9,15 @@ import { itemRows, listItems } from "./master";
 import { ledger } from "./stock";
 
 const STOCK_ORDER = { Out: 0, Low: 1, Safe: 2 };
-const briefInclude = { lines: { orderBy: { id: "asc" }, include: { item: { select: { name: true } } } } } as const;
-type BriefRow = { id: number; number: string; status: string; expectedReturnDate: Date; lines: { quantity: number; item: { name: string } }[] };
+const briefInclude = { borrower: { select: { name: true } }, lines: { orderBy: { id: "asc" }, include: { item: { select: { name: true } } } } } as const;
+type BriefRow = { id: number; number: string; borrower: { name: string }; status: string; expectedReturnDate: Date; lines: { quantity: number; item: { name: string } }[] };
 
 const loanBrief = (c: Ctx, l: BriefRow) => {
   const expected = ymd(l.expectedReturnDate);
   const status = l.status as LoanStatus;
   return {
-    id: l.id, number: l.number, summary: l.lines.map((x) => `${x.item.name} x${x.quantity}`).join(", "), expectedReturnDate: expected,
-    status: loanDisplayStatus(status, expected, c.today), daysOverdue: daysOverdue(status, expected, c.today),
+    id: l.id, number: l.number, borrowerName: l.borrower.name, summary: l.lines.map((x) => `${x.item.name} x${x.quantity}`).join(", "), expectedReturnDate: expected,
+    dueInDays: dueInDays(status, expected, c.today), status: loanDisplayStatus(status, expected, c.today), daysOverdue: daysOverdue(status, expected, c.today),
   };
 };
 
@@ -26,6 +26,7 @@ const loanBrief = (c: Ctx, l: BriefRow) => {
 export async function dashboardSummary(c: Ctx) {
   const today = toDate(c.today);
   const overdueWhere = { status: "Borrowed", expectedReturnDate: { lt: today } };
+  const dueSoonWhere = { status: "Borrowed", expectedReturnDate: { gte: today, lte: new Date(today.getTime() + DUE_SOON_DAYS * 86_400_000) } };
   if (!isAdmin(c)) {
     // Staff: own loans and how many items can be requested; no stock numbers, no money (PRD 3.2).
     const [mine, items, reserved] = await Promise.all([
@@ -36,16 +37,19 @@ export async function dashboardSummary(c: Ctx) {
     const active = mine.map((l) => loanBrief(c, l));
     const overdue = active.filter((l) => l.status === "Overdue");
     return {
+      // The Loans menu badge: overdue plus due soon, own loans only (v1.3).
+      badges: { items: 0, loans: overdue.length + active.filter((l) => l.dueInDays !== null).length, purchases: 0 },
       staff: {
         activeLoans: active, overdueCount: overdue.length, overdueFirst: overdue[0] ?? null,
         requestable: items.filter((i) => i.currentStock - (reserved.get(i.id) ?? 0) > 0).length, activeItems: items.length,
       },
     };
   }
-  const [items, statusCounts, overdueLoans, purchasesPending, loansPendingForMe] = await Promise.all([
+  const [items, statusCounts, overdueLoans, dueSoonLoans, purchasesPending, loansPendingForMe] = await Promise.all([
     c.tx.item.findMany({ where: { status: "Active" }, select: { id: true, name: true, currentStock: true, minimumStock: true, category: { select: { name: true } } } }),
     c.tx.loan.groupBy({ by: ["status"], where: { status: { in: ["Pending Approval", "Approved", "Borrowed"] } }, _count: true }),
     c.tx.loan.findMany({ where: overdueWhere, include: briefInclude, orderBy: { expectedReturnDate: "asc" } }),
+    c.tx.loan.findMany({ where: dueSoonWhere, include: briefInclude, orderBy: { expectedReturnDate: "asc" } }),
     c.tx.purchaseRequest.count({ where: { status: "Pending Approval", requesterId: { not: c.actor.id } } }),
     c.tx.loan.count({ where: { status: "Pending Approval", borrowerId: { not: c.actor.id } } }),
   ]);
@@ -55,7 +59,7 @@ export async function dashboardSummary(c: Ctx) {
   const loans = { pending: count("Pending Approval"), approved: count("Approved"), borrowed: count("Borrowed"), overdue: overdueLoans.length, active: 0 };
   loans.active = loans.pending + loans.approved + loans.borrowed;
   return {
-    badges: { items: stock.Low + stock.Out, loans: overdueLoans.length, purchases: purchasesPending },
+    badges: { items: stock.Low + stock.Out, loans: overdueLoans.length + dueSoonLoans.length, purchases: purchasesPending },
     admin: {
       pendingApprovals: loansPendingForMe + purchasesPending,
       stock, attention: stock.Low + stock.Out, loans,
@@ -65,6 +69,7 @@ export async function dashboardSummary(c: Ctx) {
         .slice(0, 6)
         .map((i) => ({ id: i.id, name: i.name, categoryName: i.category.name, currentStock: i.currentStock, minimumStock: i.minimumStock, stockStatus: stockStatus(i.currentStock, i.minimumStock) })),
       overdueLoans: overdueLoans.map((l) => loanBrief(c, l)),
+      dueSoonLoans: dueSoonLoans.map((l) => loanBrief(c, l)),
     },
   };
 }
@@ -113,7 +118,7 @@ export async function loansReport(c: Ctx, q: Query) {
   const from = filterValue(q, "from"), to = filterValue(q, "to");
   const loans = await c.tx.loan.findMany({
     where: from || to ? { loanDate: { gte: from ? toDate(from) : undefined, lte: to ? toDate(to) : undefined } } : {},
-    include: { borrower: { select: { name: true } }, returns: { select: { lines: true } }, ...briefInclude },
+    include: { returns: { select: { lines: true } }, ...briefInclude },
   });
   const total = (rows: { good: number; damaged: number; lost: number }[], k: "good" | "damaged" | "lost") => rows.reduce((n, x) => n + x[k], 0);
   let rows = loans.map((l) => ({
