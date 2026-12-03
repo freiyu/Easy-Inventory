@@ -137,9 +137,25 @@ pub fn format_date_time(value: &str) -> String {
     format!("{ld:02}/{lm:02}/{ly:04} {:02}:{:02}", in_day / 3600, in_day % 3600 / 60)
 }
 
+/// Width of a stock bar, 0 to 1: the minimum sits in the middle, so twice the minimum fills it (web `lib/stock-fill.ts`).
+pub fn stock_fill(stock: i64, minimum: i64) -> f32 {
+    if stock <= 0 {
+        0.0
+    } else if minimum <= 0 {
+        1.0
+    } else {
+        (stock as f32 / (2 * minimum) as f32).min(1.0)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stock_fill_puts_the_minimum_in_the_middle() {
+        assert_eq!([stock_fill(0, 10), stock_fill(10, 10), stock_fill(5, 0), stock_fill(99, 10), stock_fill(-1, 10)], [0.0, 0.5, 1.0, 1.0, 0.0]);
+    }
 
     #[test]
     fn groups_thousands_like_id_id() {

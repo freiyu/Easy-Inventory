@@ -20,7 +20,7 @@ use gpui_kit::*;
 use crate::load::Load;
 use crate::state::{color, state, t};
 use crate::stock::type_tone;
-use crate::widgets::{loan_tone, stock_tone, toast, Badge, Cell, Column, DataTable, Paging, StatePanel, ToastKind};
+use crate::widgets::{stock_tone, toast, Badge, Cell, Column, DataTable, Paging, StatePanel, ToastKind};
 
 /// Rows per page: the dense layout of the redesign (PRD_REDESIGN.md 10.2).
 const PAGE_SIZE: u32 = 8;
@@ -352,7 +352,7 @@ impl Render for ReportsPage {
             Load::Ready((rows, meta)) => {
                 let (columns, cells): (Vec<Column>, Vec<Vec<Cell>>) = match rows {
                     Rows::Stock(items) => (
-                        vec![Column::new(s.reports_col_code).width(140.), Column::new(s.reports_col_item), Column::new(s.reports_col_category).width(100.), Column::new(s.fields_subcategory).width(110.), Column::new(s.reports_col_unit).width(70.), Column::new(s.reports_col_stock).right().width(80.), Column::new(s.reports_col_minimum).right().width(90.), Column::new(s.reports_col_status).width(110.)],
+                        vec![Column::new(s.reports_col_code).width(140.), Column::new(s.reports_col_item), Column::new(s.reports_col_category).width(100.), Column::new(s.fields_subcategory).width(110.), Column::new(s.reports_col_unit).width(70.), Column::new(s.reports_col_stock).right().width(80.), Column::new(s.reports_col_minimum).right().width(90.), Column::new(s.reports_col_status).width(theme::COL_STATUS)],
                         items
                             .iter()
                             .map(|i| {
@@ -388,7 +388,7 @@ impl Render for ReportsPage {
                             .collect(),
                     ),
                     Rows::Loans(list) => (
-                        vec![Column::new(s.reports_col_loan).width(150.), Column::new(s.reports_col_borrower).width(130.), Column::new(s.loans_col_items), Column::new(s.reports_col_loan_date).width(100.), Column::new(s.reports_col_expected).width(120.), Column::new(s.reports_col_returned).width(100.), Column::new(s.reports_col_status).width(150.)],
+                        vec![Column::new(s.reports_col_loan).width(theme::COL_NUMBER), Column::new(s.reports_col_borrower).width(130.), Column::new(s.loans_col_items), Column::new(s.reports_col_loan_date).width(100.), Column::new(s.reports_col_expected).width(120.), Column::new(s.reports_col_returned).width(100.), Column::new(s.reports_col_status).width(theme::COL_STATUS_WIDE)],
                         list.iter()
                             .map(|l| {
                                 vec![
@@ -398,7 +398,7 @@ impl Render for ReportsPage {
                                     format_date(&l.loan_date).into(),
                                     format_date(&l.expected_return_date).into(),
                                     l.returned_at.as_deref().map_or("-".to_string(), format_date).into(),
-                                    Badge::new(loan_tone(l.status), i18n::loan_status_label(lang, l.status)).into(),
+                                    Badge::loan(lang, l.status).into(),
                                 ]
                             })
                             .collect(),

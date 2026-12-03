@@ -1,7 +1,7 @@
 //! Puts the EZI palette into the component library's theme, so its buttons, inputs, dialogs and toasts
 //! use the same colours as our own widgets.
 
-use ezi_core::theme::{FONT_MONO, FONT_SANS, Mode, Palette, Token::*};
+use ezi_core::theme::{FONT_MONO, FONT_SANS, Mode, Palette, Token::*, RADIUS, RADIUS_CARD};
 use gpui_kit::component::theme::{Theme, ThemeMode};
 use gpui_kit::*;
 
@@ -16,12 +16,15 @@ pub fn apply(cx: &mut App) {
     // Edit colours in `update` (after `change`): it brings the library's derived tokens in step with them.
     Theme::update(cx, |theme| {
     theme.font_family = FONT_SANS.into();
+    theme.radius = px(RADIUS);
+    theme.radius_lg = px(RADIUS_CARD);
     theme.mono_font_family = FONT_MONO.into();
     let k = &mut theme.colors;
     k.background = c(Background);
     k.foreground = c(Foreground);
     k.border = c(Border);
-    k.input = c(Input);
+    // The web draws inputs and outline buttons with --border; only the sign-in fields use the stronger --input edge.
+    k.input = c(Border);
     k.ring = c(Ring);
     k.caret = c(Foreground);
     k.selection = c(Primary).opacity(0.25);
@@ -42,10 +45,10 @@ pub fn apply(cx: &mut App) {
     k.danger_hover = c(DestructiveHover);
     k.danger_active = c(DestructiveActive);
     // Buttons have their own colour fields in the library, separate from `primary` and `danger`.
-    k.button = c(Secondary);
-    k.button_hover = c(Accent);
-    k.button_active = c(Accent);
-    k.button_foreground = c(Foreground);
+    k.button = c(Card);
+    k.button_hover = c(Muted);
+    k.button_active = c(Muted);
+    k.button_foreground = c(Heading);
     k.button_primary = c(Primary);
     k.button_primary_hover = c(PrimaryHover);
     k.button_primary_active = c(PrimaryHover);

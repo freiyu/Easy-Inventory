@@ -453,12 +453,12 @@ impl MasterPage {
             Load::Ready((rows, meta)) => {
                 let (columns, cells, records): (Vec<Column>, Vec<Vec<Cell>>, Vec<Record>) = match rows {
                     Rows::Groups(groups) => (
-                        vec![Column::new(s.categories_col_name), Column::new(s.categories_col_code).width(90.), Column::new(s.categories_col_description), Column::new(s.categories_col_items).right().width(90.), Column::new(s.common_status).width(120.)],
+                        vec![Column::new(s.categories_col_name), Column::new(s.categories_col_code).width(90.), Column::new(s.categories_col_description), Column::new(s.categories_col_items).right().width(90.), Column::new(s.common_status).width(theme::COL_STATUS)],
                         groups.iter().map(|g| vec![g.name.clone().into(), g.code.clone().into(), g.description.clone().into(), format_number(g.item_count).into(), tag(&g.status)]).collect(),
                         groups.iter().cloned().map(Record::Group).collect(),
                     ),
                     Rows::Suppliers(suppliers) => (
-                        vec![Column::new(s.suppliers_col_name), Column::new(s.suppliers_col_contact).width(150.), Column::new(s.suppliers_col_phone).width(130.), Column::new(s.suppliers_col_email), Column::new(s.suppliers_col_items).width(130.), Column::new(s.common_status).width(120.)],
+                        vec![Column::new(s.suppliers_col_name), Column::new(s.suppliers_col_contact).width(150.), Column::new(s.suppliers_col_phone).width(130.), Column::new(s.suppliers_col_email), Column::new(s.suppliers_col_items).width(130.), Column::new(s.common_status).width(theme::COL_STATUS)],
                         suppliers.iter().map(|r| vec![r.name.clone().into(), dash(&r.contact_person).into(), dash(&r.phone).into(), dash(&r.email).into(), i18n::supplier_items_count(lang, r.item_count).into(), tag(&r.status)]).collect(),
                         suppliers.iter().cloned().map(Record::Supplier).collect(),
                     ),

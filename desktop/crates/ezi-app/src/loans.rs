@@ -24,7 +24,7 @@ use crate::load::Load;
 use crate::loan_form::{LoanForm, ReturnForm};
 use crate::reason::ReasonPrompt;
 use crate::state::{color, state, t};
-use crate::widgets::{confirm, loan_tone, toast, Badge, Callback, Cell, Chip, Column, DataTable, Paging, StatePanel, ToastKind};
+use crate::widgets::{confirm, toast, Badge, Callback, Cell, Chip, Column, DataTable, Paging, StatePanel, ToastKind};
 
 /// Rows per page: the dense layout of the redesign (PRD_REDESIGN.md 10.2).
 const PAGE_SIZE: u32 = 8;
@@ -216,7 +216,25 @@ impl LoansPage {
         self.fetch_list(cx);
     }
 
-    fn open_detail(&mut self, id: i64, cx: &mut Context<Self>) {
+    /// The empty loan form, and the list narrowed to what waits for approval (the dashboard's buttons).
+    pub fn new_loan(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_form(None, window, cx);
+    }
+
+    /// The unfiltered list ("View all loans").
+    pub fn show_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.clear_filters(window, cx);
+        (self.prev_chip, self.chip) = (self.chip, CHIPS[0]);
+        self.fetch_list(cx);
+    }
+
+    pub fn show_pending(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.clear_filters(window, cx);
+        (self.prev_chip, self.chip) = (self.chip, CHIPS[1]);
+        self.fetch_list(cx);
+    }
+
+    pub fn open_detail(&mut self, id: i64, cx: &mut Context<Self>) {
         self.view = View::Detail(id);
         self.detail = Load::Loading;
         self.detail_generation += 1;
@@ -376,11 +394,11 @@ impl LoansPage {
                 StatePanel::error(cx, message, move |_, cx| this.update(cx, |p, cx| p.fetch_list(cx))).into_any_element()
             }
             Load::Ready((rows, meta)) => {
-                let mut columns = vec![Column::new(s.loans_col_number).width(130.)];
+                let mut columns = vec![Column::new(s.loans_col_number).width(theme::COL_NUMBER)];
                 if admin {
                     columns.push(Column::new(s.loans_col_borrower).width(150.));
                 }
-                columns.extend([Column::new(s.loans_col_items), Column::new(s.loans_col_loan_date).width(105.), Column::new(s.loans_col_expected).width(125.), Column::new(s.loans_col_status).width(150.)]);
+                columns.extend([Column::new(s.loans_col_items), Column::new(s.loans_col_loan_date).width(105.), Column::new(s.loans_col_expected).width(125.), Column::new(s.loans_col_status).width(theme::COL_STATUS_WIDE)]);
                 let cells: Vec<Vec<Cell>> = rows
                     .iter()
                     .map(|l| {
@@ -388,7 +406,7 @@ impl LoansPage {
                         if admin {
                             row.push(l.borrower_name.clone().into());
                         }
-                        row.extend([l.items_summary.clone().into(), format_date(&l.loan_date).into(), format_date(&l.expected_return_date).into(), Badge::new(loan_tone(l.display_status), i18n::loan_status_label(lang, l.display_status)).into()]);
+                        row.extend([l.items_summary.clone().into(), format_date(&l.loan_date).into(), format_date(&l.expected_return_date).into(), Badge::loan(lang, l.display_status).into()]);
                         row
                     })
                     .collect();
@@ -588,7 +606,7 @@ impl LoansPage {
                             .items_center()
                             .gap(px(theme::SPACE_3))
                             .child(div().text_size(px(theme::TEXT_TITLE)).font_weight(FontWeight::SEMIBOLD).child(loan.number.clone()))
-                            .child(Badge::new(loan_tone(status), i18n::loan_status_label(lang, status))),
+                            .child(Badge::loan(lang, status)),
                     )
                     .when(admin && loan.status == LoanStatus::PendingApproval && loan.borrower_id == own_id, |d| d.child(note(cx, Token::WarningSoft, s.loans_own_request.to_string())))
                     .when(status == LoanStatus::Overdue, |d| d.child(note(cx, Token::DangerSoft, i18n::loan_overdue_note(lang, loan.days_overdue))))

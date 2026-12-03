@@ -1,22 +1,22 @@
-//! The window around every signed-in screen: sidebar by role (224 px), user menu (theme, language, sign out), content area.
+//! The window around every signed-in screen: sidebar by role (248 px), user menu (theme, language, sign out), content area.
 
 use std::rc::Rc;
 use std::sync::Arc;
 
-use ezi_core::api::{Client, Lang, Role};
+use ezi_core::api::{Client, Lang};
 use ezi_core::format::initials;
 use ezi_core::models::Badges;
 use ezi_core::i18n::Strings;
 use ezi_core::nav::{self, Group, Page};
 use ezi_core::theme::{self, Token};
-use gpui_kit::component::button::*;
+use gpui_kit::assets::IconName;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use crate::assets;
 use crate::state::{color, state, t, AppState, ThemePref};
 use crate::theme::set_pref;
-use crate::widgets::Logo;
+use crate::widgets::{icon, Logo};
 
 /// Builds the content of a page. Screens register here as they are added.
 pub type PageBuilder = Rc<dyn Fn(Page, &mut Window, &mut App) -> AnyElement>;
@@ -24,7 +24,7 @@ pub type PageBuilder = Rc<dyn Fn(Page, &mut Window, &mut App) -> AnyElement>;
 pub struct AppShell {
     page: Page,
     content: PageBuilder,
-    /// For the Admin sidebar numbers; without it the numbers are simply not shown.
+    /// For the sidebar numbers; without it the numbers are simply not shown.
     client: Option<Arc<Client>>,
     badges: Badges,
     route: crate::motion::RouteTracker,
@@ -71,9 +71,21 @@ impl AppShell {
         self
     }
 
-    /// Reads the numbers on the Admin sidebar again: low plus out items, overdue plus due soon loans, requests waiting for approval.
+    /// Shows a page, as a click on its sidebar item does.
+    pub fn go(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
+        self.page = page;
+        self.menu_open = false;
+        if let Some(on_page) = self.on_page.clone() {
+            on_page(page, window, cx);
+        }
+        self.refresh_badges(cx);
+        cx.notify();
+    }
+
+    /// Reads the sidebar numbers again: low plus out items, overdue plus due soon loans, requests waiting for approval.
+    /// Staff get a loans number only (their own); the server leaves the others at zero.
     pub fn refresh_badges(&mut self, cx: &mut Context<Self>) {
-        let Some(client) = self.client.clone().filter(|_| state(cx).role == Role::Admin) else { return };
+        let Some(client) = self.client.clone() else { return };
         cx.spawn(async move |this, cx| {
             let result = cx.background_executor().spawn(async move { client.dashboard() }).await;
             this.update(cx, |this, cx| {
@@ -112,92 +124,103 @@ impl AppShell {
     fn nav_item(&self, page: Page, cx: &mut Context<Self>) -> impl IntoElement {
         let active = self.page == page;
         let s = t(cx);
-        let (fg, bg) = if active { (Token::Foreground, Token::SidebarActive) } else { (Token::SidebarForeground, Token::Sidebar) };
+        let fg = if active { Token::Heading } else { Token::SidebarForeground };
         let hover = color(cx, Token::Accent);
-        let icon_color = color(cx, if active { Token::SidebarActiveIcon } else { Token::MutedForeground });
-        let count = if state(cx).role == Role::Admin { self.badge_count(page) } else { 0 };
+        let picture = color(cx, if active { Token::SidebarActiveIcon } else { Token::MutedForeground });
+        let count = self.badge_count(page);
         let badge_bg = if page == Page::Purchases { Token::InfoSoft } else { Token::DangerSoft };
         div()
             .id(SharedString::from(format!("nav-{:?}", page)))
-            .relative()
             .flex()
+            .flex_none()
             .items_center()
-            .gap(px(theme::SPACE_3))
+            .gap(px(theme::LOGO_GAP))
             .h(px(theme::NAV_ITEM_HEIGHT))
-            .px(px(theme::SPACE_3))
+            .px(px(theme::LOGO_GAP))
             .rounded(px(theme::RADIUS))
             .cursor_pointer()
-            .bg(color(cx, bg))
             .text_color(color(cx, fg))
             .text_size(px(theme::TEXT_BODY))
-            .font_weight(if active { FontWeight::SEMIBOLD } else { FontWeight::NORMAL })
-            .when(!active, |d| d.hover(move |s| s.bg(hover)))
-            // The active item has a short 3 px green bar on its left edge (docs/DESIGN.md).
-            .when(active, |d| {
-                d.child(div().absolute().left_0().top(px((theme::NAV_ITEM_HEIGHT - theme::NAV_BAR_HEIGHT) / 2.0)).w(px(theme::NAV_BAR_WIDTH)).h(px(theme::NAV_BAR_HEIGHT)).rounded_r(px(theme::NAV_BAR_WIDTH)).bg(color(cx, Token::SidebarActiveIcon)))
-            })
-            .on_click(cx.listener(move |this, _, window, cx| {
-                this.page = page;
-                if let Some(on_page) = this.on_page.clone() {
-                    on_page(page, window, cx);
-                }
-                this.refresh_badges(cx);
-                cx.notify();
-            }))
-            .child(svg().path(assets::page_icon(page.icon())).size(px(theme::NAV_ICON)).flex_none().text_color(icon_color))
+            .font_weight(if active { FontWeight::BOLD } else { FontWeight::NORMAL })
+            .map(|d| if active { d.bg(color(cx, Token::SidebarActive)) } else { d.hover(move |s| s.bg(hover)) })
+            .on_click(cx.listener(move |this, _, window, cx| this.go(page, window, cx)))
+            .child(svg().path(assets::page_icon(page.icon())).size(px(theme::NAV_ICON)).flex_none().text_color(picture))
             .child(div().flex_1().min_w_0().truncate().child(page_label(s, page)))
             .when(count > 0, |d| {
-                d.child(div().min_w(px(theme::BADGE_MIN_WIDTH)).px(px(theme::SPACE_1_5)).rounded_full().bg(color(cx, badge_bg)).text_size(px(theme::TEXT_TABLE)).font_weight(FontWeight::SEMIBOLD).text_color(color(cx, Token::Foreground)).flex().justify_center().child(count.to_string()))
+                d.child(
+                    div()
+                        .flex()
+                        .justify_center()
+                        .items_center()
+                        .h(px(theme::COUNT_HEIGHT))
+                        .min_w(px(theme::BADGE_MIN_WIDTH))
+                        .px(px(theme::SPACE_2))
+                        .rounded_full()
+                        .bg(color(cx, badge_bg))
+                        .text_size(px(theme::TEXT_META))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(color(cx, Token::Heading))
+                        .child(count.to_string()),
+                )
             })
     }
 
-    fn choice(&self, id: &'static str, label: &'static str, selected: bool, cx: &App, on: impl Fn(&mut Window, &mut App) + 'static) -> impl IntoElement {
-        let b = Button::new(id).label(label).w_full().on_click(move |_, w, cx| on(w, cx));
-        let _ = cx;
-        if selected { b.primary() } else { b.outline() }
+    /// One row of the user menu: a dot marks the chosen theme or language.
+    fn menu_item(&self, id: &'static str, label: &'static str, picture: Option<IconName>, chosen: bool, cx: &App, on: impl Fn(&mut Window, &mut App) + 'static) -> impl IntoElement {
+        let hover = color(cx, Token::Muted);
+        div()
+            .id(id)
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(px(theme::LOGO_GAP))
+            .h(px(theme::USER_MENU_ITEM))
+            .px(px(theme::LOGO_GAP))
+            .rounded(px(theme::RADIUS))
+            .cursor_pointer()
+            .text_size(px(theme::TEXT_LABEL))
+            .text_color(color(cx, Token::Heading))
+            .map(|d| if chosen { d.bg(color(cx, Token::Secondary)) } else { d.hover(move |s| s.bg(hover)) })
+            .child(div().flex().justify_center().w(px(theme::ICON_SMALL)).child(div().when(chosen, |d| d.size(px(theme::SPACE_2)).rounded_full().bg(color(cx, Token::Primary)))))
+            .children(picture.map(|p| icon(cx, p, theme::ICON_SMALL, Token::MutedForeground)))
+            .child(label)
+            .on_click(move |_, w, cx| on(w, cx))
     }
 
     fn user_menu(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let s = t(cx);
         let (lang, pref) = (state(cx).lang, state(cx).pref);
-        let row = |label: &'static str| div().text_size(px(theme::TEXT_TABLE)).text_color(color(cx, Token::MutedForeground)).child(label);
+        let line = color(cx, Token::Border);
+        let group = |label: &'static str| div().px(px(theme::LOGO_GAP)).pt(px(theme::SPACE_2)).text_size(px(theme::TEXT_META)).font_weight(FontWeight::SEMIBOLD).text_color(color(cx, Token::MutedForeground)).child(label);
+        let rule = || div().flex_none().w_full().my(px(theme::SPACE_1)).h(px(theme::HAIRLINE)).bg(line);
+        let out = self.on_sign_out.clone();
         div()
+            .id("user-menu")
             .flex()
             .flex_col()
-            .gap(px(theme::SPACE_2))
-            .p(px(theme::SPACE_3))
-            .m(px(theme::SPACE_2))
-            .rounded(px(theme::RADIUS_CARD))
+            .gap(px(theme::SPACE_HALF))
+            .p(px(theme::SPACE_2))
+            .max_h_full()
+            .overflow_y_scroll()
+            .rounded(px(theme::RADIUS_BLOCK))
             .border_1()
-            .border_color(color(cx, Token::Border))
+            .border_color(line)
             .bg(color(cx, Token::Popover))
-            .child(row(s.user_theme))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(theme::SPACE_1))
-                    .child(self.choice("theme-light", s.user_theme_light, pref == ThemePref::Light, cx, |w, cx| set_pref(ThemePref::Light, w, cx)))
-                    .child(self.choice("theme-dark", s.user_theme_dark, pref == ThemePref::Dark, cx, |w, cx| set_pref(ThemePref::Dark, w, cx)))
-                    .child(self.choice("theme-system", s.user_theme_system, pref == ThemePref::System, cx, |w, cx| set_pref(ThemePref::System, w, cx))),
-            )
-            .child(row(s.user_language))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(theme::SPACE_1))
-                    .child(self.choice("lang-id", s.ui_language_id, lang == Lang::Id, cx, |_, cx| set_lang(Lang::Id, cx)))
-                    .child(self.choice("lang-en", s.ui_language_en, lang == Lang::En, cx, |_, cx| set_lang(Lang::En, cx))),
-            )
-            .child({
-                let out = self.on_sign_out.clone();
-                Button::new("sign-out").outline().w_full().label(s.user_sign_out).on_click(move |_, w, cx| {
-                    if let Some(out) = &out {
-                        out(w, cx);
-                    }
-                })
-            })
+            .occlude()
+            .child(group(s.user_theme))
+            .child(self.menu_item("theme-light", s.user_theme_light, Some(IconName::Sun), pref == ThemePref::Light, cx, |w, cx| set_pref(ThemePref::Light, w, cx)))
+            .child(self.menu_item("theme-dark", s.user_theme_dark, Some(IconName::Moon), pref == ThemePref::Dark, cx, |w, cx| set_pref(ThemePref::Dark, w, cx)))
+            .child(self.menu_item("theme-system", s.user_theme_system, Some(IconName::Monitor), pref == ThemePref::System, cx, |w, cx| set_pref(ThemePref::System, w, cx)))
+            .child(rule())
+            .child(group(s.user_language))
+            .child(self.menu_item("lang-en", s.ui_language_en, None, lang == Lang::En, cx, |_, cx| set_lang(Lang::En, cx)))
+            .child(self.menu_item("lang-id", s.ui_language_id, None, lang == Lang::Id, cx, |_, cx| set_lang(Lang::Id, cx)))
+            .child(rule())
+            .child(self.menu_item("sign-out", s.user_sign_out, Some(IconName::LogOut), false, cx, move |w, cx| {
+                if let Some(out) = &out {
+                    out(w, cx);
+                }
+            }))
     }
 }
 
@@ -223,68 +246,86 @@ impl Render for AppShell {
                     .flex()
                     .items_center()
                     .h(px(theme::NAV_GROUP_HEIGHT))
+                    .mt(px(theme::LOGO_GAP))
                     .px(px(theme::SPACE_3))
-                    .text_size(px(theme::TEXT_TABLE))
+                    .text_size(px(theme::TEXT_META))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(color(cx, Token::MutedForeground))
                     .child(group_label(s, g))
             });
-            groups.push(div().flex().flex_col().gap(px(theme::SPACE_HALF)).children(heading).children(items).into_any_element());
+            groups.push(div().flex().flex_col().flex_none().gap(px(theme::SPACE_HALF)).children(heading).children(items).into_any_element());
         }
 
+        let user_row = div()
+            .id("user-row")
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(px(theme::LOGO_GAP))
+            .p(px(theme::SPACE_3))
+            .rounded(px(theme::RADIUS_BLOCK))
+            .bg(color(cx, Token::Card))
+            .cursor_pointer()
+            // An avatar with the initials, the name over the role, and the up-down chevrons: the web user menu button.
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .size(px(theme::AVATAR_SIZE))
+                    .flex_none()
+                    .rounded_full()
+                    .bg(color(cx, Token::SidebarActive))
+                    .text_size(px(theme::TEXT_LABEL))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(color(cx, Token::SidebarActiveIcon))
+                    .child(initials(&name)),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_w_0()
+                    .child(div().truncate().text_size(px(theme::TEXT_BODY)).font_weight(FontWeight::BOLD).text_color(color(cx, Token::Heading)).child(name.clone()))
+                    .child(div().text_size(px(theme::TEXT_META)).text_color(color(cx, Token::MutedForeground)).child(format!("{:?}", role))),
+            )
+            .child(svg().path(assets::chevrons()).size(px(theme::ICON_SMALL)).flex_none().text_color(color(cx, Token::MutedForeground)))
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.menu_open = !this.menu_open;
+                cx.notify();
+            }));
+
         let sidebar = div()
+            .relative()
             .flex()
             .flex_col()
             .flex_none()
+            .gap(px(theme::SPACE_4))
             .w(px(theme::SIDEBAR_WIDTH))
             .h_full()
+            .px(px(theme::RADIUS_INPUT))
+            .py(px(theme::SPACE_6))
             .bg(color(cx, Token::Sidebar))
-            .border_r_1()
-            .border_color(color(cx, Token::SidebarBorder))
             .text_color(color(cx, Token::SidebarForeground))
-            .child(div().flex().items_center().h(px(theme::LOGO_ROW_HEIGHT)).flex_none().px(px(theme::SPACE_4)).child(Logo::new(false)))
-            .child(div().id("nav").flex().flex_col().flex_1().gap(px(theme::SPACE_3)).px(px(theme::SPACE_2)).overflow_y_scroll().children(groups))
-            .when(self.menu_open, |d| d.child(self.user_menu(cx)))
-            .child(
-                div()
-                    .id("user-row")
-                    .flex()
-                    .items_center()
-                    .gap(px(theme::SPACE_3))
-                    .h(px(theme::USER_ROW_HEIGHT))
-                    .px(px(theme::SPACE_4))
-                    .border_t_1()
-                    .border_color(color(cx, Token::SidebarBorder))
-                    .cursor_pointer()
-                    // An avatar with the initials, the name over the role, and the up-down chevrons: the web user menu button.
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .size(px(theme::AVATAR_SIZE))
-                            .flex_none()
-                            .rounded_full()
-                            .bg(color(cx, Token::InfoSoft))
-                            .text_size(px(theme::TEXT_TABLE))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(initials(&name)),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .flex_1()
-                            .min_w_0()
-                            .child(div().truncate().text_size(px(theme::TEXT_BODY)).font_weight(FontWeight::SEMIBOLD).child(name.clone()))
-                            .child(div().text_size(px(theme::TEXT_TABLE)).text_color(color(cx, Token::MutedForeground)).child(format!("{:?}", role))),
-                    )
-                    .child(svg().path(assets::chevrons()).size(px(theme::NAV_ICON)).flex_none().text_color(color(cx, Token::MutedForeground)))
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.menu_open = !this.menu_open;
-                        cx.notify();
-                    })),
-            );
+            .child(div().flex().flex_none().px(px(theme::SPACE_2)).child(Logo::new(false)))
+            .child(div().id("nav").flex().flex_col().flex_1().min_h_0().gap(px(theme::SPACE_HALF)).overflow_y_scroll().children(groups))
+            .child(user_row)
+            // The menu opens above the user row and covers the navigation, it does not push it.
+            .when(self.menu_open, |d| {
+                d.child(
+                    div()
+                        .absolute()
+                        .left(px(theme::RADIUS_INPUT))
+                        .right(px(theme::RADIUS_INPUT))
+                        .top(px(theme::SPACE_6))
+                        .bottom(px(theme::SPACE_6 + theme::USER_ROW_HEIGHT + theme::SPACE_2))
+                        .flex()
+                        .flex_col()
+                        .justify_end()
+                        .child(self.user_menu(cx)),
+                )
+            });
 
         let page = (self.content)(self.page, window, cx);
         // The content area fades and rises when the page changes; the sidebar stays still, and nothing plays at the first draw.
@@ -301,7 +342,7 @@ impl Render for AppShell {
                     .flex_1()
                     .h_full()
                     .overflow_y_scroll()
-                    .child(div().w_full().max_w(px(theme::CONTENT_MAX)).mx_auto().p(px(theme::SPACE_6)).child(page)),
+                    .child(div().w_full().max_w(px(theme::CONTENT_MAX + 2.0 * theme::PAGE_X)).mx_auto().px(px(theme::PAGE_X)).pt(px(theme::PAGE_TOP)).pb(px(theme::PAGE_X)).child(page)),
             )
     }
 }

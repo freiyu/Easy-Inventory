@@ -4,7 +4,7 @@
 use std::rc::Rc;
 use std::sync::Arc;
 
-use ezi_core::api::{Client, ListMeta};
+use ezi_core::api::{Client, ListMeta, Lang};
 use ezi_core::format::{format_date, format_number};
 use ezi_core::i18n::{self, error_message};
 use ezi_core::models::{Item, NameOption};
@@ -251,7 +251,7 @@ impl ItemsPage {
         .detach();
     }
 
-    fn clear_filters(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn clear_filters(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.filters = Filters { status: "Active", ..Filters::default() };
         self.page = 1;
         self.search.update(cx, |s, cx| s.set_value("", window, cx));
@@ -305,31 +305,12 @@ impl ItemsPage {
         self.exporting = true;
         cx.notify();
         let (client, query) = (self.client.clone(), self.query(cx));
+        let lang = state(cx).lang;
         cx.spawn_in(window, async move |this, cx| {
-            let result = cx
-                .background_executor()
-                .spawn(async move {
-                    // The export is of the whole filtered list, not one page.
-                    let q: Vec<(&str, &str)> = query.iter().filter(|(k, _)| k != "page" && k != "pageSize").map(|(k, v)| (k.as_str(), v.as_str())).collect();
-                    let file = client.export_items(&q).map_err(|e| (false, e.to_string(), Some(e)))?;
-                    let dir = files::downloads_dir().ok_or((true, "no Downloads folder".to_string(), None))?;
-                    std::fs::create_dir_all(&dir).map_err(|e| (true, e.to_string(), None))?;
-                    let path = files::unique_path(&dir, &file.file_name);
-                    std::fs::write(&path, &file.bytes).map_err(|e| (true, e.to_string(), None))?;
-                    Ok::<_, (bool, String, Option<ezi_core::api::ApiError>)>(path)
-                })
-                .await;
+            let result = cx.background_executor().spawn(async move { save_items_export(&client, &query, lang) }).await;
             this.update_in(cx, |this, window, cx| {
                 this.exporting = false;
-                let lang = state(cx).lang;
-                match result {
-                    Ok(path) => toast(window, cx, ToastKind::Success, i18n::export_saved(lang, &path.to_string_lossy())),
-                    Err((_, text, Some(api))) => {
-                        let _ = text;
-                        toast(window, cx, ToastKind::Error, error_message(lang, &api))
-                    }
-                    Err((_, text, None)) => toast(window, cx, ToastKind::Error, text),
-                }
+                export_toast(window, cx, result);
                 cx.notify();
             })
             .ok();
@@ -424,7 +405,12 @@ impl ItemsPage {
         .detach();
     }
 
-    fn open_detail(&mut self, id: i64, cx: &mut Context<Self>) {
+    /// The empty "add item" form (the dashboard's button).
+    pub fn new_item(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_form(false, window, cx);
+    }
+
+    pub fn open_detail(&mut self, id: i64, cx: &mut Context<Self>) {
         self.view = View::Detail(id);
         self.detail = Load::Loading;
         self.photo = None;
@@ -492,7 +478,7 @@ impl ItemsPage {
             }
             Load::Ready((items, meta)) => {
                 let columns = if admin {
-                    vec![Column::new(s.items_col_name), Column::new(s.items_col_category).width(160.), Column::new(s.items_col_subcategory).width(150.), Column::new(s.items_col_stock).right().width(110.), Column::new(s.items_col_minimum).right().width(90.), Column::new(s.common_status).width(130.)]
+                    vec![Column::new(s.items_col_name), Column::new(s.items_col_category).width(160.), Column::new(s.items_col_subcategory).width(150.), Column::new(s.items_col_stock).right().width(110.), Column::new(s.items_col_minimum).right().width(90.), Column::new(s.common_status).width(theme::COL_STATUS)]
                 } else {
                     vec![Column::new(s.items_col_name), Column::new(s.items_col_category).width(170.), Column::new(s.items_col_subcategory).width(170.), Column::new(s.items_col_unit).width(90.), Column::new(s.items_col_availability).width(150.)]
                 };
@@ -735,5 +721,26 @@ impl Render for ItemsPage {
             View::Import => self.import.clone().map(|i| i.into_any_element()).unwrap_or_else(|| div().into_any_element()),
         };
         crate::motion::routed(cx, "items", self.route.epoch(tag), element)
+    }
+}
+
+/// Writes the items Excel export for `query` (the whole filtered list, not one page) to the Downloads folder, never over a file.
+/// Blocking: call it off the UI thread. The error is the message to show.
+pub fn save_items_export(client: &Client, query: &[(String, String)], lang: Lang) -> Result<std::path::PathBuf, String> {
+    let q: Vec<(&str, &str)> = query.iter().filter(|(k, _)| k != "page" && k != "pageSize").map(|(k, v)| (k.as_str(), v.as_str())).collect();
+    let file = client.export_items(&q).map_err(|e| error_message(lang, &e))?;
+    let dir = files::downloads_dir().ok_or_else(|| "no Downloads folder".to_string())?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let path = files::unique_path(&dir, &file.file_name);
+    std::fs::write(&path, &file.bytes).map_err(|e| e.to_string())?;
+    Ok(path)
+}
+
+/// Says where the export was saved, or why it was not.
+pub fn export_toast(window: &mut Window, cx: &mut App, result: Result<std::path::PathBuf, String>) {
+    let lang = state(cx).lang;
+    match result {
+        Ok(path) => toast(window, cx, ToastKind::Success, i18n::export_saved(lang, &path.to_string_lossy())),
+        Err(text) => toast(window, cx, ToastKind::Error, text),
     }
 }

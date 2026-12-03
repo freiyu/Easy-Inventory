@@ -8,7 +8,9 @@ use gpui_kit::*;
 
 gpui_kit::assets::icon_assets!(
     ExtraIcons,
-    [LayoutDashboard, Package, Tags, Truck, ArrowLeftRight, HandHelping, ShoppingCart, Wallet, FileChartColumn, DatabaseBackup, Users, ScrollText, UserRound, ChevronsUpDown, Download, ClipboardList]
+    [LayoutDashboard, Package, Tags, Truck, ArrowLeftRight, HandHelping, ShoppingCart, Wallet, FileChartColumn, DatabaseBackup, Users, ScrollText, UserRound, ChevronsUpDown, Download, ClipboardList,
+     Plus, ChevronRight, CircleCheck, TriangleAlert, CircleX, CircleAlert, Clock, AlarmClock, Ban, CheckCheck, FilePen, PackageOpen, X,
+     CloudOff, Lock, PackageSearch, LogOut, Sun, Moon, Monitor]
 );
 
 /// The path the logo is loaded from (a single-colour shape: the colour is set by the text colour of the element that draws it).

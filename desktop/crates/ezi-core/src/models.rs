@@ -35,6 +35,11 @@ pub struct LoanBrief {
     pub status: LoanStatus,
     #[serde(rename = "daysOverdue")]
     pub days_overdue: i64,
+    #[serde(default, rename = "borrowerName")]
+    pub borrower_name: String,
+    /// 0 to 3 for a Borrowed loan due soon, otherwise none.
+    #[serde(default, rename = "dueInDays")]
+    pub due_in_days: Option<i64>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
@@ -69,6 +74,10 @@ pub struct AdminDashboard {
     pub stock: StockCounts,
     #[serde(rename = "needsAttention")]
     pub needs_attention: Vec<AttentionItem>,
+    #[serde(default, rename = "overdueLoans")]
+    pub overdue_loans: Vec<LoanBrief>,
+    #[serde(default, rename = "dueSoonLoans")]
+    pub due_soon_loans: Vec<LoanBrief>,
 }
 
 impl AdminDashboard {

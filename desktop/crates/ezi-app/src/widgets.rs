@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use ezi_core::i18n;
 use ezi_core::theme::{self, Token};
+use gpui_kit::assets::IconName;
 use gpui_kit::component::button::*;
 use gpui_kit::component::dialog::DialogButtonProps;
 use gpui_kit::component::notification::Notification;
@@ -17,6 +18,52 @@ use gpui_kit::*;
 use crate::state::{color, state, t};
 
 pub type Callback = Rc<dyn Fn(&mut Window, &mut App)>;
+
+// ------------------------------------------------------------------ icons, buttons and panels
+
+/// A Lucide line icon in one token colour.
+pub fn icon(cx: &App, name: IconName, size: f32, token: Token) -> Svg {
+    svg().path(name.path()).size(px(size)).flex_none().text_color(color(cx, token))
+}
+
+/// The 44 px button of the design. `primary` is the one filled action of a screen; the others are outlined.
+pub fn action_button(id: impl Into<ElementId>, label: impl Into<SharedString>, picture: Option<IconName>, primary: bool) -> Button {
+    let button = Button::new(id).h(px(theme::CONTROL_HEIGHT)).px(px(theme::SPACE_4)).label(label.into());
+    let button = match picture {
+        Some(name) => button.icon(Icon::default().path(name.path())),
+        None => button,
+    };
+    if primary { button.primary().font_weight(FontWeight::BOLD) } else { button.outline().font_weight(FontWeight::SEMIBOLD) }
+}
+
+/// A big rounded panel without border or shadow: depth comes from the background.
+pub fn card(cx: &App) -> Div {
+    div().flex().flex_col().rounded(px(theme::RADIUS_CARD)).bg(color(cx, Token::Card))
+}
+
+/// An icon on a small rounded square.
+pub fn tile(cx: &App, name: IconName, size: f32, bg: Token, fg: Token) -> Div {
+    div().flex().items_center().justify_center().size(px(size)).flex_none().rounded(px(theme::RADIUS)).bg(color(cx, bg)).child(icon(cx, name, theme::NAV_ICON, fg))
+}
+
+/// The page title, one line of explanation, and the page's actions at the right.
+pub fn page_header(cx: &App, title: impl Into<SharedString>, description: impl Into<SharedString>, actions: Vec<AnyElement>) -> impl IntoElement {
+    div()
+        .flex()
+        .flex_wrap()
+        .items_end()
+        .justify_between()
+        .gap(px(theme::PANEL_GAP))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(theme::SPACE_1))
+                .child(div().text_size(px(theme::TEXT_TITLE)).font_weight(FontWeight::EXTRA_BOLD).text_color(color(cx, Token::Heading)).line_height(relative(1.2)).child(title.into()))
+                .child(div().text_size(px(theme::TEXT_BODY)).text_color(color(cx, Token::MutedForeground)).child(description.into())),
+        )
+        .when(!actions.is_empty(), |d| d.child(div().flex().flex_wrap().gap(px(theme::SPACE_3)).children(actions)))
+}
 
 // ------------------------------------------------------------------ badge
 
@@ -30,15 +77,40 @@ pub enum Tone {
     Neutral,
 }
 
+/// One badge style everywhere: a soft pill, a coloured icon and the label.
 #[derive(IntoElement)]
 pub struct Badge {
     tone: Tone,
+    icon: Option<IconName>,
     label: SharedString,
 }
 
 impl Badge {
     pub fn new(tone: Tone, label: impl Into<SharedString>) -> Self {
-        Badge { tone, label: label.into() }
+        let icon = match tone {
+            Tone::Success => Some(IconName::CircleCheck),
+            Tone::Warning => Some(IconName::TriangleAlert),
+            Tone::Danger => Some(IconName::CircleX),
+            Tone::Info => Some(IconName::Clock),
+            Tone::Neutral => None,
+        };
+        Badge { tone, icon, label: label.into() }
+    }
+
+    /// A loan status with the icon the web app uses (`LoanBadge`).
+    pub fn loan(lang: ezi_core::api::Lang, status: ezi_core::models::LoanStatus) -> Self {
+        use ezi_core::models::LoanStatus::*;
+        let name = match status {
+            Draft => IconName::FilePen,
+            PendingApproval => IconName::Clock,
+            Approved => IconName::CircleCheck,
+            Rejected => IconName::Ban,
+            Borrowed => IconName::PackageOpen,
+            Completed => IconName::CheckCheck,
+            Cancelled => IconName::X,
+            Overdue => IconName::AlarmClock,
+        };
+        Badge { tone: loan_tone(status), icon: Some(name), label: i18n::loan_status_label(lang, status).into() }
     }
 }
 
@@ -53,14 +125,18 @@ impl RenderOnce for Badge {
         };
         div()
             .flex()
+            .flex_none()
             .items_center()
+            .gap(px(theme::SPACE_1_5))
             .h(px(theme::BADGE_HEIGHT))
-            .px(px(theme::SPACE_2))
-            .rounded(px(theme::RADIUS))
+            .px(px(theme::SPACE_3))
+            .rounded_full()
             .bg(color(cx, bg))
-            .text_color(color(cx, fg))
-            .text_size(px(theme::TEXT_LABEL))
+            .text_color(color(cx, Token::Heading))
+            .text_size(px(theme::TEXT_META))
             .font_weight(FontWeight::SEMIBOLD)
+            .whitespace_nowrap()
+            .children(self.icon.map(|name| icon(cx, name, theme::ICON_SMALL, fg)))
             .child(self.label)
     }
 }
@@ -84,6 +160,72 @@ pub fn loan_tone(status: ezi_core::models::LoanStatus) -> Tone {
         Overdue => Tone::Danger,
         Draft | Rejected | Borrowed | Cancelled => Tone::Neutral,
     }
+}
+
+// ------------------------------------------------------------------ stock bar and stock panel
+
+/// Stock against the minimum, with the minimum marked in the middle. Admin screens only: it reveals amounts.
+pub fn stock_bar(cx: &App, stock: i64, minimum: i64, status: ezi_core::models::StockStatus) -> impl IntoElement {
+    use ezi_core::models::StockStatus::*;
+    let fill = match status {
+        Safe => Token::FillSafe,
+        Low => Token::FillLow,
+        Out => Token::FillOut,
+    };
+    let width = theme::STOCK_BAR_WIDTH * ezi_core::format::stock_fill(stock, minimum);
+    let top = (theme::STOCK_BAR_BOX - theme::STOCK_BAR_TRACK) / 2.0;
+    let bar = |w: f32, token: Token| div().absolute().left_0().top(px(top)).w(px(w)).h(px(theme::STOCK_BAR_TRACK)).rounded_full().bg(color(cx, token));
+    div()
+        .relative()
+        .flex_none()
+        .w(px(theme::STOCK_BAR_WIDTH))
+        .h(px(theme::STOCK_BAR_BOX))
+        .child(bar(theme::STOCK_BAR_WIDTH, Token::Muted))
+        .when(width > 0.0, |d| d.child(bar(width.max(theme::STOCK_BAR_TRACK), fill)))
+        .when(minimum > 0, |d| d.child(div().absolute().top_0().left(px((theme::STOCK_BAR_WIDTH - theme::STOCK_BAR_MARK) / 2.0)).w(px(theme::STOCK_BAR_MARK)).h(px(theme::STOCK_BAR_BOX)).bg(color(cx, Token::Heading))))
+}
+
+/// The indigo panel of the dashboard: the total, a ribbon whose segments are as wide as their counts, and the three numbers.
+/// `parts` are (segment colour, label, count) in the order Safe, Low, Out. Admin screens only.
+pub fn stock_panel(cx: &App, total: String, caption: &str, parts: [(Token, &str, i64); 3]) -> Div {
+    let sum = parts.iter().map(|p| p.2).sum::<i64>().max(1) as f32;
+    let muted = color(cx, Token::HeroMuted);
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(theme::SPACE_6))
+        .p(px(theme::SPACE_8))
+        .rounded(px(theme::RADIUS_CARD))
+        .bg(color(cx, Token::Hero))
+        .text_color(color(cx, Token::HeroForeground))
+        .child(
+            div()
+                .flex()
+                .items_end()
+                .gap(px(theme::SPACE_4))
+                .child(div().text_size(px(theme::TEXT_HERO)).line_height(relative(1.0)).font_weight(FontWeight::EXTRA_BOLD).child(total))
+                .child(div().pb(px(theme::SPACE_2)).text_size(px(theme::TEXT_BODY)).text_color(muted).child(caption.to_string())),
+        )
+        // Each segment's share of the ribbon is its count; the numbers below say the same in text.
+        .child(div().flex().w_full().h(px(theme::RIBBON_HEIGHT)).gap(px(theme::SPACE_1_5)).children(parts.iter().filter(|p| p.2 > 0).map(|&(token, _, count)| {
+            div().h_full().min_w(px(theme::RIBBON_MIN)).flex_basis(relative(0.0)).flex_grow(count as f32 / sum).rounded_full().bg(color(cx, token))
+        })))
+        .child(div().flex().flex_wrap().gap(px(theme::PAGE_X)).children(parts.iter().map(|&(token, label, count)| {
+            div()
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(theme::SPACE_2))
+                        .text_size(px(theme::TEXT_LABEL))
+                        .text_color(muted)
+                        .child(div().size(px(theme::DOT)).rounded_full().bg(color(cx, token)))
+                        .child(label.to_string()),
+                )
+                .child(div().text_size(px(theme::TEXT_KPI)).font_weight(FontWeight::EXTRA_BOLD).child(ezi_core::format::format_number(count)))
+        })))
 }
 
 // ------------------------------------------------------------------ logo
@@ -115,7 +257,7 @@ impl RenderOnce for Logo {
                     .justify_center()
                     .size(px(square))
                     .flex_none()
-                    .rounded(px(theme::RADIUS_CARD))
+                    .rounded(px(theme::LOGO_RADIUS))
                     .bg(color(cx, Token::SidebarActiveIcon))
                     .child(svg().path(crate::assets::MARK).size(px(square)).text_color(color(cx, Token::Background))),
             )
@@ -126,7 +268,7 @@ impl RenderOnce for Logo {
                     .items_baseline()
                     .text_size(px(text))
                     .line_height(relative(1.0))
-                    .text_color(color(cx, Token::Foreground))
+                    .text_color(color(cx, Token::Heading))
                     .child(div().font_weight(FontWeight::EXTRA_BOLD).child(s.app_name))
                     .child(div().font_weight(FontWeight::MEDIUM).child(s.app_product)),
             )
@@ -244,66 +386,83 @@ impl RenderOnce for PhotoView {
 
 // ------------------------------------------------------------------ KPI card
 
-/// One number with a label and a caption (dashboard). `value` is any element, so a card can show two numbers.
+/// One number with a label, a caption and an optional icon tile.
 #[derive(IntoElement)]
 pub struct KpiCard {
     label: SharedString,
     value: AnyElement,
     caption: Option<SharedString>,
+    icon: Option<IconName>,
 }
 
 impl KpiCard {
     pub fn new(label: impl Into<SharedString>, value: impl IntoElement) -> Self {
-        KpiCard { label: label.into(), value: value.into_any_element(), caption: None }
+        KpiCard { label: label.into(), value: value.into_any_element(), caption: None, icon: None }
     }
     pub fn caption(mut self, caption: impl Into<SharedString>) -> Self {
         self.caption = Some(caption.into());
+        self
+    }
+    /// An icon tile at the right, and a larger number (for short counts).
+    pub fn icon(mut self, icon: IconName) -> Self {
+        self.icon = Some(icon);
         self
     }
 }
 
 impl RenderOnce for KpiCard {
     fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
-        div()
-            .flex()
-            .flex_col()
+        let muted = color(cx, Token::MutedForeground);
+        let size = if self.icon.is_some() { theme::TEXT_BIG } else { theme::TEXT_KPI };
+        card(cx)
             .flex_1()
-            .gap(px(theme::SPACE_1))
-            .p(px(theme::SPACE_4))
-            .rounded(px(theme::RADIUS_CARD))
-            .border_1()
-            .border_color(color(cx, Token::Border))
-            .bg(color(cx, Token::Card))
-            .child(div().text_size(px(theme::TEXT_TABLE)).text_color(color(cx, Token::MutedForeground)).child(self.label))
-            .child(div().text_size(px(theme::TEXT_KPI)).font_weight(FontWeight::SEMIBOLD).line_height(relative(1.15)).child(self.value))
-            .children(self.caption.map(|c| div().text_size(px(theme::TEXT_TABLE)).text_color(color(cx, Token::MutedForeground)).child(c)))
+            .gap(px(theme::SPACE_2))
+            .p(px(theme::SPACE_6))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .child(div().text_size(px(theme::TEXT_LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(muted).child(self.label))
+                    .children(self.icon.map(|name| tile(cx, name, theme::TILE, Token::Muted, Token::MutedForeground))),
+            )
+            .child(div().text_size(px(size)).font_weight(FontWeight::EXTRA_BOLD).line_height(relative(1.15)).text_color(color(cx, Token::Heading)).child(self.value))
+            .children(self.caption.map(|c| div().text_size(px(theme::TEXT_LABEL)).text_color(muted).child(c)))
     }
 }
 
-/// A red banner for something that needs action now (an overdue loan).
+/// A banner for something that needs action: red for now (overdue), yellow for soon.
 #[derive(IntoElement)]
 pub struct AlertBanner {
+    warning: bool,
     text: SharedString,
 }
 
 impl AlertBanner {
     pub fn danger(text: impl Into<SharedString>) -> Self {
-        AlertBanner { text: text.into() }
+        AlertBanner { warning: false, text: text.into() }
+    }
+    pub fn warning(text: impl Into<SharedString>) -> Self {
+        AlertBanner { warning: true, text: text.into() }
     }
 }
 
 impl RenderOnce for AlertBanner {
     fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let (bg, mark, name) = if self.warning { (Token::WarningSoft, Token::WarningIcon, IconName::CircleAlert) } else { (Token::DangerSoft, Token::DangerIcon, IconName::TriangleAlert) };
         // `flex_1` + `min_w_0` let the text shrink to the banner and wrap instead of running out of it.
         div()
             .flex()
             .w_full()
-            .px(px(theme::SPACE_4))
-            .py(px(theme::SPACE_3))
-            .rounded(px(theme::RADIUS_CARD))
-            .bg(color(cx, Token::DangerSoft))
+            .items_start()
+            .gap(px(theme::SPACE_3))
+            .px(px(theme::PANEL_GAP))
+            .py(px(theme::SPACE_4))
+            .rounded(px(theme::RADIUS_BLOCK))
+            .bg(color(cx, bg))
             .text_size(px(theme::TEXT_BODY))
-            .text_color(color(cx, Token::Foreground))
+            .text_color(color(cx, Token::Heading))
+            .child(icon(cx, name, theme::NAV_ICON, mark))
             .child(div().flex_1().min_w_0().child(self.text))
     }
 }
@@ -346,7 +505,7 @@ impl RenderOnce for FormField {
             .gap(px(theme::SPACE_HALF))
             .text_size(px(theme::TEXT_LABEL))
             .font_weight(FontWeight::SEMIBOLD)
-            .text_color(color(cx, Token::Foreground))
+            .text_color(color(cx, Token::Heading))
             .child(self.label)
             .when(self.required, |d| d.child(div().text_color(color(cx, Token::DangerIcon)).child("*")));
         // A field error fades in over 150 ms (no shake, no slide); it plays again when the message changes.
@@ -409,8 +568,8 @@ fn mix(from: Hsla, to: Hsla, t: f32) -> Hsla {
 
 impl RenderOnce for Chip {
     fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let (on, off) = (color(cx, Token::PrimaryForeground), color(cx, Token::Foreground));
-        let (fill, edge, hover) = (color(cx, Token::Primary), color(cx, Token::Border), color(cx, Token::Accent));
+        let (on, off) = (color(cx, Token::Card), color(cx, Token::Heading));
+        let (fill, edge, hover) = (color(cx, Token::Heading), color(cx, Token::Border), color(cx, Token::Accent));
         let clear = hsla(0.0, 0.0, 0.0, 0.0);
         let m = crate::motion::tokens(cx);
         let (bg, border, fg) = if self.selected { (fill, fill, on) } else { (clear, edge, off) };
@@ -420,8 +579,8 @@ impl RenderOnce for Chip {
             .flex()
             .items_center()
             .h(px(theme::CONTROL_HEIGHT))
-            .px(px(theme::SPACE_3))
-            .rounded(px(theme::RADIUS))
+            .px(px(theme::SPACE_4))
+            .rounded_full()
             .border_1()
             .border_color(border)
             .bg(bg)
@@ -453,14 +612,15 @@ pub struct StatePanel {
     body: Option<SharedString>,
     retry: Option<(SharedString, Callback)>,
     busy: bool,
+    icon: IconName,
 }
 
 impl StatePanel {
     pub fn loading(cx: &App) -> Self {
-        StatePanel { title: t(cx).common_loading.into(), body: None, retry: None, busy: true }
+        StatePanel { title: t(cx).common_loading.into(), body: None, retry: None, busy: true, icon: IconName::PackageSearch }
     }
     pub fn empty(cx: &App) -> Self {
-        StatePanel { title: t(cx).states_empty_title.into(), body: None, retry: None, busy: false }
+        StatePanel { title: t(cx).states_empty_title.into(), body: None, retry: None, busy: false, icon: IconName::PackageSearch }
     }
     /// `message` is the server's or the network's message; the retry button runs `on_retry`.
     pub fn error(cx: &App, message: impl Into<SharedString>, on_retry: impl Fn(&mut Window, &mut App) + 'static) -> Self {
@@ -469,46 +629,47 @@ impl StatePanel {
             body: Some(message.into()),
             retry: Some((t(cx).common_retry.into(), Rc::new(on_retry))),
             busy: false,
+            icon: IconName::CloudOff,
         }
     }
     /// A message with one button (for example 'Clear filters').
     pub fn action(title: &str, body: &str, label: &str, run: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        StatePanel { title: title.to_string().into(), body: Some(body.to_string().into()), retry: Some((label.to_string().into(), Rc::new(run))), busy: false }
+        StatePanel { title: title.to_string().into(), body: Some(body.to_string().into()), retry: Some((label.to_string().into(), Rc::new(run))), busy: false, icon: IconName::PackageSearch }
     }
     /// A plain message with a title and a line of help (an empty list with an explanation).
     pub fn message(_cx: &App, title: &str, body: &str) -> Self {
-        StatePanel { title: title.to_string().into(), body: Some(body.to_string().into()), retry: None, busy: false }
+        StatePanel { title: title.to_string().into(), body: Some(body.to_string().into()), retry: None, busy: false, icon: IconName::PackageSearch }
     }
     pub fn no_access(cx: &App) -> Self {
-        StatePanel { title: t(cx).states_no_access_title.into(), body: Some(t(cx).states_no_access_body.into()), retry: None, busy: false }
+        StatePanel { title: t(cx).states_no_access_title.into(), body: Some(t(cx).states_no_access_body.into()), retry: None, busy: false, icon: IconName::Lock }
     }
 }
 
 impl RenderOnce for StatePanel {
     fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
-        div()
-            .flex()
-            .flex_col()
+        card(cx)
             .items_center()
             .justify_center()
-            .gap(px(theme::SPACE_2))
-            .p(px(theme::SPACE_8))
-            .rounded(px(theme::RADIUS_CARD))
-            .border_1()
-            .border_color(color(cx, Token::Border))
-            .bg(color(cx, Token::Card))
-            .child(
-                div()
-                    .text_size(px(theme::TEXT_SECTION))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(color(cx, Token::Foreground))
-                    .child(self.title),
-            )
+            .gap(px(theme::SPACE_3))
+            .p(px(theme::PAGE_X))
+            .when(!self.busy, |d| {
+                d.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .size(px(theme::TILE_LARGE))
+                        .rounded(px(theme::RADIUS_BLOCK))
+                        .bg(color(cx, Token::Muted))
+                        .child(icon(cx, self.icon, theme::ICON_LARGE, Token::MutedForeground)),
+                )
+            })
+            .child(div().text_size(px(theme::TEXT_SECTION)).font_weight(FontWeight::EXTRA_BOLD).text_color(color(cx, Token::Heading)).child(self.title))
             .children(self.body.map(|b| {
-                div().max_w(px(theme::TEXT_MAX_WIDTH)).text_center().text_size(px(theme::TEXT_BODY)).text_color(color(cx, Token::MutedForeground)).child(b)
+                div().max_w(px(theme::TEXT_MAX_WIDTH)).text_center().text_size(px(theme::TEXT_LABEL)).text_color(color(cx, Token::MutedForeground)).child(b)
             }))
             .children(self.retry.map(|(label, run)| {
-                Button::new("state-retry").outline().label(label).on_click(move |_, window, cx| run(window, cx))
+                action_button("state-retry", label, None, false).on_click(move |_, window, cx| run(window, cx))
             }))
             .when(self.busy, |d| d.child(skeleton(cx)))
     }
@@ -578,11 +739,13 @@ pub struct DataTable {
     on_page: Option<Rc<dyn Fn(u32, &mut Window, &mut App)>>,
     on_row: Option<Rc<dyn Fn(usize, &mut Window, &mut App)>>,
     empty: Option<AnyElement>,
+    head: Option<AnyElement>,
+    danger: Vec<usize>,
 }
 
 impl DataTable {
     pub fn new(id: impl Into<SharedString>, columns: Vec<Column>) -> Self {
-        DataTable { id: id.into(), columns, rows: Vec::new(), paging: None, on_page: None, on_row: None, empty: None }
+        DataTable { id: id.into(), columns, rows: Vec::new(), paging: None, on_page: None, on_row: None, empty: None, head: None, danger: Vec::new() }
     }
     pub fn rows(mut self, rows: Vec<Vec<Cell>>) -> Self {
         self.rows = rows;
@@ -596,6 +759,16 @@ impl DataTable {
     /// Makes a row clickable; `f` gets the row's position.
     pub fn on_row_click(mut self, f: impl Fn(usize, &mut Window, &mut App) + 'static) -> Self {
         self.on_row = Some(Rc::new(f));
+        self
+    }
+    /// A heading inside the card, above the column names.
+    pub fn head(mut self, head: impl IntoElement) -> Self {
+        self.head = Some(head.into_any_element());
+        self
+    }
+    /// Rows (by position) tinted red: overdue loans. Their badge or note says so in text too.
+    pub fn danger_rows(mut self, rows: Vec<usize>) -> Self {
+        self.danger = rows;
         self
     }
     /// Shown instead of the rows when there are none.
@@ -620,28 +793,26 @@ impl RenderOnce for DataTable {
         let lang = state(cx).lang;
         let s = t(cx);
         let line = color(cx, Token::Border);
+        let inset = theme::CARD_PADDING - theme::SPACE_3;
         let header = div()
             .flex()
             .h(px(theme::TABLE_HEADER_HEIGHT))
+            .px(px(inset))
             .items_center()
-            .bg(color(cx, Token::Muted))
-            // GPUI does not clip children to the card's rounded corners (1 px: inside the border).
-            .rounded_t(px(theme::RADIUS_CARD - 1.0))
-            .border_b_1()
-            .border_color(line)
-            .text_size(px(theme::TEXT_TABLE))
+            .text_size(px(theme::TEXT_META))
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(color(cx, Token::MutedForeground))
             .children(self.columns.iter().map(|c| cell_box(c, c.title.clone())));
 
         let body: AnyElement = if self.rows.is_empty() {
             match self.empty {
-                Some(e) => div().p(px(theme::SPACE_4)).child(e).into_any_element(),
+                Some(e) => div().border_t_1().border_color(line).p(px(theme::CARD_PADDING)).child(e).into_any_element(),
                 None => div().into_any_element(),
             }
         } else {
             let hover = color(cx, Token::Muted);
             let table_id = self.id.clone();
+            let (danger, tint) = (self.danger.clone(), color(cx, Token::DangerSoft));
             let on_row = self.on_row.clone();
             div()
                 .flex()
@@ -653,11 +824,12 @@ impl RenderOnce for DataTable {
                         .flex()
                         .h(px(theme::TABLE_ROW_HEIGHT))
                         .items_center()
-                        .border_b_1()
+                        .px(px(inset))
+                        .border_t_1()
                         .border_color(line)
                         .text_size(px(theme::TEXT_TABLE))
                         .text_color(color(cx, Token::Foreground))
-                        .hover(move |s| s.bg(hover)) // row hover is instant (PRD_REDESIGN 10.4)
+                        .map(|d| if danger.contains(&i) { d.bg(tint) } else { d.hover(move |s| s.bg(hover)) }) // row hover is instant (PRD_REDESIGN 10.4)
                         .when(on_row.is_some(), |d| d.cursor_pointer())
                         .on_click(move |_, window, cx| {
                             if let Some(f) = &on_row {
@@ -684,7 +856,9 @@ impl RenderOnce for DataTable {
                 .items_center()
                 .justify_between()
                 .h(px(theme::TABLE_FOOTER_HEIGHT))
-                .px(px(theme::SPACE_3))
+                .px(px(theme::CARD_PADDING))
+                .border_t_1()
+                .border_color(line)
                 .text_size(px(theme::TEXT_TABLE))
                 .text_color(color(cx, Token::MutedForeground))
                 .child(i18n::showing(lang, from, to, p.total))
@@ -693,20 +867,16 @@ impl RenderOnce for DataTable {
                         .flex()
                         .items_center()
                         .gap(px(theme::SPACE_2))
-                        .child(Button::new("page-prev").outline().label(s.common_previous).disabled(page <= 1).on_click(move |_, w, cx| go_prev(page - 1, w, cx)))
+                        .child(action_button("page-prev", s.common_previous, None, false).disabled(page <= 1).on_click(move |_, w, cx| go_prev(page - 1, w, cx)))
                         .child(i18n::page(lang, page))
-                        .child(Button::new("page-next").outline().label(s.common_next).disabled(page >= pages).on_click(move |_, w, cx| go_next(page + 1, w, cx))),
+                        .child(action_button("page-next", s.common_next, None, false).disabled(page >= pages).on_click(move |_, w, cx| go_next(page + 1, w, cx))),
                 )
         });
 
-        div()
-            .flex()
-            .flex_col()
-            .rounded(px(theme::RADIUS_CARD))
-            .border_1()
-            .border_color(line)
-            .bg(color(cx, Token::Card))
+        card(cx)
+            .py(px(theme::SPACE_2))
             .overflow_hidden()
+            .children(self.head)
             .child(header)
             .child(body)
             .children(footer)

@@ -166,6 +166,50 @@ pub const TEXT_TABLE: f32 = 14.0;
 pub const TEXT_META: f32 = 13.0;
 pub const RADIUS: f32 = 12.0;
 pub const RADIUS_CARD: f32 = 28.0;
+/// Rounded corners between the control (12) and the panel (28): inputs, small blocks, the sign-in art panel.
+pub const RADIUS_INPUT: f32 = 14.0;
+pub const RADIUS_BLOCK: f32 = 20.0;
+pub const RADIUS_ART: f32 = 32.0;
+/// Page spacing (`--panel-gap`, `--page-x`, `--page-top`) and the padding inside a panel.
+pub const PANEL_GAP: f32 = 20.0;
+pub const PAGE_X: f32 = 40.0;
+pub const PAGE_TOP: f32 = 36.0;
+pub const CARD_PADDING: f32 = 28.0;
+/// Line icons, and the squares they sit in.
+pub const ICON_SMALL: f32 = 16.0;
+pub const ICON: f32 = 18.0;
+pub const ICON_LARGE: f32 = 26.0;
+pub const TILE_SMALL: f32 = 36.0;
+pub const TILE: f32 = 40.0;
+pub const TILE_LARGE: f32 = 56.0;
+/// The stock panel: its ribbon and the dot beside each statistic.
+pub const RIBBON_HEIGHT: f32 = 22.0;
+pub const RIBBON_MIN: f32 = 12.0;
+pub const DOT: f32 = 10.0;
+/// The stock bar: its box, the track, the minimum mark and the widest it gets.
+pub const STOCK_BAR_BOX: f32 = 16.0;
+pub const STOCK_BAR_TRACK: f32 = 8.0;
+pub const STOCK_BAR_MARK: f32 = 2.0;
+pub const STOCK_BAR_WIDTH: f32 = 160.0;
+pub const LOGO_RADIUS: f32 = 10.0;
+/// Columns of the dashboard tables.
+pub const COL_CATEGORY: f32 = 170.0;
+pub const COL_STOCK_BAR: f32 = 290.0;
+pub const COL_STATUS: f32 = 180.0;
+/// Fits the longest loan or purchase badge ("Menunggu persetujuan") with its icon.
+pub const COL_STATUS_WIDE: f32 = 220.0;
+pub const COL_PERSON: f32 = 220.0;
+pub const COL_NUMBER: f32 = 160.0;
+pub const COL_DATE: f32 = 180.0;
+pub const AMOUNT_WIDTH: f32 = 100.0;
+/// The sign-in screens: the art panel's share of the window, its picture, and the form.
+pub const AUTH_ART_SHARE: f32 = 0.53;
+pub const AUTH_ART_MIN_WINDOW: f32 = 1024.0;
+pub const AUTH_FORM_WIDTH: f32 = 400.0;
+pub const AUTH_INPUT_HEIGHT: f32 = 52.0;
+pub const BOXES_WIDTH: f32 = 378.0;
+pub const BOXES_HEIGHT: f32 = 402.0;
+pub const BOXES_EDGE: f32 = 4.0;
 /// The bundled fonts (`ezi-app/assets/fonts`): the interface, and item codes and reference numbers.
 pub const FONT_SANS: &str = "Plus Jakarta Sans";
 pub const FONT_MONO: &str = "JetBrains Mono";
@@ -201,29 +245,26 @@ pub const SPACE_6: f32 = 24.0;
 pub const SPACE_8: f32 = 32.0;
 // Fixed sizes of single widgets.
 pub const BADGE_HEIGHT: f32 = 30.0;
-pub const TABLE_FOOTER_HEIGHT: f32 = 48.0;
-pub const USER_ROW_HEIGHT: f32 = 64.0;
-/// Width of the green bar on the active sidebar item.
-pub const NAV_BAR_WIDTH: f32 = 3.0;
-/// The sidebar pictures (`app-shell.tsx`): the logo square and its wordmark, the page icon, the short active bar, the user avatar.
-pub const LOGO_SIZE: f32 = 32.0;
+pub const TABLE_FOOTER_HEIGHT: f32 = 64.0;
+/// The sidebar pictures (`app-shell.tsx`): the logo square and its wordmark, the page icon, the count pill, the user avatar.
+pub const LOGO_SIZE: f32 = 36.0;
 pub const LOGO_SIZE_LG: f32 = 40.0;
 pub const TEXT_LOGO_LG: f32 = 24.0;
 pub const LOGO_GAP: f32 = 10.0;
 pub const TEXT_LOGO: f32 = 20.0;
-pub const LOGO_ROW_HEIGHT: f32 = 56.0;
-pub const NAV_ICON: f32 = 16.0;
-pub const NAV_BAR_HEIGHT: f32 = 16.0;
-pub const AVATAR_SIZE: f32 = 36.0;
+pub const NAV_ICON: f32 = 20.0;
+pub const AVATAR_SIZE: f32 = 40.0;
 pub const BADGE_MIN_WIDTH: f32 = 24.0;
+pub const COUNT_HEIGHT: f32 = 22.0;
+pub const USER_MENU_ITEM: f32 = 44.0;
+pub const USER_ROW_HEIGHT: f32 = 64.0;
+pub const HAIRLINE: f32 = 1.0;
 /// The grey bars of a loading screen (skeleton) and how many.
 pub const SKELETON_BAR_HEIGHT: f32 = 14.0;
 pub const SKELETON_BARS: usize = 3;
 /// How much the skeleton dims at the dimmest point of its pulse.
 pub const SKELETON_LOW: f32 = 0.5;
 pub const DIALOG_WIDTH: f32 = 480.0;
-/// The sign-in, setup and change-password card.
-pub const AUTH_CARD_WIDTH: f32 = 420.0;
 /// Longest line of running text (about 65 characters at 15 px).
 pub const TEXT_MAX_WIDTH: f32 = 480.0;
 

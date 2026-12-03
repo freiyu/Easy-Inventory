@@ -183,6 +183,11 @@ impl StockPage {
         self.fetch_list(cx);
     }
 
+    /// The empty incoming-stock form (the dashboard's button).
+    pub fn incoming(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_move(LineMode::In, window, cx);
+    }
+
     fn open_detail(&mut self, id: i64, cx: &mut Context<Self>) {
         self.view = View::Detail(id);
         self.detail = Load::Loading;
@@ -273,7 +278,7 @@ impl StockPage {
                 StatePanel::error(cx, message, move |_, cx| this.update(cx, |p, cx| p.fetch_list(cx))).into_any_element()
             }
             Load::Ready((rows, meta)) => {
-                let columns = vec![Column::new(s.stock_col_number).width(175.), Column::new(s.stock_col_date).width(100.), Column::new(s.stock_col_type).width(140.), Column::new(s.stock_col_items), Column::new(s.stock_col_party).width(140.), Column::new(s.stock_col_total).right().width(120.), Column::new(s.stock_col_status).width(120.)];
+                let columns = vec![Column::new(s.stock_col_number).width(175.), Column::new(s.stock_col_date).width(100.), Column::new(s.stock_col_type).width(140.), Column::new(s.stock_col_items), Column::new(s.stock_col_party).width(140.), Column::new(s.stock_col_total).right().width(120.), Column::new(s.stock_col_status).width(theme::COL_STATUS)];
                 let cells: Vec<Vec<Cell>> = rows
                     .iter()
                     .map(|x| {

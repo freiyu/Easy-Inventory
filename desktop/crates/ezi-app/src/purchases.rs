@@ -223,6 +223,13 @@ impl PurchasesPage {
         self.fetch_list(cx);
     }
 
+    /// The list narrowed to what waits for approval (the dashboard's "Review").
+    pub fn show_pending(&mut self, cx: &mut Context<Self>) {
+        (self.prev_chip, self.chip, self.page) = (self.chip, CHIPS[1], 1);
+        self.view = View::List;
+        self.fetch_list(cx);
+    }
+
     fn open_detail(&mut self, id: i64, cx: &mut Context<Self>) {
         self.view = View::Detail(id);
         self.detail = Load::Loading;
@@ -370,11 +377,11 @@ impl PurchasesPage {
                 StatePanel::error(cx, message, move |_, cx| this.update(cx, |p, cx| p.fetch_list(cx))).into_any_element()
             }
             Load::Ready((rows, meta)) => {
-                let mut columns = vec![Column::new(s.purchases_col_number).width(130.)];
+                let mut columns = vec![Column::new(s.purchases_col_number).width(theme::COL_NUMBER)];
                 if admin {
                     columns.push(Column::new(s.purchases_col_requester).width(150.));
                 }
-                columns.extend([Column::new(s.purchases_col_items), Column::new(s.purchases_col_needed_by).width(125.), Column::new(s.purchases_col_status).width(170.)]);
+                columns.extend([Column::new(s.purchases_col_items), Column::new(s.purchases_col_needed_by).width(125.), Column::new(s.purchases_col_status).width(theme::COL_STATUS_WIDE)]);
                 let cells: Vec<Vec<Cell>> = rows
                     .iter()
                     .map(|p| {

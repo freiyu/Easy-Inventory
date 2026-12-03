@@ -19,6 +19,7 @@ macro_rules! strings {
 }
 
 strings! {
+    app_offline_note, dashboard_add_item, dashboard_incoming, dashboard_new_loan, dashboard_new_request, dashboard_col_stock_minimum, dashboard_review, dashboard_nothing_waiting,
     nav_stock_count, ui_stock_count_web,
     loans_partly, loans_col_returned, loans_col_still_out, loans_history, dashboard_loans_due, dashboard_no_loans_due, dashboard_view_all_loans, dashboard_col_borrower, dashboard_col_due_state, fields_good, fields_damaged, fields_lost, reports_col_good, reports_col_damaged, reports_col_lost, validation_return_nothing,
     app_name, app_product, app_tagline,
@@ -47,6 +48,14 @@ strings! {
 }
 
 pub const EN: Strings = Strings {
+    app_offline_note: "EZI runs on your office network without internet. Do not reuse passwords from other systems.",
+    dashboard_add_item: "+ Add item",
+    dashboard_incoming: "+ Incoming stock",
+    dashboard_new_loan: "+ New loan",
+    dashboard_new_request: "+ New loan request",
+    dashboard_col_stock_minimum: "Stock against minimum",
+    dashboard_review: "Review",
+    dashboard_nothing_waiting: "Nothing is waiting for you.",
     app_name: "EZI", app_product: "Inventory", app_tagline: "Office inventory and loans",
     nav_dashboard: "Dashboard", nav_group_inventory: "Inventory", nav_items: "Items", nav_categories: "Categories", nav_suppliers: "Suppliers",
     nav_stock: "Stock transactions", nav_group_operations: "Operations", nav_loans: "Loans", nav_purchases: "Purchase requests",
@@ -755,6 +764,14 @@ pub const EN: Strings = Strings {
 };
 
 pub const ID: Strings = Strings {
+    app_offline_note: "EZI berjalan di jaringan kantor tanpa internet. Jangan pakai password yang sama dengan sistem lain.",
+    dashboard_add_item: "+ Tambah barang",
+    dashboard_incoming: "+ Barang masuk",
+    dashboard_new_loan: "+ Peminjaman baru",
+    dashboard_new_request: "+ Ajukan pinjam",
+    dashboard_col_stock_minimum: "Stok terhadap minimum",
+    dashboard_review: "Periksa",
+    dashboard_nothing_waiting: "Tidak ada yang menunggu Anda.",
     app_name: "EZI", app_product: "Inventaris", app_tagline: "Inventaris dan peminjaman barang kantor",
     nav_dashboard: "Beranda", nav_group_inventory: "Inventaris", nav_items: "Barang", nav_categories: "Area dan jenis", nav_suppliers: "Supplier",
     nav_stock: "Transaksi stok", nav_group_operations: "Operasional", nav_loans: "Peminjaman", nav_purchases: "Pengajuan beli",
@@ -1500,12 +1517,73 @@ pub fn staff_desc(lang: Lang, first_name: &str) -> String {
     }
 }
 
-pub fn my_loans_caption(lang: Lang, overdue: i64) -> String {
-    match (lang, overdue) {
-        (Lang::En, 0) => "None overdue".into(),
-        (Lang::Id, 0) => "Tidak ada yang terlambat".into(),
-        (Lang::En, n) => format!("{n} overdue"),
-        (Lang::Id, n) => format!("{n} terlambat"),
+pub fn my_loans_caption(lang: Lang, overdue: i64, soon: i64) -> String {
+    let parts: Vec<String> = [
+        (overdue > 0).then(|| match lang { Lang::En => format!("{overdue} overdue"), Lang::Id => format!("{overdue} terlambat") }),
+        (soon > 0).then(|| match lang { Lang::En => format!("{soon} due soon"), Lang::Id => format!("{soon} segera jatuh tempo") }),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    match (parts.is_empty(), lang) {
+        (false, _) => parts.join(", "),
+        (true, Lang::En) => "None overdue".into(),
+        (true, Lang::Id) => "Tidak ada yang terlambat".into(),
+    }
+}
+
+pub fn of_minimum(lang: Lang, minimum: &str) -> String {
+    match lang {
+        Lang::En => format!("of {minimum}"),
+        Lang::Id => format!("dari {minimum}"),
+    }
+}
+
+pub fn loan_requests(lang: Lang, n: i64) -> String {
+    match lang {
+        Lang::En => format!("{n} loan {}", if n == 1 { "request" } else { "requests" }),
+        Lang::Id => format!("{n} pengajuan peminjaman"),
+    }
+}
+
+pub fn purchase_requests(lang: Lang, n: i64) -> String {
+    match lang {
+        Lang::En => format!("{n} purchase {}", if n == 1 { "request" } else { "requests" }),
+        Lang::Id => format!("{n} pengajuan beli"),
+    }
+}
+
+/// How soon a borrowed loan is due (web `loans.dueIn`).
+pub fn due_in(lang: Lang, days: i64) -> String {
+    match (lang, days) {
+        (Lang::En, 0) => "Due today".into(),
+        (Lang::En, 1) => "Due tomorrow".into(),
+        (Lang::En, n) => format!("Due in {n} days"),
+        (Lang::Id, 0) => "Jatuh tempo hari ini".into(),
+        (Lang::Id, 1) => "Jatuh tempo besok".into(),
+        (Lang::Id, n) => format!("Jatuh tempo {n} hari lagi"),
+    }
+}
+
+/// How late a loan is (web `loans.daysLate`).
+pub fn days_late(lang: Lang, days: i64) -> String {
+    match lang {
+        Lang::En => format!("{days} {} overdue", if days == 1 { "day" } else { "days" }),
+        Lang::Id => format!("Terlambat {days} hari"),
+    }
+}
+
+/// `due` is the date as shown (dd/MM/yyyy).
+pub fn due_soon_alert(lang: Lang, number: &str, items: &str, days: i64, due: &str) -> String {
+    match lang {
+        Lang::En => {
+            let when = match days { 0 => "today".into(), 1 => "tomorrow".into(), n => format!("in {n} days") };
+            format!("Loan {number} ({items}) is due {when}, on {due}.")
+        }
+        Lang::Id => {
+            let when = match days { 0 => "hari ini".into(), 1 => "besok".into(), n => format!("{n} hari lagi") };
+            format!("Peminjaman {number} ({items}) jatuh tempo {when}, pada {due}.")
+        }
     }
 }
 
@@ -1849,8 +1927,11 @@ mod tests {
     fn texts_with_numbers_read_like_the_web_app() {
         assert_eq!(staff_desc(Lang::En, "Staf"), "Welcome back, Staf. Here are your loans and the items you can request.");
         assert_eq!(staff_desc(Lang::Id, "Staf"), "Halo, Staf. Ini peminjaman Anda dan barang yang bisa Anda pinjam.");
-        assert_eq!((my_loans_caption(Lang::En, 0).as_str(), my_loans_caption(Lang::En, 2).as_str()), ("None overdue", "2 overdue"));
-        assert_eq!((my_loans_caption(Lang::Id, 0).as_str(), my_loans_caption(Lang::Id, 2).as_str()), ("Tidak ada yang terlambat", "2 terlambat"));
+        assert_eq!((my_loans_caption(Lang::En, 0, 0).as_str(), my_loans_caption(Lang::En, 2, 1).as_str()), ("None overdue", "2 overdue, 1 due soon"));
+        assert_eq!((my_loans_caption(Lang::Id, 0, 0).as_str(), my_loans_caption(Lang::Id, 0, 2).as_str()), ("Tidak ada yang terlambat", "2 segera jatuh tempo"));
+        assert_eq!((due_in(Lang::En, 0).as_str(), due_in(Lang::En, 3).as_str(), days_late(Lang::Id, 8).as_str()), ("Due today", "Due in 3 days", "Terlambat 8 hari"));
+        assert_eq!(due_soon_alert(Lang::En, "LN-2", "Kabel x2", 1, "01/11/2026"), "Loan LN-2 (Kabel x2) is due tomorrow, on 01/11/2026.");
+        assert_eq!((loan_requests(Lang::En, 1).as_str(), purchase_requests(Lang::Id, 2).as_str(), of_minimum(Lang::En, "10").as_str()), ("1 loan request", "2 pengajuan beli", "of 10"));
         assert_eq!(available_caption(Lang::En, 6), "Out of 6 active items");
         assert_eq!(available_caption(Lang::Id, 6), "Dari 6 barang aktif");
         assert_eq!(overdue_alert(Lang::En, "LN-2", "Kabel x2", "01/11/2026", 21), "Loan LN-2 (Kabel x2) was due on 01/11/2026 and is 21 days overdue. Please return it to an Admin.");
@@ -2010,7 +2091,9 @@ mod tests {
         let body = &source[start + 1..];
         let end = body.find("\n  },").expect("section end");
         let mut out = HashMap::new();
-        for line in body[..end].lines().skip(1) {
+        // A long text is written under its key: bring the two lines together.
+        let joined = body[..end].replace(":\n      \"", ": \"");
+        for line in joined.lines().skip(1) {
             let line = line.trim();
             let Some((key, rest)) = line.split_once(": \"") else { continue };
             let Some(value) = rest.strip_suffix("\",") else { continue };

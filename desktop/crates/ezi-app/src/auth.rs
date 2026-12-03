@@ -2,6 +2,7 @@
 //! Every network call runs on a background thread (the client blocks); the screen shows a busy state meanwhile.
 //! A password is read from its masked input into a `Password` at the moment it is sent, and is never logged or kept.
 
+use std::cell::OnceCell;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -12,13 +13,13 @@ use ezi_core::i18n::error_message;
 use ezi_core::nav::Page;
 use ezi_core::settings::{self, Settings};
 use ezi_core::theme::{self, Token};
-use gpui_kit::component::button::*;
+use gpui_kit::assets::IconName;
+use gpui_kit::component::Disableable;
 use gpui_kit::component::input::*;
-use gpui_kit::component::*;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
-use crate::dashboard::Dashboard;
+use crate::dashboard::{Dashboard, Go, GoTo};
 use crate::items::ItemsPage;
 use crate::activity::ActivityPage;
 use crate::backup::BackupPage;
@@ -32,7 +33,7 @@ use crate::stock::StockPage;
 use crate::users::UsersPage;
 use crate::shell::{AppShell, PageBuilder};
 use crate::state::{color, state, t, AppState};
-use crate::widgets::{toast, FormField, Logo, StatePanel, ToastKind};
+use crate::widgets::{action_button, icon, toast, FormField, Logo, StatePanel, ToastKind};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Screen {
@@ -291,7 +292,6 @@ impl AuthGate {
         });
         let client = self.client.clone().expect("a signed-in user has a client");
         let admin = user.role == ezi_core::api::Role::Admin;
-        let dashboard = cx.new(|cx| Dashboard::new(client.clone(), cx));
         let items = cx.new(|cx| ItemsPage::new(client.clone(), admin, window, cx));
         let loans = cx.new(|cx| LoansPage::new(client.clone(), admin, window, cx));
         let purchases = cx.new(|cx| PurchasesPage::new(client.clone(), admin, window, cx));
@@ -308,6 +308,37 @@ impl AuthGate {
             let activity = cx.new(|cx| ActivityPage::new(client.clone(), window, cx));
             AdminPages { categories, suppliers, stock, expenses, reports, backup, users, activity }
         });
+        // The dashboard's buttons and rows open other pages: the shell shows the page, then the page opens what was asked.
+        let shell_slot: Rc<OnceCell<WeakEntity<AppShell>>> = Rc::default();
+        let go: GoTo = {
+            let (shell, items, loans, purchases, master) = (shell_slot.clone(), items.clone(), loans.clone(), purchases.clone(), master.clone());
+            Rc::new(move |to: Go, window: &mut Window, cx: &mut App| {
+                let Some(shell) = shell.get().and_then(|s| s.upgrade()) else { return };
+                let page = match to {
+                    Go::NewLoan | Go::Loans | Go::Loan(_) | Go::PendingLoans => Page::Loans,
+                    Go::AddItem | Go::Items | Go::Item(_) => Page::Items,
+                    Go::Incoming => Page::Stock,
+                    Go::PendingPurchases => Page::Purchases,
+                };
+                shell.update(cx, |s, cx| s.go(page, window, cx));
+                match to {
+                    Go::NewLoan => loans.update(cx, |p, cx| p.new_loan(window, cx)),
+                    Go::Loan(id) => loans.update(cx, |p, cx| p.open_detail(id, cx)),
+                    Go::PendingLoans => loans.update(cx, |p, cx| p.show_pending(window, cx)),
+                    Go::AddItem => items.update(cx, |p, cx| p.new_item(window, cx)),
+                    Go::Item(id) => items.update(cx, |p, cx| p.open_detail(id, cx)),
+                    Go::Incoming => {
+                        if let Some(admin) = &master {
+                            admin.stock.update(cx, |p, cx| p.incoming(window, cx));
+                        }
+                    }
+                    Go::PendingPurchases => purchases.update(cx, |p, cx| p.show_pending(cx)),
+                    Go::Items => items.update(cx, |p, cx| p.clear_filters(window, cx)),
+                    Go::Loans => loans.update(cx, |p, cx| p.show_all(window, cx)),
+                }
+            })
+        };
+        let dashboard = cx.new(|cx| Dashboard::new(client.clone(), go, cx));
         let content: PageBuilder = {
             let (dashboard, items, loans, purchases, profile, master) = (dashboard.clone(), items.clone(), loans.clone(), purchases.clone(), profile.clone(), master.clone());
             Rc::new(move |page: Page, _window: &mut Window, cx: &mut App| match page {
@@ -365,6 +396,7 @@ impl AuthGate {
                     }
                 })
         });
+        let _ = shell_slot.set(shell.downgrade());
         shell.update(cx, |s, cx| s.refresh_badges(cx));
         self.shell = Some(shell.into());
         self.user = Some(user);
@@ -396,8 +428,10 @@ impl AuthGate {
         let _ = settings::save(path, &Settings { server_url: Some(client.base_url().to_string()), lang: Some(lang.to_string()) });
     }
 
-    fn field(&self, label: &'static str, key: &'static str, input: &Entity<InputState>) -> FormField {
-        FormField::new(label, Input::new(input)).error(self.errors.get(key).cloned())
+    fn field(&self, label: &'static str, key: &'static str, input: &Entity<InputState>, cx: &App) -> FormField {
+        // `Input::h` is for multi-line fields only: the height of a single line is set through `Styled`.
+        let control = Styled::h(Input::new(input).bg(color(cx, Token::Card)).border_color(color(cx, Token::Input)), px(theme::AUTH_INPUT_HEIGHT));
+        FormField::new(label, control).error(self.errors.get(key).cloned())
     }
 }
 
@@ -412,7 +446,7 @@ fn field_key(name: &str) -> Option<&'static str> {
 }
 
 impl Render for AuthGate {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if let Some(shell) = &self.shell {
             return shell.clone().into_any_element();
         }
@@ -427,39 +461,41 @@ impl Render for AuthGate {
         let mut fields: Vec<AnyElement> = Vec::new();
         match self.screen {
             Screen::Login => {
-                fields.push(self.field(s.ui_server_address, "server", &self.server).hint(s.ui_server_address_hint).into_any_element());
-                fields.push(self.field(s.fields_email, "email", &self.email).into_any_element());
-                fields.push(self.field(s.fields_password, "password", &self.password).into_any_element());
+                fields.push(self.field(s.ui_server_address, "server", &self.server, cx).hint(s.ui_server_address_hint).into_any_element());
+                fields.push(self.field(s.fields_email, "email", &self.email, cx).into_any_element());
+                fields.push(self.field(s.fields_password, "password", &self.password, cx).into_any_element());
             }
             Screen::Setup => {
-                fields.push(self.field(s.fields_full_name, "name", &self.name).into_any_element());
-                fields.push(self.field(s.fields_email, "email", &self.email).into_any_element());
-                fields.push(self.field(s.fields_password, "password", &self.password).hint(s.auth_password_hint).into_any_element());
-                fields.push(self.field(s.fields_confirm_password, "confirm", &self.confirm).into_any_element());
+                fields.push(self.field(s.fields_full_name, "name", &self.name, cx).into_any_element());
+                fields.push(self.field(s.fields_email, "email", &self.email, cx).into_any_element());
+                fields.push(self.field(s.fields_password, "password", &self.password, cx).hint(s.auth_password_hint).into_any_element());
+                fields.push(self.field(s.fields_confirm_password, "confirm", &self.confirm, cx).into_any_element());
             }
             Screen::ForcedChange => {
-                fields.push(self.field(s.fields_new_password, "password", &self.password).hint(s.auth_password_hint).into_any_element());
-                fields.push(self.field(s.fields_confirm_password, "confirm", &self.confirm).into_any_element());
+                fields.push(self.field(s.fields_new_password, "password", &self.password, cx).hint(s.auth_password_hint).into_any_element());
+                fields.push(self.field(s.fields_confirm_password, "confirm", &self.confirm, cx).into_any_element());
             }
         }
 
-        let alert = |text: SharedString, bg: Token, cx: &App| {
+        let alert = |text: SharedString, bg: Token, mark: Token, name: IconName, cx: &App| {
             div()
-                .px(px(theme::SPACE_3))
-                .py(px(theme::SPACE_2))
-                .rounded(px(theme::RADIUS))
+                .flex()
+                .items_start()
+                .gap(px(theme::LOGO_GAP))
+                .px(px(theme::RADIUS_INPUT))
+                .py(px(theme::SPACE_3))
+                .rounded(px(theme::RADIUS_INPUT))
                 .bg(color(cx, bg))
-                .text_size(px(theme::TEXT_TABLE))
-                .text_color(color(cx, Token::Foreground))
-                .child(text)
+                .text_size(px(theme::TEXT_LABEL))
+                .text_color(color(cx, Token::Heading))
+                .child(icon(cx, name, theme::ICON, mark))
+                .child(div().flex_1().min_w_0().child(text))
         };
+        let full = |id: &'static str, label: &str, primary: bool| action_button(id, label.to_string(), None, primary).w_full().h(px(theme::AUTH_INPUT_HEIGHT));
 
         let secondary: Option<AnyElement> = match self.screen {
             Screen::Setup => Some(
-                Button::new("to-sign-in")
-                    .outline()
-                    .w_full()
-                    .label(s.auth_go_to_sign_in)
+                full("to-sign-in", s.auth_go_to_sign_in, false)
                     .disabled(self.busy)
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.screen = Screen::Login;
@@ -472,10 +508,7 @@ impl Render for AuthGate {
                     .into_any_element(),
             ),
             Screen::ForcedChange => Some(
-                Button::new("leave")
-                    .outline()
-                    .w_full()
-                    .label(s.user_sign_out)
+                full("leave", s.user_sign_out, false)
                     .disabled(self.busy)
                     .on_click(cx.listener(|this, _, window, cx| this.sign_out(window, cx)))
                     .into_any_element(),
@@ -483,41 +516,103 @@ impl Render for AuthGate {
             Screen::Login => None,
         };
 
+        // The green panel with the illustration stands beside the form when the window has room for both.
+        let wide = window.viewport_size().width >= px(theme::AUTH_ART_MIN_WINDOW);
+        let note = || div().text_size(px(theme::TEXT_BODY)).max_w(px(theme::TEXT_MAX_WIDTH)).child(s.app_offline_note);
+        let art = div().flex().flex_none().w(relative(theme::AUTH_ART_SHARE)).h_full().p(px(theme::SPACE_4)).child(
+            div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .justify_between()
+                .gap(px(theme::SPACE_6))
+                .p(px(theme::PAGE_X))
+                .rounded(px(theme::RADIUS_ART))
+                .bg(color(cx, Token::SuccessSoft))
+                .overflow_hidden()
+                .child(Logo::new(true))
+                .child(div().flex().flex_1().min_h_0().items_center().justify_center().child(boxes(cx)))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(theme::SPACE_2))
+                        .child(div().text_size(px(theme::TEXT_KPI)).font_weight(FontWeight::EXTRA_BOLD).text_color(color(cx, Token::Heading)).child(s.app_tagline))
+                        .child(note()),
+                ),
+        );
+
+        let form = div()
+            .w(px(theme::AUTH_FORM_WIDTH))
+            .flex()
+            .flex_col()
+            .gap(px(theme::RADIUS_INPUT + theme::SPACE_1))
+            .when(!wide, |d| d.child(Logo::new(false)))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(theme::SPACE_1_5))
+                    .children(eyebrow.map(|e| div().text_size(px(theme::TEXT_LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(muted).child(e)))
+                    .child(div().text_size(px(theme::TEXT_TITLE)).line_height(relative(1.2)).font_weight(FontWeight::EXTRA_BOLD).text_color(color(cx, Token::Heading)).child(title))
+                    .children(intro.map(|i| div().text_size(px(theme::TEXT_BODY)).text_color(muted).child(i))),
+            )
+            .children(self.notice.clone().map(|n| alert(n, Token::InfoSoft, Token::InfoIcon, IconName::Info, cx)))
+            .children(fields)
+            .children(self.form_error.clone().map(|e| alert(e, Token::DangerSoft, Token::DangerIcon, IconName::TriangleAlert, cx)))
+            .child(full("submit", submit_label, true).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.submit(window, cx))))
+            .children(secondary)
+            .when(!wide, |d| d.child(note().text_color(muted)));
+
         div()
             .size_full()
             .flex()
-            .items_center()
-            .justify_center()
             .bg(color(cx, Token::Background))
             .text_color(color(cx, Token::Foreground))
+            .when(wide, |d| d.child(art))
             .child(
-                div()
-                    .w(px(theme::AUTH_CARD_WIDTH))
-                    .flex()
-                    .flex_col()
-                    .gap(px(theme::SPACE_4))
-                    .p(px(theme::SPACE_6))
-                    .rounded(px(theme::RADIUS_CARD))
-                    .border_1()
-                    .border_color(color(cx, Token::Border))
-                    .bg(color(cx, Token::Card))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(theme::SPACE_1))
-                            .child(Logo::new(true))
-                            .child(div().text_size(px(theme::TEXT_TABLE)).text_color(muted).child(s.app_tagline)),
-                    )
-                    .children(eyebrow.map(|e| div().text_size(px(theme::TEXT_TABLE)).font_weight(FontWeight::SEMIBOLD).text_color(muted).child(e)))
-                    .child(div().text_size(px(theme::TEXT_TITLE)).font_weight(FontWeight::SEMIBOLD).child(title))
-                    .children(intro.map(|i| div().text_size(px(theme::TEXT_BODY)).text_color(muted).child(i)))
-                    .children(self.notice.clone().map(|n| alert(n, Token::InfoSoft, cx)))
-                    .children(fields)
-                    .children(self.form_error.clone().map(|e| alert(e, Token::DangerSoft, cx)))
-                    .child(Button::new("submit").primary().w_full().label(submit_label).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.submit(window, cx))))
-                    .children(secondary),
+                // Scrolls when the setup form is taller than the window; otherwise the form sits in the middle.
+                div().id("auth-form").flex_1().h_full().overflow_y_scroll().child(div().flex().min_h_full().items_center().justify_center().p(px(theme::SPACE_6)).child(form)),
             )
             .into_any_element()
     }
+}
+
+/// The isometric stack of boxes on the sign-in panel (web `shared/boxes.tsx`). Decoration only.
+/// Back to front, each box by the centre of its top face, in the picture's own 378 x 402 grid.
+fn boxes(cx: &App) -> impl IntoElement {
+    const BOXES: [(f32, f32); 8] = [(189.1, 37.4), (126.5, 146.2), (252.3, 146.2), (189.1, 182.3), (63.2, 255.1), (314.9, 255.1), (126.5, 291.1), (252.3, 291.1)];
+    const W: f32 = 61.2;
+    const T: f32 = 35.4;
+    const H: f32 = 72.8;
+    let (top, left, right, edge) = (color(cx, Token::Card), color(cx, Token::FillSafe), color(cx, Token::BoxRight), color(cx, Token::SuccessSoft));
+    canvas(
+        |_, _, _| (),
+        move |bounds, _, window, _| {
+            // Fits the space it is given, never larger than drawn.
+            let scale = (f32::from(bounds.size.width) / theme::BOXES_WIDTH).min(f32::from(bounds.size.height) / theme::BOXES_HEIGHT).min(1.0);
+            let origin = bounds.center() - point(px(theme::BOXES_WIDTH * scale / 2.0), px(theme::BOXES_HEIGHT * scale / 2.0));
+            let at = |x: f32, y: f32| origin + point(px(x * scale), px(y * scale));
+            for (x, y) in BOXES {
+                let faces = [
+                    (top, [(x, y - T), (x + W, y), (x, y + T), (x - W, y)]),
+                    (left, [(x - W, y), (x, y + T), (x, y + T + H), (x - W, y + H)]),
+                    (right, [(x + W, y), (x, y + T), (x, y + T + H), (x + W, y + H)]),
+                ];
+                for (fill_color, corners) in faces {
+                    for (mut path, paint_color) in [(PathBuilder::fill(), fill_color), (PathBuilder::stroke(px(theme::BOXES_EDGE * scale)), edge)] {
+                        path.move_to(at(corners[0].0, corners[0].1));
+                        for (px_, py_) in &corners[1..] {
+                            path.line_to(at(*px_, *py_));
+                        }
+                        path.close();
+                        if let Ok(path) = path.build() {
+                            window.paint_path(path, paint_color);
+                        }
+                    }
+                }
+            }
+        },
+    )
+    .size_full()
 }
