@@ -11,11 +11,12 @@ use ezi_core::theme::{self, Token};
 use gpui_kit::component::button::*;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::Disableable;
+use gpui_kit::component::Sizable;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use crate::state::{color, state, t};
-use crate::widgets::{Callback, FormField};
+use crate::widgets::{Callback, FormField, action_button, form_actions, section_card, section_title, AlertBanner};
 
 pub type Run = Arc<dyn Fn(String) -> Result<(), ApiError> + Send + Sync>;
 
@@ -85,24 +86,17 @@ impl Render for ReasonPrompt {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let s = t(cx);
         let cancel = self.on_cancel.clone();
-        let confirm = Button::new("reason-confirm").label(if self.busy { s.common_saving } else { self.confirm.as_ref() }).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.submit(window, cx)));
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(theme::SPACE_4))
+        let confirm = action_button("reason-confirm", if self.busy { s.common_saving.to_string() } else { self.confirm.to_string() }, None, true).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.submit(window, cx)));
+        section_card(cx)
             .max_w(px(theme::FORM_MAX_WIDTH))
-            .child(div().text_size(px(theme::TEXT_TITLE)).font_weight(FontWeight::SEMIBOLD).child(self.title.clone()))
+            .child(section_title(cx, self.title.clone()))
             .child(div().text_size(px(theme::TEXT_BODY)).text_color(color(cx, Token::MutedForeground)).child(self.body.clone()))
-            .child(FormField::new(s.fields_reason.to_string(), Input::new(&self.input)).required().error(self.error.clone()))
-            .children(self.form_error.clone().map(|e| {
-                div().px(px(theme::SPACE_3)).py(px(theme::SPACE_2)).rounded(px(theme::RADIUS)).bg(color(cx, Token::DangerSoft)).text_size(px(theme::TEXT_TABLE)).text_color(color(cx, Token::Foreground)).child(e)
-            }))
+            .child(FormField::new(s.fields_reason.to_string(), Input::new(&self.input).large()).required().error(self.error.clone()))
+            .children(self.form_error.clone().map(AlertBanner::danger))
             .child(
-                div()
-                    .flex()
-                    .gap(px(theme::SPACE_2))
-                    .child(if self.danger { confirm.danger() } else { confirm.primary() })
-                    .child(Button::new("reason-cancel").outline().label(s.common_cancel).disabled(self.busy).on_click(move |_, w, cx| cancel(w, cx))),
+                form_actions()
+                    .child(action_button("reason-cancel", s.common_cancel, None, false).disabled(self.busy).on_click(move |_, w, cx| cancel(w, cx)))
+                    .child(if self.danger { confirm.danger() } else { confirm }),
             )
     }
 }

@@ -10,16 +10,17 @@ use ezi_core::format::format_number;
 use ezi_core::i18n::{self, error_message};
 use ezi_core::models::Item;
 use ezi_core::theme::{self, Token};
-use gpui_kit::component::button::*;
+use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::select::{SearchableVec, Select, SelectEvent, SelectState};
-use gpui_kit::component::{Disableable, IndexPath};
+use gpui_kit::component::{Disableable, IndexPath, Sizable};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use std::sync::Arc;
 
 use crate::load::Load;
 use crate::state::{color, state, t};
+use crate::widgets::action_button;
 use crate::widgets::{FormField, StatePanel};
 
 type Choice = Entity<SelectState<SearchableVec<String>>>;
@@ -198,7 +199,7 @@ impl Render for LinesEditor {
             let error = |field: &str| self.errors.get(&format!("lines.{i}.{field}")).cloned();
             let item = row.pick.and_then(|p| self.items_ready().get(p));
             let hint = item.filter(|_| mode == LineMode::Out).map(|it| i18n::available_hint(lang, it.available_for_loan, &it.unit));
-            let mut quantity = FormField::new(s.fields_quantity.to_string(), Input::new(&row.quantity)).required().error(error("quantity"));
+            let mut quantity = FormField::new(s.fields_quantity.to_string(), Input::new(&row.quantity).large()).required().error(error("quantity"));
             if let Some(h) = hint {
                 quantity = quantity.hint(h);
             }
@@ -207,18 +208,16 @@ impl Render for LinesEditor {
                 .items_start()
                 .gap(px(theme::SPACE_3))
                 .p(px(theme::SPACE_3))
-                .rounded(px(theme::RADIUS))
+                .rounded(px(theme::RADIUS_INPUT))
                 .border_1()
                 .border_color(color(cx, Token::Border))
                 .bg(color(cx, Token::Muted))
-                .child(div().flex_1().min_w_0().child(FormField::new(s.fields_item.to_string(), Select::new(&row.select).placeholder(s.ui_pick_item)).required().error(error("itemId"))))
+                .child(div().flex_1().min_w_0().child(FormField::new(s.fields_item.to_string(), Select::new(&row.select).large().placeholder(s.ui_pick_item)).required().error(error("itemId"))))
                 .child(div().w(px(theme::LINE_QUANTITY_WIDTH)).child(quantity))
-                .when(mode == LineMode::In, |d| d.child(div().w(px(theme::LINE_PRICE_WIDTH)).child(FormField::new(s.fields_unit_price.to_string(), Input::new(&row.price)).required().error(error("unitPrice")))))
+                .when(mode == LineMode::In, |d| d.child(div().w(px(theme::LINE_PRICE_WIDTH)).child(FormField::new(s.fields_unit_price.to_string(), Input::new(&row.price).large()).required().error(error("unitPrice")))))
                 .child(
                     div().pt(px(theme::LINE_REMOVE_OFFSET)).child(
-                        Button::new(SharedString::from(format!("line-remove-{key}")))
-                            .outline()
-                            .label(s.stock_remove_line)
+                        action_button(SharedString::from(format!("line-remove-{key}")), s.stock_remove_line, Some(IconName::Trash), false)
                             .disabled(!many)
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.rows.retain(|r| r.key != key);
@@ -235,7 +234,7 @@ impl Render for LinesEditor {
             .gap(px(theme::SPACE_3))
             .children(self.errors.get("lines").cloned().map(|e| div().text_size(px(theme::TEXT_TABLE)).font_weight(FontWeight::SEMIBOLD).text_color(color(cx, Token::DangerIcon)).child(e)))
             .children(rows)
-            .child(div().flex().child(Button::new("line-add").outline().label(s.stock_add_line).on_click(cx.listener(|this, _, window, cx| {
+            .child(div().flex().child(action_button("line-add", s.stock_add_line, Some(IconName::Plus), false).on_click(cx.listener(|this, _, window, cx| {
                 this.add_row(window, cx);
                 if let Some(row) = this.rows.last_mut() {
                     row.fresh = true;

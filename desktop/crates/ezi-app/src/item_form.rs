@@ -12,15 +12,15 @@ use ezi_core::i18n::error_message;
 use ezi_core::models::{Item, NameOption};
 use ezi_core::photo;
 use ezi_core::theme::{self, Token};
-use gpui_kit::component::button::*;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::select::{SearchableVec, Select, SelectEvent, SelectState};
 use gpui_kit::component::{Disableable, IndexPath};
+use gpui_kit::component::Sizable;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use crate::state::{color, state, t};
-use crate::widgets::{toast, FormField, PhotoView, StatePanel, ToastKind};
+use crate::widgets::{toast, FormField, PhotoView, StatePanel, ToastKind, action_button, breadcrumb, form_actions, page_header, section_card, section_title, AlertBanner};
 
 type Choice = Entity<SelectState<SearchableVec<String>>>;
 pub type Done = Rc<dyn Fn(Option<i64>, &mut Window, &mut App)>;
@@ -319,8 +319,9 @@ impl ItemForm {
     }
 }
 
-fn section(cx: &App, title: &str) -> impl IntoElement {
-    div().text_size(px(theme::TEXT_SECTION)).font_weight(FontWeight::SEMIBOLD).text_color(color(cx, Token::Foreground)).child(title.to_string())
+/// Two fields side by side.
+fn pair(left: impl IntoElement, right: impl IntoElement) -> Div {
+    div().flex().items_start().gap(px(theme::SPACE_4)).child(div().flex_1().min_w_0().child(left)).child(div().flex_1().min_w_0().child(right))
 }
 
 impl Render for ItemForm {
@@ -328,11 +329,9 @@ impl Render for ItemForm {
         let s = t(cx);
         let creating = self.editing.is_none();
         let this = cx.entity();
-        let head = div()
-            .flex()
-            .flex_col()
-            .gap(px(theme::SPACE_1))
-            .child(div().text_size(px(theme::TEXT_TITLE)).font_weight(FontWeight::SEMIBOLD).child(if creating { s.items_add_title } else { s.items_edit_title }));
+        let (title, desc) = if creating { (s.items_add_title, s.items_add_desc) } else { (s.items_edit_title, s.items_edit_desc) };
+        let back = self.on_done.clone();
+        let head = div().flex().flex_col().gap(px(theme::SPACE_3)).child(breadcrumb(cx, "item-back", s.items_title, title, move |w, cx| back(None, w, cx))).child(page_header(cx, title, desc, Vec::new()));
 
         let body: AnyElement = match (&self.options, &self.selects) {
             (None, _) => StatePanel::loading(cx).into_any_element(),
@@ -343,7 +342,7 @@ impl Render for ItemForm {
             (Some(Ok(())), Some(sel)) => {
                 let code = self.editing.as_ref().and_then(|i| i.code.clone()).unwrap_or_else(|| s.items_code_auto.to_string());
                 let stock_field: AnyElement = if creating {
-                    self.field(s.fields_opening_stock, "opening", Input::new(&self.opening)).hint(s.items_opening_hint).into_any_element()
+                    self.field(s.fields_opening_stock, "opening", Input::new(&self.opening).large()).hint(s.items_opening_hint).into_any_element()
                 } else {
                     let current = self.editing.as_ref().and_then(|i| i.current_stock).unwrap_or(0);
                     FormField::new(s.items_current_stock.to_string(), div().text_size(px(theme::TEXT_BODY)).child(ezi_core::format::format_number(current))).hint(s.items_opening_read_only).into_any_element()
@@ -351,34 +350,30 @@ impl Render for ItemForm {
                 let photo_actions = div()
                     .flex()
                     .gap(px(theme::SPACE_2))
-                    .child(Button::new("photo-choose").outline().label(s.ui_browse).on_click(cx.listener(|this, _, window, cx| this.choose_file(window, cx))))
+                    .child(action_button("photo-choose", s.ui_browse, None, false).on_click(cx.listener(|this, _, window, cx| this.choose_file(window, cx))))
                     .when(self.editing.as_ref().is_some_and(|i| i.photo_version.is_some()) && !self.remove_photo, |d| {
-                        d.child(Button::new("photo-remove").outline().label(s.items_photo_remove).on_click(cx.listener(|this, _, _, cx| {
+                        d.child(action_button("photo-remove", s.items_photo_remove, None, false).on_click(cx.listener(|this, _, _, cx| {
                             this.remove_photo = true;
                             this.photo = None;
                             cx.notify();
                         })))
                     });
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(theme::SPACE_4))
-                    .max_w(px(theme::FORM_MAX_WIDTH))
-                    .child(section(cx, s.items_section_basic))
-                    .child(FormField::new(s.items_field_code.to_string(), div().text_size(px(theme::TEXT_BODY)).text_color(color(cx, Token::MutedForeground)).child(code)).hint(s.items_code_hint))
-                    .child(self.field(s.fields_name, "name", Input::new(&self.name)).required())
-                    .child(self.field(s.fields_category, "category", Select::new(&sel.category).placeholder(s.validation_select_category)).required())
-                    .child(self.field(s.fields_subcategory, "subcategory", Select::new(&sel.subcategory).placeholder(s.validation_select_subcategory)).required())
-                    .child(self.field(s.fields_unit, "unit", Select::new(&sel.unit).placeholder(s.validation_select_unit)).required())
-                    .child(section(cx, s.items_section_stock))
-                    .child(stock_field)
-                    .child(self.field(s.fields_minimum_stock, "minimum", Input::new(&self.minimum)).hint(s.items_minimum_hint).required())
-                    .child(section(cx, s.items_section_purchasing))
-                    .child(self.field(s.fields_last_price, "price", Input::new(&self.price)))
-                    .child(self.field(s.fields_preferred_supplier, "supplier", Select::new(&sel.supplier)))
-                    .child(self.field(s.fields_location, "location", Input::new(&self.location)))
-                    .child(self.field(s.common_notes, "notes", Input::new(&self.notes)))
-                    .child(section(cx, s.items_field_photo))
+                let code_field = FormField::new(s.items_field_code.to_string(), div().text_size(px(theme::TEXT_BODY)).text_color(color(cx, Token::MutedForeground)).child(code)).hint(s.items_code_hint);
+                section_card(cx)
+                    .max_w(px(theme::FORM_WIDE_WIDTH))
+                    .child(section_title(cx, s.items_section_basic))
+                    .child(pair(code_field, self.field(s.fields_name, "name", Input::new(&self.name).large()).required()))
+                    .child(pair(
+                        self.field(s.fields_category, "category", Select::new(&sel.category).placeholder(s.validation_select_category).large()).required(),
+                        self.field(s.fields_subcategory, "subcategory", Select::new(&sel.subcategory).placeholder(s.validation_select_subcategory).large()).required(),
+                    ))
+                    .child(pair(self.field(s.fields_unit, "unit", Select::new(&sel.unit).placeholder(s.validation_select_unit).large()).required(), div()))
+                    .child(section_title(cx, s.items_section_stock))
+                    .child(pair(stock_field, self.field(s.fields_minimum_stock, "minimum", Input::new(&self.minimum).large()).hint(s.items_minimum_hint).required()))
+                    .child(section_title(cx, s.items_section_purchasing))
+                    .child(pair(self.field(s.fields_last_price, "price", Input::new(&self.price).large()), self.field(s.fields_preferred_supplier, "supplier", Select::new(&sel.supplier).large())))
+                    .child(pair(self.field(s.fields_location, "location", Input::new(&self.location).large()), self.field(s.common_notes, "notes", Input::new(&self.notes).large())))
+                    .child(section_title(cx, s.items_field_photo))
                     .child(
                         div()
                             .flex()
@@ -390,22 +385,18 @@ impl Render for ItemForm {
                                     .flex_col()
                                     .flex_1()
                                     .gap(px(theme::SPACE_2))
-                                    .child(self.field(s.ui_file_path, "photo", Input::new(&self.photo_path)).hint(s.items_photo_hint))
+                                    .child(self.field(s.ui_file_path, "photo", Input::new(&self.photo_path).large()).hint(s.items_photo_hint))
                                     .child(photo_actions),
                             ),
                     )
-                    .children(self.form_error.clone().map(|e| {
-                        div().px(px(theme::SPACE_3)).py(px(theme::SPACE_2)).rounded(px(theme::RADIUS)).bg(color(cx, Token::DangerSoft)).text_size(px(theme::TEXT_TABLE)).text_color(color(cx, Token::Foreground)).child(e)
-                    }))
+                    .children(self.form_error.clone().map(AlertBanner::danger))
                     .child(
-                        div()
-                            .flex()
-                            .gap(px(theme::SPACE_2))
-                            .child(Button::new("item-save").primary().label(if self.busy { s.common_saving } else { s.items_save_item }).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.save(window, cx))))
-                            .child(Button::new("item-cancel").outline().label(s.common_cancel).disabled(self.busy).on_click({
+                        form_actions()
+                            .child(action_button("item-cancel", s.common_cancel, None, false).disabled(self.busy).on_click({
                                 let done = self.on_done.clone();
                                 move |_, w, cx| done(None, w, cx)
-                            })),
+                            }))
+                            .child(action_button("item-save", if self.busy { s.common_saving } else { s.items_save_item }, None, true).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.save(window, cx)))),
                     )
                     .into_any_element()
             }

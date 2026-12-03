@@ -200,8 +200,12 @@ pub const COL_STATUS: f32 = 180.0;
 pub const COL_STATUS_WIDE: f32 = 220.0;
 pub const COL_PERSON: f32 = 220.0;
 pub const COL_NUMBER: f32 = 160.0;
+pub const COL_DATE_SHORT: f32 = 120.0;
+/// "Opening stock" and "Stok awal" without cutting the heading.
+pub const COL_STOCK_OPENING: f32 = 120.0;
 pub const COL_DATE: f32 = 180.0;
 pub const AMOUNT_WIDTH: f32 = 100.0;
+pub const COL_MINIMUM: f32 = 100.0;
 /// The sign-in screens: the art panel's share of the window, its picture, and the form.
 pub const AUTH_ART_SHARE: f32 = 0.53;
 pub const AUTH_ART_MIN_WINDOW: f32 = 1024.0;
@@ -225,10 +229,12 @@ pub const FILTER_STATUS_WIDTH: f32 = 150.0;
 pub const SIDE_CARD_WIDTH: f32 = 280.0;
 /// Widest a form may be: about 65 characters of text (PRD_REDESIGN.md 10.2).
 pub const FORM_MAX_WIDTH: f32 = 560.0;
+/// A form with two fields side by side.
+pub const FORM_WIDE_WIDTH: f32 = 900.0;
 /// The columns of an item line (`LinesEditor`): quantity, unit price, and the gap that lines the remove button up with the inputs.
 pub const LINE_QUANTITY_WIDTH: f32 = 130.0;
 pub const LINE_PRICE_WIDTH: f32 = 150.0;
-pub const LINE_REMOVE_OFFSET: f32 = 26.0;
+pub const LINE_REMOVE_OFFSET: f32 = 28.0;
 /// The dot of a step on a progress card.
 pub const STEP_DOT: f32 = 20.0;
 /// Side of the square photo of an item.
@@ -259,6 +265,8 @@ pub const COUNT_HEIGHT: f32 = 22.0;
 pub const USER_MENU_ITEM: f32 = 44.0;
 pub const USER_ROW_HEIGHT: f32 = 64.0;
 pub const HAIRLINE: f32 = 1.0;
+/// The web `--hero-line` is `--hero-muted` at this opacity.
+pub const HERO_LINE_ALPHA: f32 = 0.25;
 /// The grey bars of a loading screen (skeleton) and how many.
 pub const SKELETON_BAR_HEIGHT: f32 = 14.0;
 pub const SKELETON_BARS: usize = 3;

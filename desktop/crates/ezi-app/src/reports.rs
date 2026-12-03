@@ -19,7 +19,6 @@ use gpui_kit::*;
 
 use crate::load::Load;
 use crate::state::{color, state, t};
-use crate::stock::type_tone;
 use crate::widgets::{stock_tone, toast, Badge, Cell, Column, DataTable, Paging, StatePanel, ToastKind};
 
 /// Rows per page: the dense layout of the redesign (PRD_REDESIGN.md 10.2).
@@ -378,7 +377,7 @@ impl Render for ReportsPage {
                                 vec![
                                     format_date(&m.date).into(),
                                     m.item_name.clone().into(),
-                                    Badge::new(type_tone(&m.kind), i18n::tx_type_label(lang, &m.kind)).into(),
+                                    Badge::tx_type(lang, &m.kind).into(),
                                     Cell::Element(div().text_color(color(cx, tone)).child(format!("{sign}{}", format_number(m.quantity_change))).into_any_element()),
                                     format_number(m.balance_after).into(),
                                     m.user_name.clone().into(),

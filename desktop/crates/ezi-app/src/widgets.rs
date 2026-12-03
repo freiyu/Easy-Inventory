@@ -58,11 +58,174 @@ pub fn page_header(cx: &App, title: impl Into<SharedString>, description: impl I
             div()
                 .flex()
                 .flex_col()
+                .min_w_0()
+                .max_w(px(theme::TEXT_MAX_WIDTH))
                 .gap(px(theme::SPACE_1))
                 .child(div().text_size(px(theme::TEXT_TITLE)).font_weight(FontWeight::EXTRA_BOLD).text_color(color(cx, Token::Heading)).line_height(relative(1.2)).child(title.into()))
-                .child(div().text_size(px(theme::TEXT_BODY)).text_color(color(cx, Token::MutedForeground)).child(description.into())),
+                .map(|d| {
+                    let description: SharedString = description.into();
+                    d.when(!description.is_empty(), |d| d.child(div().text_size(px(theme::TEXT_BODY)).text_color(color(cx, Token::MutedForeground)).child(description)))
+                }),
         )
         .when(!actions.is_empty(), |d| d.child(div().flex().flex_wrap().gap(px(theme::SPACE_3)).children(actions)))
+}
+
+/// "Items > PPR-0003": the parent is a link back, the current page is plain text.
+pub fn breadcrumb(cx: &App, id: &'static str, parent: impl Into<SharedString>, current: impl Into<SharedString>, back: impl Fn(&mut Window, &mut App) + 'static) -> impl IntoElement {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(theme::SPACE_1_5))
+        .text_size(px(theme::TEXT_LABEL))
+        .child(div().id(id).cursor_pointer().font_weight(FontWeight::BOLD).text_color(color(cx, Token::Link)).hover(|s| s.underline()).on_click(move |_, w, cx| back(w, cx)).child(parent.into()))
+        .child(icon(cx, IconName::ChevronRight, theme::ICON_SMALL, Token::MutedForeground))
+        .child(div().text_color(color(cx, Token::MutedForeground)).child(current.into()))
+}
+
+/// The title of a record with its badges, one line under it, and its actions at the right.
+pub fn detail_header(cx: &App, title: impl Into<SharedString>, badges: Vec<AnyElement>, description: impl Into<SharedString>, actions: Vec<AnyElement>) -> impl IntoElement {
+    let description: SharedString = description.into();
+    div()
+        .flex()
+        .flex_wrap()
+        .items_end()
+        .justify_between()
+        .gap(px(theme::PANEL_GAP))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(theme::SPACE_1))
+                .child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .items_center()
+                        .gap(px(theme::SPACE_3))
+                        .child(div().text_size(px(theme::TEXT_TITLE)).line_height(relative(1.2)).font_weight(FontWeight::EXTRA_BOLD).text_color(color(cx, Token::Heading)).child(title.into()))
+                        .children(badges),
+                )
+                .when(!description.is_empty(), |d| d.child(div().text_size(px(theme::TEXT_BODY)).text_color(color(cx, Token::MutedForeground)).child(description))),
+        )
+        .when(!actions.is_empty(), |d| d.child(div().flex().flex_wrap().gap(px(theme::SPACE_3)).children(actions)))
+}
+
+/// The buttons at the end of a form: the way out first, the save last.
+pub fn form_actions() -> Div {
+    div().flex().flex_wrap().justify_end().gap(px(theme::SPACE_3))
+}
+
+/// A card with the design's inner space, for a block of details or a form.
+pub fn section_card(cx: &App) -> Div {
+    card(cx).p(px(theme::CARD_PADDING)).gap(px(theme::SPACE_4))
+}
+
+pub fn section_title(cx: &App, text: impl Into<SharedString>) -> impl IntoElement {
+    div().text_size(px(theme::TEXT_SECTION)).font_weight(FontWeight::EXTRA_BOLD).text_color(color(cx, Token::Heading)).child(text.into())
+}
+
+/// A small label above its value.
+pub fn detail(cx: &App, label: impl Into<SharedString>, value: impl IntoElement) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(theme::SPACE_HALF))
+        .child(div().text_size(px(theme::TEXT_META)).text_color(color(cx, Token::MutedForeground)).child(label.into()))
+        .child(div().text_size(px(theme::TEXT_BODY)).font_weight(FontWeight::BOLD).text_color(color(cx, Token::Heading)).child(value))
+}
+
+/// An item in a table row: the picture tile, its name and, for Admin, its code.
+pub fn item_name(cx: &App, name: impl Into<SharedString>, code: Option<String>) -> impl IntoElement {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(theme::RADIUS_INPUT))
+        .min_w_0()
+        .child(tile(cx, IconName::Package, theme::TILE, Token::Muted, Token::MutedForeground))
+        .child(
+            div()
+                .min_w_0()
+                .child(div().truncate().font_weight(FontWeight::BOLD).text_color(color(cx, Token::Heading)).child(name.into()))
+                .children(code.map(|c| div().font_family(theme::FONT_MONO).text_size(px(theme::TEXT_META)).text_color(color(cx, Token::MutedForeground)).child(c))),
+        )
+}
+
+/// The stock number with its unit or minimum, then the bar. Admin screens only.
+pub fn stock_level(cx: &App, stock: i64, note: String, minimum: i64, status: ezi_core::models::StockStatus) -> impl IntoElement {
+    let amount = div()
+        .flex()
+        .items_baseline()
+        .gap(px(theme::SPACE_1))
+        .w(px(theme::AMOUNT_WIDTH))
+        .child(div().text_size(px(theme::TEXT_SECTION)).font_weight(FontWeight::EXTRA_BOLD).text_color(color(cx, Token::Heading)).child(ezi_core::format::format_number(stock)))
+        .child(div().text_size(px(theme::TEXT_META)).text_color(color(cx, Token::MutedForeground)).child(note));
+    div().flex().items_center().gap(px(theme::SPACE_3)).child(amount).child(stock_bar(cx, stock, minimum, status))
+}
+
+/// The indigo panel of an item page: the stock number in its status colour, a bar with the minimum in the middle, and figures.
+pub fn item_stock_panel(cx: &App, label: &str, stock: i64, unit: &str, minimum: i64, status: ezi_core::models::StockStatus, minimum_label: String, figures: Vec<(&str, i64)>) -> Div {
+    use ezi_core::models::StockStatus::*;
+    let seg = color(cx, match status {
+        Safe => Token::SegSafe,
+        Low => Token::SegLow,
+        Out => Token::SegOut,
+    });
+    let (muted, line, ink) = (color(cx, Token::HeroMuted), color(cx, Token::HeroMuted).opacity(theme::HERO_LINE_ALPHA), color(cx, Token::HeroForeground));
+    let fill = ezi_core::format::stock_fill(stock, minimum);
+    let top = (theme::STOCK_BAR_BOX - theme::STOCK_BAR_TRACK) / 2.0;
+    let track = || div().absolute().left_0().top(px(top)).h(px(theme::STOCK_BAR_TRACK)).rounded_full();
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(theme::PANEL_GAP))
+        .p(px(theme::SPACE_8))
+        .rounded(px(theme::RADIUS_CARD))
+        .bg(color(cx, Token::Hero))
+        .text_color(ink)
+        .child(
+            div()
+                .flex()
+                .items_end()
+                .gap(px(theme::PANEL_GAP))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .child(div().text_size(px(theme::TEXT_LABEL)).text_color(muted).child(label.to_string()))
+                        .child(
+                            div()
+                                .flex()
+                                .items_end()
+                                .gap(px(theme::SPACE_2))
+                                .child(div().text_size(px(theme::TEXT_HERO)).line_height(relative(1.0)).font_weight(FontWeight::EXTRA_BOLD).text_color(seg).child(ezi_core::format::format_number(stock)))
+                                .child(div().pb(px(theme::SPACE_2)).text_size(px(theme::TEXT_BODY)).text_color(muted).child(unit.to_string())),
+                        ),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .flex()
+                        .flex_col()
+                        .gap(px(theme::SPACE_1_5))
+                        .child(
+                            div()
+                                .relative()
+                                .w_full()
+                                .h(px(theme::STOCK_BAR_BOX))
+                                .child(track().w_full().bg(line))
+                                .when(fill > 0.0, |d| d.child(track().w(relative(fill)).min_w(px(theme::STOCK_BAR_TRACK)).bg(seg)))
+                                .when(minimum > 0, |d| d.child(div().absolute().top_0().left(relative(0.5)).w(px(theme::STOCK_BAR_MARK)).h(px(theme::STOCK_BAR_BOX)).bg(ink))),
+                        )
+                        .child(div().flex().justify_between().text_size(px(theme::TEXT_META)).text_color(muted).child("0").child(minimum_label)),
+                ),
+        )
+        .child(div().flex().flex_wrap().gap(px(theme::PAGE_X)).pt(px(theme::PANEL_GAP)).border_t_1().border_color(line).children(figures.into_iter().map(|(label, n)| {
+            div()
+                .flex()
+                .flex_col()
+                .child(div().text_size(px(theme::TEXT_META)).text_color(muted).child(label.to_string()))
+                .child(div().text_size(px(theme::TEXT_KPI)).font_weight(FontWeight::EXTRA_BOLD).child(ezi_core::format::format_number(n)))
+        })))
 }
 
 // ------------------------------------------------------------------ badge
@@ -95,6 +258,19 @@ impl Badge {
             Tone::Neutral => None,
         };
         Badge { tone, icon, label: label.into() }
+    }
+
+    /// A stock transaction type with the colour and icon the web app uses (`TxTypeBadge`).
+    pub fn tx_type(lang: ezi_core::api::Lang, kind: &str) -> Self {
+        let (tone, name) = match kind {
+            "IN" => (Tone::Success, IconName::ArrowDownToLine),
+            "OUT" => (Tone::Warning, IconName::ArrowUpFromLine),
+            "ADJUSTMENT" => (Tone::Info, IconName::SlidersHorizontal),
+            "LOAN_ISSUE" => (Tone::Neutral, IconName::ArrowUpFromLine),
+            "LOAN_RETURN" => (Tone::Neutral, IconName::ArrowDownToLine),
+            _ => (Tone::Danger, IconName::Undo2),
+        };
+        Badge { tone, icon: Some(name), label: i18n::tx_type_label(lang, kind).into() }
     }
 
     /// A loan status with the icon the web app uses (`LoanBadge`).
@@ -549,12 +725,18 @@ pub struct Chip {
     label: SharedString,
     selected: bool,
     change: Option<(u32, bool)>,
+    dot: Option<Token>,
     on_click: Rc<dyn Fn(&mut Window, &mut App)>,
 }
 
 impl Chip {
     pub fn new(id: impl Into<SharedString>, label: impl Into<SharedString>, selected: bool, on_click: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        Chip { id: id.into(), label: label.into(), selected, change: None, on_click: Rc::new(on_click) }
+        Chip { id: id.into(), label: label.into(), selected, change: None, dot: None, on_click: Rc::new(on_click) }
+    }
+    /// A small dot before the label (stock status pills).
+    pub fn dot(mut self, token: Token) -> Self {
+        self.dot = Some(token);
+        self
     }
     pub fn change(mut self, change: Option<(u32, bool)>) -> Self {
         self.change = change;
@@ -589,6 +771,8 @@ impl RenderOnce for Chip {
             .cursor_pointer()
             .when(!self.selected, |d| d.hover(move |s| s.bg(hover)))
             .on_click(move |_, w, cx| click(w, cx))
+            .gap(px(theme::SPACE_2))
+            .children(self.dot.map(|token| div().size(px(theme::DOT)).rounded_full().bg(color(cx, token))))
             .child(self.label.clone());
         match self.change {
             // Colours move from the old state to the new one over 150 ms; the pill does not slide (see the bug log).

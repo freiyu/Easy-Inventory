@@ -9,15 +9,16 @@ use ezi_core::format::format_number;
 use ezi_core::i18n::{self, error_message};
 use ezi_core::models::{ImportReport, ImportStatus};
 use ezi_core::theme::{self, Token};
-use gpui_kit::component::button::*;
+use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::Disableable;
+use gpui_kit::component::Sizable;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use crate::item_form::Done;
 use crate::state::{color, state, t};
-use crate::widgets::{toast, Badge, Cell, Column, DataTable, FormField, ToastKind, Tone};
+use crate::widgets::{toast, Badge, Cell, Column, DataTable, FormField, ToastKind, Tone, action_button, breadcrumb, page_header, section_card, section_title, AlertBanner};
 
 pub struct ItemImport {
     client: Arc<Client>,
@@ -134,18 +135,15 @@ impl Render for ItemImport {
         let muted = color(cx, Token::MutedForeground);
         let done = self.on_done.clone();
 
-        let picker = div()
-            .flex()
-            .flex_col()
-            .gap(px(theme::SPACE_2))
-            .max_w(px(theme::FORM_MAX_WIDTH))
-            .child(FormField::new(s.item_import_file_label.to_string(), Input::new(&self.path)).hint(s.ui_file_path))
+        let picker = section_card(cx)
+            .max_w(px(theme::FORM_WIDE_WIDTH))
+            .child(FormField::new(s.item_import_file_label.to_string(), Input::new(&self.path).large()).hint(s.ui_file_path))
             .child(
                 div()
                     .flex()
                     .gap(px(theme::SPACE_2))
-                    .child(Button::new("csv-choose").outline().label(s.ui_browse).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.choose_file(window, cx))))
-                    .child(Button::new("csv-check").primary().label(if self.busy && self.report.is_none() { s.item_import_reading } else { s.ui_check_file }).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.check(window, cx)))),
+                    .child(action_button("csv-choose", s.ui_browse, None, false).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.choose_file(window, cx))))
+                    .child(action_button("csv-check", if self.busy && self.report.is_none() { s.item_import_reading } else { s.ui_check_file }, Some(IconName::Upload), true).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.check(window, cx)))),
             );
 
         let preview: Option<AnyElement> = self.report.as_ref().map(|r| {
@@ -178,7 +176,7 @@ impl Render for ItemImport {
                 .flex()
                 .flex_col()
                 .gap(px(theme::SPACE_3))
-                .child(div().text_size(px(theme::TEXT_SECTION)).font_weight(FontWeight::SEMIBOLD).child(s.item_import_preview_title))
+                .child(section_title(cx, s.item_import_preview_title))
                 .child(
                     div()
                         .flex()
@@ -190,15 +188,15 @@ impl Render for ItemImport {
                 .children(groups.map(|g| div().text_size(px(theme::TEXT_TABLE)).text_color(muted).child(g)))
                 .child(DataTable::new(
                     "import-rows",
-                    vec![Column::new(s.item_import_col_line).right().width(60.), Column::new(s.items_col_name), Column::new(s.items_col_category).width(110.), Column::new(s.items_col_subcategory).width(110.), Column::new(s.items_col_unit).width(70.), Column::new(s.fields_opening_stock).right().width(100.), Column::new(s.item_import_col_result)],
+                    vec![Column::new(s.item_import_col_line).right().width(60.), Column::new(s.items_col_name), Column::new(s.items_col_category).width(110.), Column::new(s.items_col_subcategory).width(110.), Column::new(s.items_col_unit).width(70.), Column::new(s.fields_opening_stock).right().width(theme::COL_STOCK_OPENING), Column::new(s.item_import_col_result)],
                 ).rows(rows))
                 .child(div().text_size(px(theme::TEXT_TABLE)).text_color(muted).child(s.item_import_backup_note))
                 .child(
                     div()
                         .flex()
                         .gap(px(theme::SPACE_2))
-                        .child(Button::new("csv-confirm").primary().label(if self.busy { s.item_import_confirming.to_string() } else { i18n::import_confirm(lang, r.ready) }).disabled(self.busy || r.ready == 0).on_click(cx.listener(|this, _, window, cx| this.confirm(window, cx))))
-                        .child(Button::new("csv-another").outline().label(s.item_import_another).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.reset(window, cx)))),
+                        .child(action_button("csv-confirm", if self.busy { s.item_import_confirming.to_string() } else { i18n::import_confirm(lang, r.ready) }, None, true).disabled(self.busy || r.ready == 0).on_click(cx.listener(|this, _, window, cx| this.confirm(window, cx))))
+                        .child(action_button("csv-another", s.item_import_another, None, false).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.reset(window, cx)))),
                 )
                 .into_any_element()
         });
@@ -206,12 +204,11 @@ impl Render for ItemImport {
         div()
             .flex()
             .flex_col()
-            .gap(px(theme::SPACE_4))
-            .child(div().flex().child(Button::new("csv-back").outline().label(s.item_import_back_to_items).on_click(move |_, w, cx| done(None, w, cx))))
-            .child(div().text_size(px(theme::TEXT_TITLE)).font_weight(FontWeight::SEMIBOLD).child(s.item_import_title))
-            .child(div().text_size(px(theme::TEXT_BODY)).text_color(muted).max_w(px(theme::FORM_MAX_WIDTH)).child(s.item_import_desc))
+            .gap(px(theme::PANEL_GAP))
+            .child(breadcrumb(cx, "csv-back", s.items_title, s.item_import_title, move |w, cx| done(None, w, cx)))
+            .child(page_header(cx, s.item_import_title, s.item_import_desc, Vec::new()))
             .child(picker)
-            .children(self.error.clone().map(|e| div().px(px(theme::SPACE_3)).py(px(theme::SPACE_2)).rounded(px(theme::RADIUS)).bg(color(cx, Token::DangerSoft)).text_size(px(theme::TEXT_TABLE)).text_color(color(cx, Token::Foreground)).child(e)))
+            .children(self.error.clone().map(AlertBanner::danger))
             .children(preview)
     }
 }

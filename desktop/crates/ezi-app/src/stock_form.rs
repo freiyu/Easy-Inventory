@@ -10,26 +10,22 @@ use ezi_core::format::{format_number, today};
 use ezi_core::i18n::{self, error_message};
 use ezi_core::models::{Item, NameOption};
 use ezi_core::theme::{self, Token};
-use gpui_kit::component::button::*;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::select::{SearchableVec, Select, SelectEvent, SelectState};
 use gpui_kit::component::Disableable;
+use gpui_kit::component::Sizable;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use crate::lines::{LineMode, LinesEditor};
 use crate::load::Load;
 use crate::state::{color, state, t};
-use crate::widgets::{toast, Callback, FormField, StatePanel, ToastKind};
+use crate::widgets::{toast, Callback, FormField, StatePanel, ToastKind, action_button, breadcrumb, form_actions, page_header, section_card, section_title, AlertBanner};
 
 type Choice = Entity<SelectState<SearchableVec<String>>>;
 
 fn choice(labels: Vec<String>, window: &mut Window, cx: &mut App) -> Choice {
     cx.new(|cx| SelectState::new(SearchableVec::new(labels), None, window, cx))
-}
-
-fn banner(cx: &App, text: SharedString) -> impl IntoElement {
-    div().px(px(theme::SPACE_3)).py(px(theme::SPACE_2)).rounded(px(theme::RADIUS)).bg(color(cx, Token::DangerSoft)).text_size(px(theme::TEXT_TABLE)).text_color(color(cx, Token::Foreground)).child(text)
 }
 
 /// A server refusal as form errors: the messages of the fields it names, and its own message for the banner.
@@ -181,12 +177,8 @@ impl Render for MoveForm {
         let s = t(cx);
         let incoming = self.mode == LineMode::In;
         let (title, desc, section, save) = if incoming { (s.stock_in_title, s.stock_in_desc, s.stock_items_section, s.stock_save_in) } else { (s.stock_out_title, s.stock_out_desc, s.stock_out_items_section, s.stock_save_out) };
-        let head = div()
-            .flex()
-            .flex_col()
-            .gap(px(theme::SPACE_1))
-            .child(div().text_size(px(theme::TEXT_TITLE)).font_weight(FontWeight::SEMIBOLD).child(title))
-            .child(div().text_size(px(theme::TEXT_BODY)).text_color(color(cx, Token::MutedForeground)).child(desc));
+        let back = self.on_done.clone();
+        let head = div().flex().flex_col().gap(px(theme::SPACE_3)).child(breadcrumb(cx, "stock-form-back", s.stock_title, title, move |w, cx| back(w, cx))).child(page_header(cx, title, desc, Vec::new()));
         let error = |key: &str| self.errors.get(key).cloned();
         let body: AnyElement = match &self.suppliers {
             Load::Loading => StatePanel::loading(cx).into_any_element(),
@@ -197,27 +189,22 @@ impl Render for MoveForm {
             }
             Load::Ready(_) => {
                 let party: AnyElement = match (&self.supplier, incoming) {
-                    (Some(select), true) => FormField::new(s.fields_supplier.to_string(), Select::new(select).placeholder(s.stock_select_supplier)).required().error(error("supplierId")).into_any_element(),
-                    _ => FormField::new(s.fields_destination.to_string(), Input::new(&self.destination)).required().hint(s.fields_destination_hint).error(error("destination")).into_any_element(),
+                    (Some(select), true) => FormField::new(s.fields_supplier.to_string(), Select::new(select).placeholder(s.stock_select_supplier).large()).required().error(error("supplierId")).into_any_element(),
+                    _ => FormField::new(s.fields_destination.to_string(), Input::new(&self.destination).large()).required().hint(s.fields_destination_hint).error(error("destination")).into_any_element(),
                 };
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(theme::SPACE_4))
-                    .child(div().flex().gap(px(theme::SPACE_4)).child(div().flex_1().child(FormField::new(s.fields_date.to_string(), Input::new(&self.date)).required().error(error("date")))).child(div().flex_1().child(party)))
-                    .child(div().text_size(px(theme::TEXT_SECTION)).font_weight(FontWeight::SEMIBOLD).child(section))
+                section_card(cx)
+                    .child(div().flex().gap(px(theme::SPACE_4)).child(div().flex_1().child(FormField::new(s.fields_date.to_string(), Input::new(&self.date).large()).required().error(error("date")))).child(div().flex_1().child(party)))
+                    .child(section_title(cx, section))
                     .child(self.lines.clone())
-                    .child(FormField::new(s.stock_note_field.to_string(), Input::new(&self.notes)))
-                    .children(self.form_error.clone().filter(|_| self.errors.is_empty()).map(|e| banner(cx, e)))
+                    .child(FormField::new(s.stock_note_field.to_string(), Input::new(&self.notes).large()))
+                    .children(self.form_error.clone().filter(|_| self.errors.is_empty()).map(AlertBanner::danger))
                     .child(
-                        div()
-                            .flex()
-                            .gap(px(theme::SPACE_2))
-                            .child(Button::new("stock-save").primary().label(if self.busy { s.common_saving } else { save }).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.save(window, cx))))
-                            .child(Button::new("stock-cancel").outline().label(s.common_cancel).disabled(self.busy).on_click({
+                        form_actions()
+                            .child(action_button("stock-cancel", s.common_cancel, None, false).disabled(self.busy).on_click({
                                 let done = self.on_done.clone();
                                 move |_, w, cx| done(w, cx)
-                            })),
+                            }))
+                            .child(action_button("stock-save", if self.busy { s.common_saving } else { save }, None, true).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.save(window, cx)))),
                     )
                     .into_any_element()
             }
@@ -354,12 +341,8 @@ impl Render for AdjustForm {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let s = t(cx);
         let lang = state(cx).lang;
-        let head = div()
-            .flex()
-            .flex_col()
-            .gap(px(theme::SPACE_1))
-            .child(div().text_size(px(theme::TEXT_TITLE)).font_weight(FontWeight::SEMIBOLD).child(s.stock_adj_title))
-            .child(div().text_size(px(theme::TEXT_BODY)).text_color(color(cx, Token::MutedForeground)).child(s.stock_adj_desc));
+        let back = self.on_done.clone();
+        let head = div().flex().flex_col().gap(px(theme::SPACE_3)).child(breadcrumb(cx, "stock-form-back", s.stock_title, s.stock_adj_title, move |w, cx| back(w, cx))).child(page_header(cx, s.stock_adj_title, s.stock_adj_desc, Vec::new()));
         let error = |key: &str| self.errors.get(key).cloned();
         let body: AnyElement = match (&self.items, &self.select) {
             (Load::Loading, _) => StatePanel::loading(cx).into_any_element(),
@@ -379,37 +362,32 @@ impl Render for AdjustForm {
                     },
                     _ => "-".to_string(),
                 };
-                let readonly = |text: String| div().h(px(theme::CONTROL_HEIGHT)).flex().items_center().px(px(theme::SPACE_3)).rounded(px(theme::RADIUS)).bg(color(cx, Token::Muted)).text_size(px(theme::TEXT_BODY)).child(text);
+                let readonly = |text: String| div().h(px(theme::CONTROL_HEIGHT)).flex().items_center().px(px(theme::SPACE_3)).rounded(px(theme::RADIUS_INPUT)).bg(color(cx, Token::Muted)).text_size(px(theme::TEXT_BODY)).child(text);
                 let mut system_field = FormField::new(s.fields_system_stock.to_string(), readonly(item.map_or("-".to_string(), |i| format!("{} {}", format_number(system), i.unit))));
                 if let Some(note) = reserved_note {
                     system_field = system_field.hint(note);
                 }
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(theme::SPACE_4))
-                    .max_w(px(theme::FORM_MAX_WIDTH))
-                    .child(FormField::new(s.fields_item.to_string(), Select::new(select).placeholder(s.ui_pick_item)).required().hint(s.stock_adj_item_hint).error(error("itemId")))
-                    .child(FormField::new(s.fields_date.to_string(), Input::new(&self.date)).required().error(error("date")))
+                section_card(cx)
+                    .max_w(px(theme::FORM_WIDE_WIDTH))
+                    .child(FormField::new(s.fields_item.to_string(), Select::new(select).placeholder(s.ui_pick_item).large()).required().hint(s.stock_adj_item_hint).error(error("itemId")))
+                    .child(FormField::new(s.fields_date.to_string(), Input::new(&self.date).large()).required().error(error("date")))
                     .child(
                         div()
                             .flex()
                             .gap(px(theme::SPACE_4))
                             .child(div().flex_1().child(system_field))
-                            .child(div().flex_1().child(FormField::new(s.fields_physical_stock.to_string(), Input::new(&self.physical)).required().error(error("physical"))))
+                            .child(div().flex_1().child(FormField::new(s.fields_physical_stock.to_string(), Input::new(&self.physical).large()).required().error(error("physical"))))
                             .child(div().flex_1().child(FormField::new(s.stock_difference_label.to_string(), readonly(difference)))),
                     )
-                    .child(FormField::new(s.fields_reason.to_string(), Input::new(&self.reason)).required().hint(s.stock_reason_hint).error(error("reason")))
-                    .children(self.form_error.clone().filter(|_| self.errors.is_empty()).map(|e| banner(cx, e)))
+                    .child(FormField::new(s.fields_reason.to_string(), Input::new(&self.reason).large()).required().hint(s.stock_reason_hint).error(error("reason")))
+                    .children(self.form_error.clone().filter(|_| self.errors.is_empty()).map(AlertBanner::danger))
                     .child(
-                        div()
-                            .flex()
-                            .gap(px(theme::SPACE_2))
-                            .child(Button::new("adjust-save").primary().label(if self.busy { s.common_saving } else { s.stock_save_adj }).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.save(window, cx))))
-                            .child(Button::new("adjust-cancel").outline().label(s.common_cancel).disabled(self.busy).on_click({
+                        form_actions()
+                            .child(action_button("adjust-cancel", s.common_cancel, None, false).disabled(self.busy).on_click({
                                 let done = self.on_done.clone();
                                 move |_, w, cx| done(w, cx)
-                            })),
+                            }))
+                            .child(action_button("adjust-save", if self.busy { s.common_saving } else { s.stock_save_adj }, None, true).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.save(window, cx)))),
                     )
                     .into_any_element()
             }

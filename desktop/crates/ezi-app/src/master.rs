@@ -13,14 +13,16 @@ use ezi_core::i18n::{self, error_message, Strings};
 use ezi_core::models::{GroupInput, GroupRow, SupplierInput, SupplierRow};
 use ezi_core::theme::{self, Token};
 use gpui_kit::component::button::*;
+use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::Disableable;
+use gpui_kit::component::Sizable;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use crate::load::Load;
 use crate::state::{color, state, t};
-use crate::widgets::{confirm, toast, Badge, Callback, Cell, Column, DataTable, FormField, Paging, StatePanel, Tone, ToastKind};
+use crate::widgets::{confirm, toast, Badge, Callback, Cell, Column, DataTable, FormField, Paging, StatePanel, Tone, ToastKind, action_button, breadcrumb, form_actions, icon, page_header, section_card, AlertBanner, Chip};
 
 /// Rows per page: the dense layout of the redesign (PRD_REDESIGN.md 10.2).
 const PAGE_SIZE: u32 = 8;
@@ -281,7 +283,7 @@ impl Render for MasterForm {
         let editing = self.editing.is_some();
         let active = self.editing.as_ref().is_some_and(|r| r.status() == "Active");
         let fields = self.fields.iter().map(|f| {
-            let mut field = FormField::new(f.label.to_string(), Input::new(&f.input)).error(self.errors.get(f.key).cloned());
+            let mut field = FormField::new(f.label.to_string(), Input::new(&f.input).large()).error(self.errors.get(f.key).cloned());
             if f.required {
                 field = field.required();
             }
@@ -290,32 +292,34 @@ impl Render for MasterForm {
             }
             field
         });
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(theme::SPACE_4))
+        let title = if editing { w.edit_title } else { w.add_title };
+        let list_title = if self.kind == Kind::Supplier { s.suppliers_title } else { s.categories_title };
+        let back = self.on_done.clone();
+        let mut header: Vec<AnyElement> = Vec::new();
+        if editing {
+            header.push(action_button("master-status", if active { s.items_deactivate } else { s.items_activate }, Some(IconName::Power), false).on_click(cx.listener(move |this, _, window, cx| this.confirm_status(!active, window, cx))).into_any_element());
+            header.push(action_button("master-delete", s.common_delete, Some(IconName::Trash), false).danger().on_click(cx.listener(|this, _, window, cx| this.confirm_delete(window, cx))).into_any_element());
+        }
+        let card = section_card(cx)
             .max_w(px(theme::FORM_MAX_WIDTH))
-            .child(div().text_size(px(theme::TEXT_TITLE)).font_weight(FontWeight::SEMIBOLD).child(if editing { w.edit_title } else { w.add_title }))
             .children(fields)
             // A message that belongs to one field is shown there only; this banner is for what belongs to no field.
-            .children(self.form_error.clone().filter(|_| self.errors.is_empty()).map(|e| {
-                div().px(px(theme::SPACE_3)).py(px(theme::SPACE_2)).rounded(px(theme::RADIUS)).bg(color(cx, Token::DangerSoft)).text_size(px(theme::TEXT_TABLE)).text_color(color(cx, Token::Foreground)).child(e)
-            }))
+            .children(self.form_error.clone().filter(|_| self.errors.is_empty()).map(AlertBanner::danger))
             .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .gap(px(theme::SPACE_2))
-                    .child(Button::new("master-save").primary().label(if self.busy { s.common_saving } else { w.save }).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.save(window, cx))))
-                    .child(Button::new("master-cancel").outline().label(s.common_cancel).disabled(self.busy).on_click({
+                form_actions()
+                    .child(action_button("master-cancel", s.common_cancel, None, false).disabled(self.busy).on_click({
                         let done = self.on_done.clone();
                         move |_, w, cx| done(w, cx)
                     }))
-                    .when(editing, |d| {
-                        d.child(Button::new("master-status").outline().label(if active { s.items_deactivate } else { s.items_activate }).on_click(cx.listener(move |this, _, window, cx| this.confirm_status(!active, window, cx))))
-                            .child(Button::new("master-delete").danger().label(s.common_delete).on_click(cx.listener(|this, _, window, cx| this.confirm_delete(window, cx))))
-                    }),
-            )
+                    .child(action_button("master-save", if self.busy { s.common_saving } else { w.save }, None, true).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.save(window, cx)))),
+            );
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(theme::PANEL_GAP))
+            .child(breadcrumb(cx, "master-back", list_title, title, move |w, cx| back(w, cx)))
+            .child(page_header(cx, title, "", header))
+            .child(card)
     }
 }
 
@@ -454,12 +458,12 @@ impl MasterPage {
                 let (columns, cells, records): (Vec<Column>, Vec<Vec<Cell>>, Vec<Record>) = match rows {
                     Rows::Groups(groups) => (
                         vec![Column::new(s.categories_col_name), Column::new(s.categories_col_code).width(90.), Column::new(s.categories_col_description), Column::new(s.categories_col_items).right().width(90.), Column::new(s.common_status).width(theme::COL_STATUS)],
-                        groups.iter().map(|g| vec![g.name.clone().into(), g.code.clone().into(), g.description.clone().into(), format_number(g.item_count).into(), tag(&g.status)]).collect(),
+                        groups.iter().map(|g| vec![strong(cx, &g.name), code(&g.code), g.description.clone().into(), format_number(g.item_count).into(), tag(&g.status)]).collect(),
                         groups.iter().cloned().map(Record::Group).collect(),
                     ),
                     Rows::Suppliers(suppliers) => (
                         vec![Column::new(s.suppliers_col_name), Column::new(s.suppliers_col_contact).width(150.), Column::new(s.suppliers_col_phone).width(130.), Column::new(s.suppliers_col_email), Column::new(s.suppliers_col_items).width(130.), Column::new(s.common_status).width(theme::COL_STATUS)],
-                        suppliers.iter().map(|r| vec![r.name.clone().into(), dash(&r.contact_person).into(), dash(&r.phone).into(), dash(&r.email).into(), i18n::supplier_items_count(lang, r.item_count).into(), tag(&r.status)]).collect(),
+                        suppliers.iter().map(|r| vec![strong(cx, &r.name), dash(&r.contact_person).into(), dash(&r.phone).into(), dash(&r.email).into(), i18n::supplier_items_count(lang, r.item_count).into(), tag(&r.status)]).collect(),
                         suppliers.iter().cloned().map(Record::Supplier).collect(),
                     ),
                 };
@@ -484,37 +488,30 @@ impl MasterPage {
 
         let (title, description) = if self.tabs { (s.categories_title, s.categories_description) } else { (s.suppliers_title, s.suppliers_description) };
         let tab = |id: &'static str, label: &'static str, kind: Kind, cx: &mut Context<Self>| {
-            let b = Button::new(id).label(label).on_click(cx.listener(move |this, _, window, cx| this.switch(kind, window, cx)));
-            if self.kind == kind { b.primary() } else { b.outline() }
+            let this = cx.entity();
+            Chip::new(id, label, self.kind == kind, move |w, cx| this.update(cx, |p, cx| p.switch(kind, w, cx)))
         };
+        let add = action_button("master-add", w.add.trim_start_matches("+ "), Some(IconName::Plus), true).on_click(cx.listener(|this, _, window, cx| this.open_form(None, window, cx)));
         div()
             .flex()
             .flex_col()
-            .gap(px(theme::SPACE_4))
-            .child(
-                div()
-                    .flex()
-                    .items_start()
-                    .justify_between()
-                    .gap(px(theme::SPACE_4))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(theme::SPACE_1))
-                            .max_w(px(theme::TEXT_MAX_WIDTH))
-                            .child(div().text_size(px(theme::TEXT_TITLE)).font_weight(FontWeight::SEMIBOLD).child(title))
-                            .child(div().text_size(px(theme::TEXT_BODY)).text_color(color(cx, Token::MutedForeground)).child(description)),
-                    )
-                    .child(Button::new("master-add").primary().label(w.add).on_click(cx.listener(|this, _, window, cx| this.open_form(None, window, cx)))),
-            )
+            .gap(px(theme::PANEL_GAP))
+            .child(page_header(cx, title, description, vec![add.into_any_element()]))
             .when(self.tabs, |d| {
-                d.child(div().flex().gap(px(theme::SPACE_2)).child(tab("tab-categories", s.categories_tab_categories, Kind::Category, cx)).child(tab("tab-subcategories", s.categories_tab_subcategories, Kind::Subcategory, cx)))
+                d.child(div().flex().gap(px(theme::LOGO_GAP)).child(tab("tab-categories", s.categories_tab_categories, Kind::Category, cx)).child(tab("tab-subcategories", s.categories_tab_subcategories, Kind::Subcategory, cx)))
             })
-            .child(div().w(px(theme::FILTER_SEARCH_WIDTH)).child(Input::new(&self.search)))
+            .child(Input::new(&self.search).large().prefix(icon(cx, IconName::Search, theme::ICON, Token::MutedForeground)))
             .child(body)
             .into_any_element()
     }
+}
+
+fn strong(cx: &App, text: &str) -> Cell {
+    Cell::Element(div().truncate().font_weight(FontWeight::BOLD).text_color(color(cx, Token::Heading)).child(text.to_string()).into_any_element())
+}
+
+fn code(text: &str) -> Cell {
+    Cell::Element(div().font_family(theme::FONT_MONO).text_size(px(theme::TEXT_META)).child(dash(text)).into_any_element())
 }
 
 fn dash(text: &str) -> String {

@@ -340,9 +340,11 @@ impl Render for AppShell {
                 div()
                     .id("content")
                     .flex_1()
+                    // Without this a wide table pushes the page past the window instead of shrinking its flexible column.
+                    .min_w_0()
                     .h_full()
                     .overflow_y_scroll()
-                    .child(div().w_full().max_w(px(theme::CONTENT_MAX + 2.0 * theme::PAGE_X)).mx_auto().px(px(theme::PAGE_X)).pt(px(theme::PAGE_TOP)).pb(px(theme::PAGE_X)).child(page)),
+                    .child(div().w_full().min_w_0().max_w(px(theme::CONTENT_MAX + 2.0 * theme::PAGE_X)).mx_auto().px(px(theme::PAGE_X)).pt(px(theme::PAGE_TOP)).pb(px(theme::PAGE_X)).child(page)),
             )
     }
 }

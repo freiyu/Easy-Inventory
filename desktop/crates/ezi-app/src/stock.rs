@@ -15,6 +15,8 @@ use gpui_kit::component::button::*;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::select::{SearchableVec, Select, SelectEvent, SelectState};
 use gpui_kit::component::IndexPath;
+use gpui_kit::assets::IconName;
+use gpui_kit::component::Sizable;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
@@ -23,7 +25,7 @@ use crate::load::Load;
 use crate::reason::ReasonPrompt;
 use crate::state::{color, state, t};
 use crate::stock_form::{AdjustForm, MoveForm};
-use crate::widgets::{toast, Badge, Callback, Cell, Column, DataTable, Paging, StatePanel, ToastKind, Tone};
+use crate::widgets::{toast, Badge, Callback, Cell, Column, DataTable, Paging, StatePanel, ToastKind, Tone, action_button, breadcrumb, detail, detail_header, icon, page_header, section_card, section_title};
 
 /// Rows per page: the dense layout of the redesign (PRD_REDESIGN.md 10.2).
 const PAGE_SIZE: u32 = 8;
@@ -37,16 +39,6 @@ enum View {
     Move(Entity<MoveForm>),
     Adjust(Entity<AdjustForm>),
     Void(Entity<ReasonPrompt>),
-}
-
-pub fn type_tone(kind: &str) -> Tone {
-    match kind {
-        "IN" => Tone::Success,
-        "OUT" => Tone::Warning,
-        "ADJUSTMENT" => Tone::Info,
-        "REVERSAL" => Tone::Danger,
-        _ => Tone::Neutral,
-    }
 }
 
 fn status_tone(status: &str) -> Tone {
@@ -248,23 +240,6 @@ impl StockPage {
     }
 }
 
-fn heading(cx: &App, text: &str) -> impl IntoElement {
-    div().text_size(px(theme::TEXT_SECTION)).font_weight(FontWeight::SEMIBOLD).text_color(color(cx, Token::Foreground)).child(text.to_string())
-}
-
-fn card(cx: &App) -> Div {
-    div().flex().flex_col().gap(px(theme::SPACE_3)).p(px(theme::SPACE_4)).rounded(px(theme::RADIUS_CARD)).border_1().border_color(color(cx, Token::Border)).bg(color(cx, Token::Card))
-}
-
-fn labelled(cx: &App, label: &str, value: impl IntoElement) -> Div {
-    div()
-        .flex()
-        .flex_col()
-        .gap(px(theme::SPACE_HALF))
-        .child(div().text_size(px(theme::TEXT_TABLE)).text_color(color(cx, Token::MutedForeground)).child(label.to_string()))
-        .child(div().text_size(px(theme::TEXT_BODY)).font_weight(FontWeight::SEMIBOLD).child(value))
-}
-
 impl StockPage {
     fn render_list(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let s = t(cx);
@@ -278,18 +253,24 @@ impl StockPage {
                 StatePanel::error(cx, message, move |_, cx| this.update(cx, |p, cx| p.fetch_list(cx))).into_any_element()
             }
             Load::Ready((rows, meta)) => {
-                let columns = vec![Column::new(s.stock_col_number).width(175.), Column::new(s.stock_col_date).width(100.), Column::new(s.stock_col_type).width(140.), Column::new(s.stock_col_items), Column::new(s.stock_col_party).width(140.), Column::new(s.stock_col_total).right().width(120.), Column::new(s.stock_col_status).width(theme::COL_STATUS)];
+                let columns = vec![Column::new(s.stock_col_number).width(theme::COL_NUMBER), Column::new(s.stock_col_date).width(theme::COL_DATE_SHORT), Column::new(s.stock_col_type).width(theme::COL_STATUS_WIDE), Column::new(s.stock_col_items), Column::new(s.stock_col_total).right().width(theme::COL_MINIMUM), Column::new(s.stock_col_status).width(theme::COL_NUMBER)];
                 let cells: Vec<Vec<Cell>> = rows
                     .iter()
                     .map(|x| {
                         let first = x.lines.first().map_or(String::new(), |l| l.item_name.clone());
                         let items = if x.lines.len() > 1 { format!("{first} {}", i18n::stock_more_items(lang, x.lines.len() - 1)) } else { first };
                         vec![
-                            x.number.clone().into(),
+                            Cell::Element(div().font_family(theme::FONT_MONO).text_size(px(theme::TEXT_META)).text_color(color(cx, Token::Link)).child(x.number.clone()).into_any_element()),
                             format_date(&x.date).into(),
-                            Badge::new(type_tone(&x.kind), i18n::tx_type_label(lang, &x.kind)).into(),
-                            items.into(),
-                            if x.party.is_empty() { "-".to_string() } else { x.party.clone() }.into(),
+                            Badge::tx_type(lang, &x.kind).into(),
+                            // The supplier or destination sits under the item names: one more column would not fit the window.
+                            Cell::Element(
+                                div()
+                                    .min_w_0()
+                                    .child(div().truncate().child(items))
+                                    .when(!x.party.is_empty(), |d| d.child(div().truncate().text_size(px(theme::TEXT_META)).text_color(color(cx, Token::MutedForeground)).child(x.party.clone())))
+                                    .into_any_element(),
+                            ),
                             if x.kind == "IN" { format!("Rp {}", format_number(x.total)) } else { "-".to_string() }.into(),
                             Badge::new(status_tone(&x.status), i18n::tx_status_label(lang, &x.status)).into(),
                         ]
@@ -321,43 +302,25 @@ impl StockPage {
                     .into_any_element()
             }
         };
+        let actions = vec![
+            action_button("stock-adjust", s.stock_adjustment, Some(IconName::SlidersHorizontal), false).on_click(cx.listener(|this, _, w, cx| this.open_adjust(w, cx))).into_any_element(),
+            action_button("stock-out", s.stock_outgoing, Some(IconName::ArrowUpFromLine), false).on_click(cx.listener(|this, _, w, cx| this.open_move(LineMode::Out, w, cx))).into_any_element(),
+            action_button("stock-in", s.stock_incoming.trim_start_matches("+ "), Some(IconName::Plus), true).on_click(cx.listener(|this, _, w, cx| this.open_move(LineMode::In, w, cx))).into_any_element(),
+        ];
         div()
             .flex()
             .flex_col()
-            .gap(px(theme::SPACE_4))
-            .child(
-                div()
-                    .flex()
-                    .items_start()
-                    .justify_between()
-                    .gap(px(theme::SPACE_4))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(theme::SPACE_1))
-                            .max_w(px(theme::TEXT_MAX_WIDTH))
-                            .child(div().text_size(px(theme::TEXT_TITLE)).font_weight(FontWeight::SEMIBOLD).child(s.stock_title))
-                            .child(div().text_size(px(theme::TEXT_BODY)).text_color(color(cx, Token::MutedForeground)).child(s.stock_description)),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .gap(px(theme::SPACE_2))
-                            .child(Button::new("stock-adjust").outline().label(s.stock_adjustment).on_click(cx.listener(|this, _, w, cx| this.open_adjust(w, cx))))
-                            .child(Button::new("stock-out").outline().label(s.stock_outgoing).on_click(cx.listener(|this, _, w, cx| this.open_move(LineMode::Out, w, cx))))
-                            .child(Button::new("stock-in").primary().label(s.stock_incoming).on_click(cx.listener(|this, _, w, cx| this.open_move(LineMode::In, w, cx)))),
-                    ),
-            )
+            .gap(px(theme::PANEL_GAP))
+            .child(page_header(cx, s.stock_title, s.stock_description, actions))
             .child(
                 div()
                     .flex()
                     .flex_wrap()
                     .items_center()
-                    .gap(px(theme::SPACE_2))
-                    .child(div().w(px(theme::FILTER_SEARCH_WIDTH)).child(Input::new(&self.search)))
-                    .child(div().w(px(theme::FILTER_STOCK_WIDTH)).child(Select::new(&self.type_select)))
-                    .child(div().w(px(theme::FILTER_STATUS_WIDTH)).child(Select::new(&self.status_select))),
+                    .gap(px(theme::SPACE_3))
+                    .child(div().flex_1().min_w(px(theme::FILTER_SEARCH_WIDTH)).child(Input::new(&self.search).large().prefix(icon(cx, IconName::Search, theme::ICON, Token::MutedForeground))))
+                    .child(div().w(px(theme::FILTER_STOCK_WIDTH)).child(Select::new(&self.type_select).large()))
+                    .child(div().w(px(theme::FILTER_STATUS_WIDTH)).child(Select::new(&self.status_select).large())),
             )
             .child(body)
             .into_any_element()
@@ -367,10 +330,6 @@ impl StockPage {
         let s = t(cx);
         let lang = state(cx).lang;
         let this = cx.entity();
-        let back = Button::new("stock-back").outline().label(s.common_back).on_click({
-            let this = this.clone();
-            move |_, _, cx| this.update(cx, |p, cx| p.show_list(cx))
-        });
         let content: AnyElement = match &self.detail {
             Load::Loading => StatePanel::loading(cx).into_any_element(),
             Load::Failed(e) => {
@@ -385,23 +344,23 @@ impl StockPage {
                     let this = this.clone();
                     Button::new(key).outline().label(number).on_click(move |_, _, cx| this.update(cx, |p, cx| p.open_detail(id, cx)))
                 };
-                let details = card(cx)
-                    .child(heading(cx, s.stock_details_card))
+                let details = section_card(cx)
+                    .child(section_title(cx, s.stock_details_card))
                     .child(
                         div()
                             .flex()
                             .flex_wrap()
                             .gap_x(px(theme::SPACE_6))
                             .gap_y(px(theme::SPACE_3))
-                            .child(labelled(cx, s.fields_date, format_date(&tx.date)))
-                            .child(labelled(cx, s.stock_col_user, tx.user_name.clone()))
-                            .child(labelled(cx, s.stock_col_party, if tx.party.is_empty() { "-".to_string() } else { tx.party.clone() }))
-                            .child(labelled(cx, s.stock_note_field, if tx.notes.is_empty() { "-".to_string() } else { tx.notes.clone() }))
-                            .child(labelled(cx, s.stock_recorded_at, format_date_time(&tx.created_at)))
-                            .when(!tx.reason.is_empty(), |d| d.child(labelled(cx, s.stock_reason_label, tx.reason.clone())))
-                            .children(tx.voided_by_id.zip(tx.voided_by_number.clone()).map(|(id, n)| labelled(cx, s.stock_voided_by, link(id, n, "stock-voided-by"))))
-                            .children(tx.reversal_of_id.zip(tx.reversal_of_number.clone()).map(|(id, n)| labelled(cx, s.stock_reversal_of, link(id, n, "stock-reversal-of"))))
-                            .children(tx.loan_number.clone().map(|n| labelled(cx, s.stock_linked_loan, n))),
+                            .child(detail(cx, s.fields_date, format_date(&tx.date)))
+                            .child(detail(cx, s.stock_col_user, tx.user_name.clone()))
+                            .child(detail(cx, s.stock_col_party, if tx.party.is_empty() { "-".to_string() } else { tx.party.clone() }))
+                            .child(detail(cx, s.stock_note_field, if tx.notes.is_empty() { "-".to_string() } else { tx.notes.clone() }))
+                            .child(detail(cx, s.stock_recorded_at, format_date_time(&tx.created_at)))
+                            .when(!tx.reason.is_empty(), |d| d.child(detail(cx, s.stock_reason_label, tx.reason.clone())))
+                            .children(tx.voided_by_id.zip(tx.voided_by_number.clone()).map(|(id, n)| detail(cx, s.stock_voided_by, link(id, n, "stock-voided-by"))))
+                            .children(tx.reversal_of_id.zip(tx.reversal_of_number.clone()).map(|(id, n)| detail(cx, s.stock_reversal_of, link(id, n, "stock-reversal-of"))))
+                            .children(tx.loan_number.clone().map(|n| detail(cx, s.stock_linked_loan, n))),
                     );
                 let mut columns = vec![Column::new(s.stock_col_item), Column::new(s.stock_col_change).right().width(110.), Column::new(s.stock_col_balance).right().width(130.)];
                 if incoming {
@@ -425,33 +384,32 @@ impl StockPage {
                         row
                     })
                     .collect();
+                let badges = vec![
+                    Badge::tx_type(lang, &tx.kind).into_any_element(),
+                    Badge::new(status_tone(&tx.status), i18n::tx_status_label(lang, &tx.status)).into_any_element(),
+                ];
+                let void = tx.can_void().then(|| {
+                    let tx = tx.clone();
+                    action_button("stock-void", s.stock_void, Some(IconName::Ban), false).danger().on_click(cx.listener(move |this, _, window, cx| this.open_void(&tx, window, cx))).into_any_element()
+                });
+                let back = this.clone();
+                let head = div().px(px(theme::CARD_PADDING)).py(px(theme::SPACE_3)).child(section_title(cx, s.stock_lines_card));
                 div()
                     .flex()
                     .flex_col()
-                    .gap(px(theme::SPACE_4))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(theme::SPACE_3))
-                            .child(div().text_size(px(theme::TEXT_TITLE)).font_weight(FontWeight::SEMIBOLD).child(i18n::stock_detail_title(lang, &tx.number)))
-                            .child(Badge::new(type_tone(&tx.kind), i18n::tx_type_label(lang, &tx.kind)))
-                            .child(Badge::new(status_tone(&tx.status), i18n::tx_status_label(lang, &tx.status))),
-                    )
+                    .gap(px(theme::PANEL_GAP))
+                    .child(breadcrumb(cx, "stock-back", s.stock_title, tx.number.clone(), move |_, cx| back.update(cx, |p, cx| p.show_list(cx))))
+                    .child(detail_header(cx, i18n::stock_detail_title(lang, &tx.number), badges, "", void.into_iter().collect()))
                     .child(details)
-                    .child(heading(cx, s.stock_lines_card))
-                    .child(DataTable::new("stock-lines", columns).rows(rows))
+                    .child(DataTable::new("stock-lines", columns).head(head).rows(rows))
                     .into_any_element()
             }
         };
-        let void = match &self.detail {
-            Load::Ready(tx) if tx.can_void() => {
-                let tx = tx.clone();
-                Some(Button::new("stock-void").danger().label(s.stock_void).on_click(cx.listener(move |this, _, window, cx| this.open_void(&tx, window, cx))))
-            }
-            _ => None,
-        };
-        div().flex().flex_col().gap(px(theme::SPACE_4)).child(div().flex().items_center().justify_between().child(back).children(void)).child(content).into_any_element()
+        if matches!(self.detail, Load::Ready(_)) {
+            return content;
+        }
+        let back = this.clone();
+        div().flex().flex_col().gap(px(theme::PANEL_GAP)).child(breadcrumb(cx, "stock-back", s.stock_title, "", move |_, cx| back.update(cx, |p, cx| p.show_list(cx)))).child(content).into_any_element()
     }
 }
 

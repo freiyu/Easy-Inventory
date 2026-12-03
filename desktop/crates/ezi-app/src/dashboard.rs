@@ -16,7 +16,7 @@ use gpui_kit::*;
 
 use crate::state::{color, state, t};
 use crate::widgets::{
-    action_button, card, icon, page_header, stock_bar, stock_panel, stock_tone, tile, AlertBanner, Badge, Cell, Column, DataTable, KpiCard, StatePanel,
+    action_button, card, icon, item_name, page_header, stock_level, stock_panel, stock_tone, tile, AlertBanner, Badge, Cell, Column, DataTable, KpiCard, StatePanel,
 };
 
 /// The needs-attention and loans-due tables show 6 rows.
@@ -254,21 +254,8 @@ impl Dashboard {
         let rows = items
             .iter()
             .map(|i| {
-                let name = div()
-                    .flex()
-                    .items_center()
-                    .gap(px(theme::RADIUS_INPUT))
-                    .min_w_0()
-                    .child(tile(cx, IconName::Package, theme::TILE, Token::Muted, Token::MutedForeground))
-                    .child(div().min_w_0().truncate().font_weight(FontWeight::BOLD).text_color(color(cx, Token::Heading)).child(i.name.clone()));
-                let amount = div()
-                    .flex()
-                    .items_baseline()
-                    .gap(px(theme::SPACE_1))
-                    .w(px(theme::AMOUNT_WIDTH))
-                    .child(div().text_size(px(theme::TEXT_SECTION)).font_weight(FontWeight::EXTRA_BOLD).text_color(color(cx, Token::Heading)).child(format_number(i.current_stock)))
-                    .child(div().text_size(px(theme::TEXT_META)).text_color(color(cx, Token::MutedForeground)).child(i18n::of_minimum(lang, &format_number(i.minimum_stock))));
-                let level = div().flex().items_center().gap(px(theme::SPACE_3)).child(amount).child(stock_bar(cx, i.current_stock, i.minimum_stock, i.stock_status));
+                let name = item_name(cx, i.name.clone(), None);
+                let level = stock_level(cx, i.current_stock, i18n::of_minimum(lang, &format_number(i.minimum_stock)), i.minimum_stock, i.stock_status);
                 vec![
                     Cell::Element(name.into_any_element()),
                     i.category_name.clone().into(),
