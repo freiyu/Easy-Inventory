@@ -58,7 +58,7 @@ export default function ItemsPage() {
   // The code sits under the name (Admin only: the server sends none to Staff).
   const nameCell = (i: ItemDto, under?: React.ReactNode) => (
     <span className="flex items-center gap-3.5">
-      <ItemTile />
+      <ItemTile item={i} />
       <span className="min-w-0">
         {itemName(i)}
         {i.code && <span className="block font-mono text-(length:--text-meta) text-muted-foreground">{i.code}</span>}
@@ -86,7 +86,7 @@ export default function ItemsPage() {
     ) : (
       <div className="flex flex-col gap-2.5 px-5 py-3.5">
         <div className="flex items-center gap-3">
-          <ItemTile />
+          <ItemTile item={i} />
           <span className="min-w-0">
             {itemName(i)}
             <span className="block text-(length:--text-meta) text-muted-foreground">{[shows("category") && i.categoryName, shows("unit") && i.unit].filter(Boolean).join(", ")}</span>

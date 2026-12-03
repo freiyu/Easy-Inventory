@@ -145,6 +145,10 @@ test("items: Admin adds a photo in the edit form, a bad file is refused inline, 
   const img = photoImg(page, "Proyektor Uji");
   await expect(img).toBeVisible();
   await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
+  // The list shows it too, in place of the generic icon.
+  await page.goto("/items");
+  const thumb = page.getByRole("row", { name: /Proyektor Uji/ }).locator("img");
+  await expect.poll(() => thumb.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
 });
 
 test("items: a large camera photo and a picture with the wrong extension are made to fit and saved", async ({ page }) => {
