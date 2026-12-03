@@ -63,6 +63,7 @@ Jika restore gagal, jendela menyebut nama file backup "Before restore". Jalankan
 
 1. **Stop EZI** (Start Menu).
 2. Jalankan installer **versi sebelumnya**.
+   - Khusus kembali dari 1.3 ke 1.2: sesudah pemasangan, hapus folder yang namanya diawali `202612` di `C:\Program Files\EZI\app\prisma\migrations` (minta izin Administrator). Tanpa ini, langkah Restore menerapkan lagi perubahan database versi 1.3 pada data lama.
 3. **Restore dari backup**, lalu pilih file backup **"Before update"** terbaru.
 4. Periksa data. Jangan pernah memulihkan database tanpa backup "Before update".
 

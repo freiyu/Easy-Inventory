@@ -35,6 +35,10 @@ DisableProgramGroupPage=yes
 [Languages]
 Name: "id"; MessagesFile: "Indonesian.isl"
 
+[InstallDelete]
+; Migrations of a newer version must not stay after a rollback: `migrate deploy` would apply them again after a restore.
+Type: filesandordirs; Name: "{app}\app\prisma\migrations"
+
 [Files]
 Source: "stage\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 Source: "ezi.ico"; DestDir: "{app}"; Flags: ignoreversion
