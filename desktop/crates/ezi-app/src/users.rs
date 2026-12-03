@@ -13,16 +13,17 @@ use ezi_core::format::format_date_time;
 use ezi_core::i18n::{self, error_message};
 use ezi_core::models::User;
 use ezi_core::theme::{self, Token};
-use gpui_kit::component::button::*;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::select::{SearchableVec, Select, SelectEvent, SelectState};
 use gpui_kit::component::{Disableable, IndexPath};
+use gpui_kit::assets::IconName;
+use gpui_kit::component::Sizable;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use crate::load::Load;
 use crate::state::{color, state, t};
-use crate::widgets::{confirm, toast, Badge, Cell, Column, DataTable, FormField, Paging, StatePanel, ToastKind, Tone};
+use crate::widgets::{confirm, toast, Badge, Cell, Column, DataTable, FormField, Paging, StatePanel, ToastKind, Tone, action_button, breadcrumb, form_actions, icon, page_header, section_card, section_title, AlertBanner};
 
 /// Rows per page: the dense layout of the redesign (PRD_REDESIGN.md 10.2).
 const PAGE_SIZE: u32 = 8;
@@ -166,33 +167,37 @@ impl Render for UserForm {
         let editing = self.editing.is_some();
         let active = self.editing.as_ref().is_some_and(|u| u.status == "Active");
         let error = |key: &'static str| self.errors.get(key).cloned();
+        let title = if editing { s.users_edit_title } else { s.users_add_title };
+        // Account actions sit in the header, away from Save.
+        let mut header: Vec<AnyElement> = Vec::new();
+        if editing && active {
+            header.push(action_button("user-reset", s.users_reset_password, None, false).on_click(cx.listener(|this, _, window, cx| this.confirm_reset(window, cx))).into_any_element());
+        }
+        if editing {
+            header.push(action_button("user-status", if active { s.users_deactivate } else { s.users_activate }, Some(IconName::Power), false).on_click(cx.listener(move |this, _, window, cx| this.confirm_status(!active, window, cx))).into_any_element());
+        }
+        let back = self.on_done.clone();
         div()
             .flex()
             .flex_col()
-            .gap(px(theme::SPACE_4))
-            .max_w(px(theme::FORM_MAX_WIDTH))
-            .child(div().text_size(px(theme::TEXT_TITLE)).font_weight(FontWeight::SEMIBOLD).child(if editing { s.users_edit_title } else { s.users_add_title }))
-            .children((!editing).then(|| div().text_size(px(theme::TEXT_BODY)).text_color(color(cx, Token::MutedForeground)).child(s.users_add_desc)))
-            .child(FormField::new(s.fields_full_name.to_string(), Input::new(&self.name)).required().error(error("name")))
-            .child(FormField::new(s.fields_email.to_string(), Input::new(&self.email)).required().error(error("email")))
-            .child(FormField::new(s.fields_role.to_string(), Select::new(&self.role_select)).required().hint(s.users_role_hint))
-            .children(self.form_error.clone().filter(|_| self.errors.is_empty()).map(|e| {
-                div().px(px(theme::SPACE_3)).py(px(theme::SPACE_2)).rounded(px(theme::RADIUS)).bg(color(cx, Token::DangerSoft)).text_size(px(theme::TEXT_TABLE)).text_color(color(cx, Token::Foreground)).child(e)
-            }))
+            .gap(px(theme::PANEL_GAP))
+            .child(breadcrumb(cx, "user-back", s.users_title, title, move |w, cx| back(None, w, cx)))
+            .child(page_header(cx, title, if editing { "" } else { s.users_add_desc }, header))
             .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .gap(px(theme::SPACE_2))
-                    .child(Button::new("user-save").primary().label(if self.busy { s.common_saving } else { s.users_save }).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.save(window, cx))))
-                    .child(Button::new("user-cancel").outline().label(s.common_cancel).disabled(self.busy).on_click({
-                        let done = self.on_done.clone();
-                        move |_, w, cx| done(None, w, cx)
-                    }))
-                    .when(editing && active, |d| d.child(Button::new("user-reset").outline().label(s.users_reset_password).on_click(cx.listener(|this, _, window, cx| this.confirm_reset(window, cx)))))
-                    .when(editing, |d| {
-                        d.child(Button::new("user-status").outline().label(if active { s.users_deactivate } else { s.users_activate }).on_click(cx.listener(move |this, _, window, cx| this.confirm_status(!active, window, cx))))
-                    }),
+                section_card(cx)
+                    .max_w(px(theme::FORM_MAX_WIDTH))
+                    .child(FormField::new(s.fields_full_name.to_string(), Input::new(&self.name).large()).required().error(error("name")))
+                    .child(FormField::new(s.fields_email.to_string(), Input::new(&self.email).large()).required().error(error("email")))
+                    .child(FormField::new(s.fields_role.to_string(), Select::new(&self.role_select).large()).required().hint(s.users_role_hint))
+                    .children(self.form_error.clone().filter(|_| self.errors.is_empty()).map(AlertBanner::danger))
+                    .child(
+                        form_actions()
+                            .child(action_button("user-cancel", s.common_cancel, None, false).disabled(self.busy).on_click({
+                                let done = self.on_done.clone();
+                                move |_, w, cx| done(None, w, cx)
+                            }))
+                            .child(action_button("user-save", if self.busy { s.common_saving } else { s.users_save }, None, true).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.save(window, cx)))),
+                    ),
             )
     }
 }
@@ -344,15 +349,12 @@ impl UsersPage {
         match &self.view {
             View::Form(form) => return form.clone().into_any_element(),
             View::Temp(name, password) => {
-                return div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(theme::SPACE_4))
+                return section_card(cx)
                     .max_w(px(theme::FORM_MAX_WIDTH))
-                    .child(div().text_size(px(theme::TEXT_TITLE)).font_weight(FontWeight::SEMIBOLD).child(s.users_temp_title))
+                    .child(section_title(cx, s.users_temp_title))
                     .child(div().text_size(px(theme::TEXT_BODY)).text_color(color(cx, Token::MutedForeground)).child(i18n::user_temp_body(lang, name)))
-                    .child(div().px(px(theme::SPACE_4)).py(px(theme::SPACE_3)).rounded(px(theme::RADIUS)).bg(color(cx, Token::Muted)).text_size(px(theme::TEXT_SECTION)).font_weight(FontWeight::SEMIBOLD).child(password.clone()))
-                    .child(div().flex().child(Button::new("temp-close").primary().label(s.users_temp_close).on_click(cx.listener(|this, _, _, cx| this.show_list(cx)))))
+                    .child(div().px(px(theme::SPACE_4)).py(px(theme::SPACE_3)).rounded(px(theme::RADIUS_INPUT)).bg(color(cx, Token::Muted)).font_family(theme::FONT_MONO).text_size(px(theme::TEXT_SECTION)).child(password.clone()))
+                    .child(form_actions().child(action_button("temp-close", s.users_temp_close, None, true).on_click(cx.listener(|this, _, _, cx| this.show_list(cx)))))
                     .into_any_element();
             }
             View::List => {}
@@ -380,7 +382,7 @@ impl UsersPage {
                                 .children(u.must_change_password.then(|| Badge::new(Tone::Warning, s.users_must_change)))
                                 .into_any_element(),
                         );
-                        vec![name.into(), u.email.clone().into(), u.role.clone().into(), status, u.last_login_at.as_deref().map_or_else(|| s.users_never.to_string(), format_date_time).into()]
+                        vec![Cell::Element(div().truncate().font_weight(FontWeight::BOLD).text_color(color(cx, Token::Heading)).child(name).into_any_element()), u.email.clone().into(), u.role.clone().into(), status, u.last_login_at.as_deref().map_or_else(|| s.users_never.to_string(), format_date_time).into()]
                     })
                     .collect();
                 let list = users.clone();
@@ -407,37 +409,22 @@ impl UsersPage {
             }
         };
 
+        let add = action_button("user-add", s.users_add.trim_start_matches("+ "), Some(IconName::Plus), true).on_click(cx.listener(|this, _, w, cx| this.open_form(None, w, cx)));
         div()
             .flex()
             .flex_col()
-            .gap(px(theme::SPACE_4))
-            .child(
-                div()
-                    .flex()
-                    .items_start()
-                    .justify_between()
-                    .gap(px(theme::SPACE_4))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(theme::SPACE_1))
-                            .max_w(px(theme::TEXT_MAX_WIDTH))
-                            .child(div().text_size(px(theme::TEXT_TITLE)).font_weight(FontWeight::SEMIBOLD).child(s.users_title))
-                            .child(div().text_size(px(theme::TEXT_BODY)).text_color(color(cx, Token::MutedForeground)).child(s.users_description)),
-                    )
-                    .child(Button::new("user-add").primary().label(s.users_add).on_click(cx.listener(|this, _, w, cx| this.open_form(None, w, cx)))),
-            )
+            .gap(px(theme::PANEL_GAP))
+            .child(page_header(cx, s.users_title, s.users_description, vec![add.into_any_element()]))
             .child(
                 div()
                     .flex()
                     .flex_wrap()
                     .items_center()
-                    .gap(px(theme::SPACE_2))
-                    .child(div().w(px(theme::FILTER_SEARCH_WIDTH)).child(Input::new(&self.search)))
-                    .child(div().w(px(theme::FILTER_SELECT_WIDTH)).child(Select::new(&self.role_select)))
-                    .child(div().w(px(theme::FILTER_STATUS_WIDTH)).child(Select::new(&self.status_select)))
-                    .when(self.dirty(cx), |d| d.child(Button::new("user-clear").outline().label(s.common_clear).on_click(cx.listener(|this, _, w, cx| this.clear_filters(w, cx))))),
+                    .gap(px(theme::SPACE_3))
+                    .child(div().flex_1().min_w(px(theme::FILTER_SEARCH_WIDTH)).child(Input::new(&self.search).large().prefix(icon(cx, IconName::Search, theme::ICON, Token::MutedForeground))))
+                    .child(div().w(px(theme::FILTER_SELECT_WIDTH)).child(Select::new(&self.role_select).large()))
+                    .child(div().w(px(theme::FILTER_STATUS_WIDTH)).child(Select::new(&self.status_select).large()))
+                    .when(self.dirty(cx), |d| d.child(action_button("user-clear", s.common_clear, None, false).on_click(cx.listener(|this, _, w, cx| this.clear_filters(w, cx))))),
             )
             .child(body)
             .into_any_element()

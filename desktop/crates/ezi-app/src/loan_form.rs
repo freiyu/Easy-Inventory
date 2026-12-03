@@ -10,10 +10,10 @@ use ezi_core::format::{days_from_today, today};
 use ezi_core::i18n::{self, error_message};
 use ezi_core::models::{Loan, UserOption};
 use ezi_core::theme::{self, Token};
-use gpui_kit::component::button::*;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::select::{SearchableVec, Select, SelectEvent, SelectState};
 use gpui_kit::component::{Disableable, IndexPath};
+use gpui_kit::component::Sizable;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
@@ -21,17 +21,9 @@ use crate::item_form::Done;
 use crate::lines::{LineMode, LinesEditor};
 use crate::load::Load;
 use crate::state::{color, state, t};
-use crate::widgets::{toast, FormField, StatePanel, ToastKind};
+use crate::widgets::{toast, FormField, StatePanel, ToastKind, action_button, breadcrumb, form_actions, page_header, pair, section_card, section_title, AlertBanner};
 
 type Choice = Entity<SelectState<SearchableVec<String>>>;
-
-fn banner(cx: &App, text: SharedString) -> impl IntoElement {
-    div().px(px(theme::SPACE_3)).py(px(theme::SPACE_2)).rounded(px(theme::RADIUS)).bg(color(cx, Token::DangerSoft)).text_size(px(theme::TEXT_TABLE)).text_color(color(cx, Token::Foreground)).child(text)
-}
-
-fn section(cx: &App, title: &str) -> impl IntoElement {
-    div().text_size(px(theme::TEXT_SECTION)).font_weight(FontWeight::SEMIBOLD).text_color(color(cx, Token::Foreground)).child(title.to_string())
-}
 
 // ------------------------------------------------------------------ new and edit
 
@@ -186,12 +178,8 @@ impl Render for LoanForm {
         let lang = state(cx).lang;
         let editing = self.editing.is_some();
         let title = if editing { s.loans_edit_title } else if self.admin { s.loans_new_title } else { s.loans_new_request_title };
-        let head = div()
-            .flex()
-            .flex_col()
-            .gap(px(theme::SPACE_1))
-            .child(div().text_size(px(theme::TEXT_TITLE)).font_weight(FontWeight::SEMIBOLD).child(title))
-            .child(div().text_size(px(theme::TEXT_BODY)).text_color(color(cx, Token::MutedForeground)).child(s.loans_form_desc));
+        let (done, id) = (self.on_done.clone(), self.editing.as_ref().map(|l| l.id));
+        let head = div().flex().flex_col().gap(px(theme::SPACE_3)).child(breadcrumb(cx, "loan-form-back", s.loans_title, title, move |w, cx| done(id, w, cx))).child(page_header(cx, title, s.loans_form_desc, Vec::new()));
         let error = |key: &str| self.errors.get(key).cloned();
         let body: AnyElement = match &self.people {
             Load::Loading => StatePanel::loading(cx).into_any_element(),
@@ -201,43 +189,35 @@ impl Render for LoanForm {
                 StatePanel::error(cx, message, move |w, cx| this.update(cx, |f, cx| f.load_people(w, cx))).into_any_element()
             }
             Load::Ready(_) => {
-                let borrower: Option<AnyElement> = self.borrower_select.as_ref().filter(|_| self.admin).map(|sel| FormField::new(s.fields_borrower.to_string(), Select::new(sel)).required().hint(s.loans_borrower_hint).error(error("borrowerId")).into_any_element());
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(theme::SPACE_4))
+                let borrower: Option<AnyElement> = self.borrower_select.as_ref().filter(|_| self.admin).map(|sel| FormField::new(s.fields_borrower.to_string(), Select::new(sel).large()).required().hint(s.loans_borrower_hint).error(error("borrowerId")).into_any_element());
+                section_card(cx)
+                    .max_w(px(theme::FORM_WIDE_WIDTH))
                     .children(borrower)
-                    .child(section(cx, s.loans_section_items))
+                    .child(section_title(cx, s.loans_section_items))
                     .child(self.lines.clone())
-                    .child(section(cx, s.loans_section_when))
+                    .child(section_title(cx, s.loans_section_when))
+                    .child(pair(
+                        FormField::new(s.fields_loan_date.to_string(), Input::new(&self.loan_date).large()).required().error(error("loanDate")),
+                        FormField::new(s.fields_expected_return.to_string(), Input::new(&self.expected).large()).required().error(error("expectedReturnDate")),
+                    ))
+                    .child(section_title(cx, s.loans_section_why))
+                    .child(FormField::new(s.fields_purpose.to_string(), Input::new(&self.purpose).large()).required().error(error("purpose")))
+                    .child(FormField::new(s.common_notes.to_string(), Input::new(&self.notes).large()))
+                    .children(self.form_error.clone().filter(|_| self.errors.is_empty()).map(AlertBanner::danger))
                     .child(
-                        div()
-                            .flex()
-                            .gap(px(theme::SPACE_4))
-                            .child(div().flex_1().child(FormField::new(s.fields_loan_date.to_string(), Input::new(&self.loan_date)).required().error(error("loanDate"))))
-                            .child(div().flex_1().child(FormField::new(s.fields_expected_return.to_string(), Input::new(&self.expected)).required().error(error("expectedReturnDate")))),
-                    )
-                    .child(section(cx, s.loans_section_why))
-                    .child(FormField::new(s.fields_purpose.to_string(), Input::new(&self.purpose)).required().error(error("purpose")))
-                    .child(FormField::new(s.common_notes.to_string(), Input::new(&self.notes)))
-                    .children(self.form_error.clone().filter(|_| self.errors.is_empty()).map(|e| banner(cx, e)))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_wrap()
-                            .gap(px(theme::SPACE_2))
-                            .child(Button::new("loan-submit").primary().label(if self.busy { s.common_saving } else { s.loans_submit }).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.save(true, window, cx))))
-                            .child(Button::new("loan-draft").outline().label(s.loans_save_draft).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.save(false, window, cx))))
-                            .child(Button::new("loan-cancel").outline().label(s.common_cancel).disabled(self.busy).on_click({
+                        form_actions()
+                            .child(action_button("loan-cancel", s.common_cancel, None, false).disabled(self.busy).on_click({
                                 let done = self.on_done.clone();
                                 let id = self.editing.as_ref().map(|l| l.id);
                                 move |_, w, cx| done(id, w, cx)
-                            })),
+                            }))
+                            .child(action_button("loan-draft", s.loans_save_draft, None, false).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.save(false, window, cx))))
+                            .child(action_button("loan-submit", if self.busy { s.common_saving } else { s.loans_submit }, None, true).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.save(true, window, cx)))),
                     )
                     .into_any_element()
             }
         };
-        div().flex().flex_col().gap(px(theme::SPACE_4)).child(head).child(body)
+        div().flex().flex_col().gap(px(theme::PANEL_GAP)).child(head).child(body)
     }
 }
 
@@ -321,36 +301,31 @@ impl Render for ReturnForm {
         let error = |key: &str| self.errors.get(key).cloned();
         let receiver = state(cx).user_name.clone();
         let id = self.loan.id;
+        let title = i18n::loan_return_title(lang, &self.loan.number);
+        let (back, cancel) = (self.on_done.clone(), self.on_done.clone());
         div()
             .flex()
             .flex_col()
-            .gap(px(theme::SPACE_4))
-            .max_w(px(theme::FORM_MAX_WIDTH))
-            .child(div().text_size(px(theme::TEXT_TITLE)).font_weight(FontWeight::SEMIBOLD).child(i18n::loan_return_title(lang, &self.loan.number)))
-            .child(div().text_size(px(theme::TEXT_BODY)).text_color(color(cx, Token::MutedForeground)).child(s.ui_loans_return_body))
+            .gap(px(theme::PANEL_GAP))
+            .child(breadcrumb(cx, "return-back", s.loans_title, self.loan.number.clone(), move |w, cx| back(Some(id), w, cx)))
+            .child(page_header(cx, title, s.ui_loans_return_body, Vec::new()))
             .child(
-                div()
-                    .flex()
-                    .gap(px(theme::SPACE_4))
-                    .child(div().flex_1().child(FormField::new(s.fields_return_date.to_string(), Input::new(&self.date)).required().error(error("returnDate"))))
-                    .child(
-                        div().flex_1().child(FormField::new(
+                section_card(cx)
+                    .max_w(px(theme::FORM_WIDE_WIDTH))
+                    .child(pair(
+                        FormField::new(s.fields_return_date.to_string(), Input::new(&self.date).large()).required().error(error("returnDate")),
+                        FormField::new(
                             s.loans_received_by.to_string(),
-                            div().h(px(theme::CONTROL_HEIGHT)).flex().items_center().px(px(theme::SPACE_3)).rounded(px(theme::RADIUS)).bg(color(cx, Token::Muted)).text_size(px(theme::TEXT_BODY)).child(receiver),
-                        )),
+                            div().h(px(theme::CONTROL_HEIGHT)).flex().items_center().px(px(theme::SPACE_3)).rounded(px(theme::RADIUS_INPUT)).bg(color(cx, Token::Muted)).text_size(px(theme::TEXT_BODY)).child(receiver),
+                        ),
+                    ))
+                    .child(FormField::new(s.fields_return_note.to_string(), Input::new(&self.notes).large()))
+                    .children(self.form_error.clone().filter(|_| self.errors.is_empty()).map(AlertBanner::danger))
+                    .child(
+                        form_actions()
+                            .child(action_button("return-cancel", s.common_cancel, None, false).disabled(self.busy).on_click(move |_, w, cx| cancel(Some(id), w, cx)))
+                            .child(action_button("return-save", if self.busy { s.common_saving } else { s.loans_return_confirm }, None, true).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.save(window, cx)))),
                     ),
-            )
-            .child(FormField::new(s.fields_return_note.to_string(), Input::new(&self.notes)))
-            .children(self.form_error.clone().filter(|_| self.errors.is_empty()).map(|e| banner(cx, e)))
-            .child(
-                div()
-                    .flex()
-                    .gap(px(theme::SPACE_2))
-                    .child(Button::new("return-save").primary().label(if self.busy { s.common_saving } else { s.loans_return_confirm }).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.save(window, cx))))
-                    .child(Button::new("return-cancel").outline().label(s.common_cancel).disabled(self.busy).on_click({
-                        let done = self.on_done.clone();
-                        move |_, w, cx| done(Some(id), w, cx)
-                    })),
             )
     }
 }

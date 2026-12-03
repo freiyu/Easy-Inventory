@@ -8,16 +8,17 @@ use ezi_core::format::format_date_time;
 use ezi_core::i18n::error_message;
 use ezi_core::models::{ActivityRow, UserOption};
 use ezi_core::theme::{self, Token};
-use gpui_kit::component::button::*;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::select::{SearchableVec, Select, SelectEvent, SelectState};
 use gpui_kit::component::IndexPath;
+use gpui_kit::assets::IconName;
+use gpui_kit::component::Sizable;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use crate::load::Load;
-use crate::state::{color, state, t};
-use crate::widgets::{Cell, Column, DataTable, Paging, StatePanel};
+use crate::state::{state, t};
+use crate::widgets::{Cell, Column, DataTable, Paging, StatePanel, action_button, icon, page_header};
 
 /// Rows per page: the dense layout of the redesign (PRD_REDESIGN.md 10.2).
 const PAGE_SIZE: u32 = 8;
@@ -179,7 +180,7 @@ impl Render for ActivityPage {
                 StatePanel::error(cx, message, move |_, cx| this.update(cx, |p, cx| p.fetch(cx))).into_any_element()
             }
             Load::Ready((rows, meta)) => {
-                let columns = vec![Column::new(s.activity_col_time).width(145.), Column::new(s.activity_col_user).width(130.), Column::new(s.activity_col_action), Column::new(s.activity_col_module).width(120.), Column::new(s.activity_col_ref).width(160.), Column::new(s.activity_col_details)];
+                let columns = vec![Column::new(s.activity_col_time).width(theme::COL_NUMBER), Column::new(s.activity_col_user).width(130.), Column::new(s.activity_col_action), Column::new(s.activity_col_module).width(120.), Column::new(s.activity_col_ref).width(160.), Column::new(s.activity_col_details)];
                 let cells: Vec<Vec<Cell>> = rows
                     .iter()
                     .map(|a| {
@@ -205,27 +206,20 @@ impl Render for ActivityPage {
         div()
             .flex()
             .flex_col()
-            .gap(px(theme::SPACE_4))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(theme::SPACE_1))
-                    .child(div().text_size(px(theme::TEXT_TITLE)).font_weight(FontWeight::SEMIBOLD).child(s.activity_title))
-                    .child(div().text_size(px(theme::TEXT_BODY)).text_color(color(cx, Token::MutedForeground)).child(s.activity_description)),
-            )
+            .gap(px(theme::PANEL_GAP))
+            .child(page_header(cx, s.activity_title, s.activity_description, Vec::new()))
             .child(
                 div()
                     .flex()
                     .flex_wrap()
                     .items_center()
                     .gap(px(theme::SPACE_2))
-                    .child(div().w(px(theme::FILTER_SEARCH_WIDTH)).child(Input::new(&self.search)))
-                    .children(self.module_select.as_ref().map(|sel| div().w(px(theme::FILTER_SELECT_WIDTH)).child(Select::new(sel))))
-                    .children(self.user_select.as_ref().map(|sel| div().w(px(theme::FILTER_SELECT_WIDTH)).child(Select::new(sel))))
-                    .child(div().w(px(theme::FILTER_STATUS_WIDTH)).child(Input::new(&self.from)))
-                    .child(div().w(px(theme::FILTER_STATUS_WIDTH)).child(Input::new(&self.to)))
-                    .when(self.dirty(cx), |d| d.child(Button::new("activity-clear").outline().label(s.common_clear).on_click(cx.listener(|this, _, w, cx| this.clear_filters(w, cx))))),
+                    .child(div().flex_1().min_w(px(theme::FILTER_SEARCH_WIDTH)).child(Input::new(&self.search).large().prefix(icon(cx, IconName::Search, theme::ICON, Token::MutedForeground))))
+                    .children(self.module_select.as_ref().map(|sel| div().w(px(theme::FILTER_SELECT_WIDTH)).child(Select::new(sel).large())))
+                    .children(self.user_select.as_ref().map(|sel| div().w(px(theme::FILTER_SELECT_WIDTH)).child(Select::new(sel).large())))
+                    .child(div().w(px(theme::FILTER_STATUS_WIDTH)).child(Input::new(&self.from).large()))
+                    .child(div().w(px(theme::FILTER_STATUS_WIDTH)).child(Input::new(&self.to).large()))
+                    .when(self.dirty(cx), |d| d.child(action_button("activity-clear", s.common_clear, None, false).on_click(cx.listener(|this, _, w, cx| this.clear_filters(w, cx))))),
             )
             .child(body)
     }

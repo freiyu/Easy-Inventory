@@ -9,15 +9,15 @@ use ezi_core::files;
 use ezi_core::format::{format_date_time, format_size};
 use ezi_core::i18n::{self, error_message};
 use ezi_core::models::{BackupFile, BACKUP_RETENTION};
-use ezi_core::theme::{self, Token};
-use gpui_kit::component::button::*;
+use ezi_core::theme;
 use gpui_kit::component::Disableable;
+use gpui_kit::assets::IconName;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use crate::load::Load;
-use crate::state::{color, state, t};
-use crate::widgets::{toast, Badge, Cell, Column, DataTable, KpiCard, Paging, StatePanel, ToastKind, Tone};
+use crate::state::{state, t};
+use crate::widgets::{toast, Badge, Cell, Column, DataTable, KpiCard, Paging, StatePanel, ToastKind, Tone, action_button, page_header, section_title, AlertBanner};
 
 /// Rows per page: the dense layout of the redesign (PRD_REDESIGN.md 10.2).
 const PAGE_SIZE: u32 = 8;
@@ -160,7 +160,7 @@ impl Render for BackupPage {
                     .map(|f| {
                         let id = f.id;
                         let this = this.clone();
-                        let download = Button::new(SharedString::from(format!("backup-download-{id}"))).outline().label(if busy == Some(id) { s.backup_downloading } else { s.backup_download }).disabled(busy.is_some()).on_click(move |_, w, cx| this.update(cx, |p, cx| p.download(id, w, cx)));
+                        let download = action_button(SharedString::from(format!("backup-download-{id}")), if busy == Some(id) { s.backup_downloading } else { s.backup_download }, None, false).disabled(busy.is_some()).on_click(move |_, w, cx| this.update(cx, |p, cx| p.download(id, w, cx)));
                         vec![f.file_name.clone().into(), format_date_time(&f.created_at).into(), Badge::new(Tone::Neutral, i18n::backup_kind_label(lang, &f.kind)).into(), format_size(f.size_kb).into(), Cell::Element(download.into_any_element())]
                     })
                     .collect();
@@ -174,40 +174,24 @@ impl Render for BackupPage {
                     .flex_col()
                     .gap(px(theme::SPACE_4))
                     .child(kpis)
-                    .child(div().text_size(px(theme::TEXT_SECTION)).font_weight(FontWeight::SEMIBOLD).child(s.backup_available))
-                    .child(DataTable::new("backups", columns).rows(rows).empty(empty).paging(Paging { page: meta.page, page_size: meta.page_size, total: meta.total }, move |p, _, cx| {
+                    .child(DataTable::new("backups", columns).head(div().px(px(theme::CARD_PADDING)).py(px(theme::SPACE_3)).child(section_title(cx, s.backup_available))).rows(rows).empty(empty).paging(Paging { page: meta.page, page_size: meta.page_size, total: meta.total }, move |p, _, cx| {
                         this_page.update(cx, |page, cx| {
                             page.page = p;
                             page.refresh(cx);
                         })
                     }))
-                    .child(div().px(px(theme::SPACE_4)).py(px(theme::SPACE_3)).rounded(px(theme::RADIUS)).bg(color(cx, Token::InfoSoft)).text_size(px(theme::TEXT_BODY)).child(s.backup_restore_note))
+                    .child(AlertBanner::info(s.backup_restore_note))
                     .into_any_element()
             }
         };
 
+        let now = action_button("backup-now", if self.creating { s.backup_creating } else { s.backup_backup_now }, Some(IconName::Plus), true).disabled(self.creating).on_click(cx.listener(|this, _, w, cx| this.create(w, cx)));
         div()
             .flex()
             .flex_col()
-            .gap(px(theme::SPACE_4))
-            .child(
-                div()
-                    .flex()
-                    .items_start()
-                    .justify_between()
-                    .gap(px(theme::SPACE_4))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(theme::SPACE_1))
-                            .max_w(px(theme::TEXT_MAX_WIDTH))
-                            .child(div().text_size(px(theme::TEXT_TITLE)).font_weight(FontWeight::SEMIBOLD).child(s.backup_title))
-                            .child(div().text_size(px(theme::TEXT_BODY)).text_color(color(cx, Token::MutedForeground)).child(s.backup_description)),
-                    )
-                    .child(Button::new("backup-now").primary().label(if self.creating { s.backup_creating } else { s.backup_backup_now }).disabled(self.creating).on_click(cx.listener(|this, _, w, cx| this.create(w, cx)))),
-            )
-            .child(div().px(px(theme::SPACE_4)).py(px(theme::SPACE_3)).rounded(px(theme::RADIUS)).bg(color(cx, Token::WarningSoft)).text_size(px(theme::TEXT_BODY)).child(s.backup_warning))
+            .gap(px(theme::PANEL_GAP))
+            .child(page_header(cx, s.backup_title, s.backup_description, vec![now.into_any_element()]))
+            .child(AlertBanner::warning(s.backup_warning))
             .child(body)
     }
 }

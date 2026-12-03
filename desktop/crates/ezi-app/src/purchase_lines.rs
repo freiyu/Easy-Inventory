@@ -10,16 +10,16 @@ use ezi_core::forms::{FieldErrors, PurchaseLineFields, UNITS};
 use ezi_core::i18n::error_message;
 use ezi_core::models::{Item, NameOption, PurchaseLine};
 use ezi_core::theme::{self, Token};
-use gpui_kit::component::button::*;
+use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::select::{SearchableVec, Select, SelectEvent, SelectState};
-use gpui_kit::component::{Disableable, IndexPath};
+use gpui_kit::component::{Disableable, IndexPath, Sizable};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use crate::load::Load;
 use crate::state::{color, state, t};
-use crate::widgets::{FormField, StatePanel};
+use crate::widgets::{FormField, StatePanel, action_button};
 
 type Choice = Entity<SelectState<SearchableVec<String>>>;
 
@@ -227,25 +227,25 @@ impl Render for PurchaseLinesEditor {
             let index = self.rows.iter().position(|r| r.key == key).unwrap_or(0);
             let error = |field: &str| self.errors.get(&format!("lines.{index}.{field}")).cloned();
             let kind = |id: &'static str, label: &'static str, is_new: bool, cx: &mut Context<Self>| {
-                let b = Button::new(SharedString::from(format!("pline-{id}-{key}"))).label(label).on_click(cx.listener(move |this, _, _, cx| {
+                let b = action_button(SharedString::from(format!("pline-{id}-{key}")), label, None, row.is_new == is_new).on_click(cx.listener(move |this, _, _, cx| {
                     if let Some(r) = this.rows.iter_mut().find(|r| r.key == key) {
                         r.is_new = is_new;
                     }
                     cx.notify();
                 }));
-                if row.is_new == is_new { b.primary() } else { b.outline() }
+                b
             };
             let first: AnyElement = if row.is_new {
-                FormField::new(s.fields_item_name.to_string(), Input::new(&row.name)).required().hint(s.purchases_new_item_hint).error(error("name")).into_any_element()
+                FormField::new(s.fields_item_name.to_string(), Input::new(&row.name).large()).required().hint(s.purchases_new_item_hint).error(error("name")).into_any_element()
             } else {
-                FormField::new(s.fields_item.to_string(), Select::new(&row.item_select).placeholder(s.ui_pick_item)).required().error(error("itemId")).into_any_element()
+                FormField::new(s.fields_item.to_string(), Select::new(&row.item_select).large().placeholder(s.ui_pick_item)).required().error(error("itemId")).into_any_element()
             };
             let line = div()
                 .flex()
                 .flex_col()
                 .gap(px(theme::SPACE_3))
                 .p(px(theme::SPACE_3))
-                .rounded(px(theme::RADIUS))
+                .rounded(px(theme::RADIUS_INPUT))
                 .border_1()
                 .border_color(color(cx, Token::Border))
                 .bg(color(cx, Token::Muted))
@@ -255,7 +255,7 @@ impl Render for PurchaseLinesEditor {
                         .items_center()
                         .justify_between()
                         .child(div().flex().gap(px(theme::SPACE_2)).child(kind("existing", s.purchases_line_existing, false, cx)).child(kind("new", s.purchases_line_new, true, cx)))
-                        .child(Button::new(SharedString::from(format!("pline-remove-{key}"))).outline().label(s.stock_remove_line).disabled(!many).on_click(cx.listener(move |this, _, _, cx| {
+                        .child(action_button(SharedString::from(format!("pline-remove-{key}")), s.stock_remove_line, Some(IconName::Trash), false).disabled(!many).on_click(cx.listener(move |this, _, _, cx| {
                             this.rows.retain(|r| r.key != key);
                             cx.notify();
                         }))),
@@ -266,16 +266,16 @@ impl Render for PurchaseLinesEditor {
                         .items_start()
                         .gap(px(theme::SPACE_3))
                         .child(div().flex_1().min_w_0().child(first))
-                        .child(div().w(px(theme::LINE_QUANTITY_WIDTH)).child(FormField::new(s.fields_quantity.to_string(), Input::new(&row.quantity)).required().error(error("quantity")))),
+                        .child(div().w(px(theme::LINE_QUANTITY_WIDTH)).child(FormField::new(s.fields_quantity.to_string(), Input::new(&row.quantity).large()).required().error(error("quantity")))),
                 )
                 .when(row.is_new, |d| {
                     d.child(
                         div()
                             .flex()
                             .gap(px(theme::SPACE_3))
-                            .child(div().flex_1().child(FormField::new(s.fields_category.to_string(), Select::new(&row.category_select).placeholder(s.purchases_pick_category)).required().error(error("categoryId"))))
-                            .child(div().flex_1().child(FormField::new(s.fields_subcategory.to_string(), Select::new(&row.subcategory_select).placeholder(s.purchases_pick_subcategory)).required().error(error("subcategoryId"))))
-                            .child(div().flex_1().child(FormField::new(s.fields_unit.to_string(), Select::new(&row.unit_select).placeholder(s.purchases_pick_unit)).required().error(error("unit")))),
+                            .child(div().flex_1().child(FormField::new(s.fields_category.to_string(), Select::new(&row.category_select).large().placeholder(s.purchases_pick_category)).required().error(error("categoryId"))))
+                            .child(div().flex_1().child(FormField::new(s.fields_subcategory.to_string(), Select::new(&row.subcategory_select).large().placeholder(s.purchases_pick_subcategory)).required().error(error("subcategoryId"))))
+                            .child(div().flex_1().child(FormField::new(s.fields_unit.to_string(), Select::new(&row.unit_select).large().placeholder(s.purchases_pick_unit)).required().error(error("unit")))),
                     )
                 });
             // A row the person added fades and rises in (4 px, once); deleting a row is instant.
@@ -287,7 +287,7 @@ impl Render for PurchaseLinesEditor {
             .gap(px(theme::SPACE_3))
             .children(self.errors.get("lines").cloned().map(|e| div().text_size(px(theme::TEXT_TABLE)).font_weight(FontWeight::SEMIBOLD).text_color(color(cx, Token::DangerIcon)).child(e)))
             .children(rows)
-            .child(div().flex().child(Button::new("pline-add").outline().label(s.purchases_add_line).on_click(cx.listener(|this, _, window, cx| {
+            .child(div().flex().child(action_button("pline-add", s.purchases_add_line, Some(IconName::Plus), false).on_click(cx.listener(|this, _, window, cx| {
                 this.add_row(None, window, cx);
                 if let Some(row) = this.rows.last_mut() {
                     row.fresh = true;

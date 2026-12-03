@@ -12,10 +12,11 @@ use ezi_core::format::{format_date, format_date_time, format_number};
 use ezi_core::i18n::{self, error_message};
 use ezi_core::models::{Loan, LoanStatus};
 use ezi_core::theme::{self, Token};
-use gpui_kit::component::button::*;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::select::{SearchableVec, Select, SelectEvent, SelectState};
 use gpui_kit::component::{Disableable, IndexPath};
+use gpui_kit::assets::IconName;
+use gpui_kit::component::Sizable;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
@@ -24,7 +25,7 @@ use crate::load::Load;
 use crate::loan_form::{LoanForm, ReturnForm};
 use crate::reason::ReasonPrompt;
 use crate::state::{color, state, t};
-use crate::widgets::{confirm, toast, Badge, Callback, Cell, Chip, Column, DataTable, Paging, StatePanel, ToastKind};
+use crate::widgets::{confirm, toast, Badge, Callback, Cell, Chip, Column, DataTable, Paging, StatePanel, ToastKind, action_button, breadcrumb, detail, detail_half, detail_header, icon, page_header, person, progress_step, record_number, section_card, section_title, AlertBanner};
 
 /// Rows per page: the dense layout of the redesign (PRD_REDESIGN.md 10.2).
 const PAGE_SIZE: u32 = 8;
@@ -347,27 +348,6 @@ impl LoansPage {
     }
 }
 
-fn heading(cx: &App, text: &str) -> impl IntoElement {
-    div().text_size(px(theme::TEXT_SECTION)).font_weight(FontWeight::SEMIBOLD).text_color(color(cx, Token::Foreground)).child(text.to_string())
-}
-
-fn card(cx: &App) -> Div {
-    div().flex().flex_col().gap(px(theme::SPACE_3)).p(px(theme::SPACE_4)).rounded(px(theme::RADIUS_CARD)).border_1().border_color(color(cx, Token::Border)).bg(color(cx, Token::Card))
-}
-
-fn labelled(cx: &App, label: &str, value: impl IntoElement) -> Div {
-    div()
-        .flex()
-        .flex_col()
-        .gap(px(theme::SPACE_HALF))
-        .child(div().text_size(px(theme::TEXT_TABLE)).text_color(color(cx, Token::MutedForeground)).child(label.to_string()))
-        .child(div().text_size(px(theme::TEXT_BODY)).font_weight(FontWeight::SEMIBOLD).child(value))
-}
-
-fn note(cx: &App, tone: Token, text: String) -> impl IntoElement {
-    div().px(px(theme::SPACE_4)).py(px(theme::SPACE_3)).rounded(px(theme::RADIUS)).bg(color(cx, tone)).text_size(px(theme::TEXT_BODY)).text_color(color(cx, Token::Foreground)).child(text)
-}
-
 /// Step shown on the progress card (0-based), or None once the loan is rejected or cancelled (`loanStep` in the web app).
 fn loan_step(status: LoanStatus) -> Option<usize> {
     match status {
@@ -394,33 +374,34 @@ impl LoansPage {
                 StatePanel::error(cx, message, move |_, cx| this.update(cx, |p, cx| p.fetch_list(cx))).into_any_element()
             }
             Load::Ready((rows, meta)) => {
-                let mut columns = vec![Column::new(s.loans_col_number).width(theme::COL_NUMBER)];
-                if admin {
-                    columns.push(Column::new(s.loans_col_borrower).width(150.));
-                }
-                columns.extend([Column::new(s.loans_col_items), Column::new(s.loans_col_loan_date).width(105.), Column::new(s.loans_col_expected).width(125.), Column::new(s.loans_col_status).width(theme::COL_STATUS_WIDE)]);
+                let first = if admin { Column::new(s.loans_col_borrower).width(theme::COL_STATUS_WIDE) } else { Column::new(s.loans_col_number).width(theme::COL_NUMBER) };
+                let columns = vec![first, Column::new(s.loans_col_items), Column::new(s.loans_col_loan_date).width(theme::COL_DATE_SHORT), Column::new(s.loans_col_expected).width(theme::COL_CATEGORY), Column::new(s.loans_col_status).width(theme::COL_STATUS_WIDE)];
                 let cells: Vec<Vec<Cell>> = rows
                     .iter()
                     .map(|l| {
-                        let mut row: Vec<Cell> = vec![l.number.clone().into()];
-                        if admin {
-                            row.push(l.borrower_name.clone().into());
-                        }
-                        row.extend([l.items_summary.clone().into(), format_date(&l.loan_date).into(), format_date(&l.expected_return_date).into(), Badge::loan(lang, l.display_status).into()]);
-                        row
+                        let who: Cell = if admin { Cell::Element(person(cx, &l.borrower_name, &l.number).into_any_element()) } else { Cell::Element(record_number(cx, &l.number).into_any_element()) };
+                        // Under the expected date: how late it is, or when it came back (as the web `Due`).
+                        let late = (l.days_overdue > 0).then(|| (i18n::days_late(lang, l.days_overdue), Token::DangerIcon));
+                        let back = l.returned_at.as_deref().map(|d| (format!("{} {}", s.loans_returned_on, format_date(d)), Token::MutedForeground));
+                        let due = div()
+                            .child(format_date(&l.expected_return_date))
+                            .children(late.or(back).map(|(text, tone)| div().truncate().text_size(px(theme::TEXT_META)).text_color(color(cx, tone)).child(text)));
+                        vec![who, l.items_summary.clone().into(), format_date(&l.loan_date).into(), Cell::Element(due.into_any_element()), Badge::loan(lang, l.display_status).into()]
                     })
                     .collect();
+                let overdue: Vec<usize> = rows.iter().enumerate().filter(|(_, l)| l.display_status == LoanStatus::Overdue).map(|(i, _)| i).collect();
                 let ids: Vec<i64> = rows.iter().map(|l| l.id).collect();
                 let empty: AnyElement = if self.dirty(cx) {
                     let this = this.clone();
                     StatePanel::action(s.loans_empty_filtered, "", s.common_clear, move |w, cx| this.update(cx, |p, cx| p.clear_filters(w, cx))).into_any_element()
                 } else {
                     let this = this.clone();
-                    StatePanel::action(s.loans_empty_title, if admin { s.loans_empty_admin_body } else { s.loans_empty_staff_body }, if admin { s.loans_new_admin } else { s.loans_new_staff }, move |w, cx| this.update(cx, |p, cx| p.open_form(None, w, cx))).into_any_element()
+                    StatePanel::action(s.loans_empty_title, if admin { s.loans_empty_admin_body } else { s.loans_empty_staff_body }, (if admin { s.loans_new_admin } else { s.loans_new_staff }).trim_start_matches("+ "), move |w, cx| this.update(cx, |p, cx| p.open_form(None, w, cx))).into_any_element()
                 };
                 let (this_page, this_row) = (this.clone(), this.clone());
                 DataTable::new("loans", columns)
                     .rows(cells)
+                    .danger_rows(overdue)
                     .empty(empty)
                     .paging(Paging { page: meta.page, page_size: meta.page_size, total: meta.total }, move |p, _, cx| {
                         this_page.update(cx, |page, cx| {
@@ -441,7 +422,7 @@ impl LoansPage {
             Load::Ready(v) => v,
             _ => &[],
         };
-        let chips = CHIPS.iter().map(|&value| {
+        let chips = CHIPS.iter().take(CHIPS.len() - 1).map(|&value| {
             let label = match (value, chip_status(value)) {
                 ("", _) => s.loans_tab_all.to_string(),
                 ("closed", _) => s.loans_tab_closed.to_string(),
@@ -456,7 +437,7 @@ impl LoansPage {
                 (e, false, true) => Some((e, false)),
                 _ => None,
             };
-            Chip::new(SharedString::from(format!("loan-chip-{value}")), format!("{label} ({count})"), self.chip == value, move |_, cx| {
+            Chip::new(SharedString::from(format!("loan-chip-{value}")), format!("{label} {count}"), self.chip == value, move |_, cx| {
                 page.update(cx, |this, cx| {
                     (this.prev_chip, this.chip, this.chip_epoch, this.page) = (this.chip, value, this.chip_epoch + 1, 1);
                     this.fetch_list(cx);
@@ -465,37 +446,32 @@ impl LoansPage {
             .change(change)
         });
 
+        let tab = |id: &'static str, label: &'static str, closed: bool| {
+            let page = this.clone();
+            Chip::new(id, label, (self.chip == "closed") == closed, move |_, cx| {
+                page.update(cx, |this, cx| {
+                    (this.prev_chip, this.chip, this.page) = (this.chip, if closed { "closed" } else { "" }, 1);
+                    this.fetch_list(cx);
+                })
+            })
+        };
+        let add = action_button("loan-new", (if admin { s.loans_new_admin } else { s.loans_new_staff }).trim_start_matches("+ "), Some(IconName::Plus), true).on_click(cx.listener(|this, _, w, cx| this.open_form(None, w, cx)));
         div()
             .flex()
             .flex_col()
-            .gap(px(theme::SPACE_4))
-            .child(
-                div()
-                    .flex()
-                    .items_start()
-                    .justify_between()
-                    .gap(px(theme::SPACE_4))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(theme::SPACE_1))
-                            .max_w(px(theme::TEXT_MAX_WIDTH))
-                            .child(div().text_size(px(theme::TEXT_TITLE)).font_weight(FontWeight::SEMIBOLD).child(s.loans_title))
-                            .child(div().text_size(px(theme::TEXT_BODY)).text_color(color(cx, Token::MutedForeground)).child(if admin { s.loans_desc_admin } else { s.loans_desc_staff })),
-                    )
-                    .child(Button::new("loan-new").primary().label(if admin { s.loans_new_admin } else { s.loans_new_staff }).on_click(cx.listener(|this, _, w, cx| this.open_form(None, w, cx)))),
-            )
-            .child(div().flex().flex_wrap().gap(px(theme::SPACE_2)).children(chips))
+            .gap(px(theme::PANEL_GAP))
+            .child(page_header(cx, s.loans_title, if admin { s.loans_desc_admin } else { s.loans_desc_staff }, vec![add.into_any_element()]))
             .child(
                 div()
                     .flex()
                     .flex_wrap()
                     .items_center()
-                    .gap(px(theme::SPACE_2))
-                    .child(div().w(px(theme::FILTER_SEARCH_WIDTH)).child(Input::new(&self.search)))
-                    .children(self.borrower_select.as_ref().map(|sel| div().w(px(theme::FILTER_SELECT_WIDTH)).child(Select::new(sel)))),
+                    .gap(px(theme::SPACE_3))
+                    .child(div().flex().gap(px(theme::LOGO_GAP)).child(tab("loan-tab-all", s.loans_tab_all, false)).child(tab("loan-tab-closed", s.loans_tab_closed, true)))
+                    .child(div().flex_1().min_w(px(theme::FILTER_SEARCH_WIDTH)).child(Input::new(&self.search).large().prefix(icon(cx, IconName::Search, theme::ICON, Token::MutedForeground))))
+                    .children(self.borrower_select.as_ref().map(|sel| div().w(px(theme::FILTER_SELECT_WIDTH)).child(Select::new(sel).large()))),
             )
+            .when(!(self.chip == "closed"), |d| d.child(div().flex().flex_wrap().gap(px(theme::LOGO_GAP)).children(chips)))
             .child(body)
             .into_any_element()
     }
@@ -506,10 +482,6 @@ impl LoansPage {
         let admin = self.admin;
         let own_id = state(cx).user_id;
         let this = cx.entity();
-        let back = Button::new("loan-back").outline().label(s.common_back).on_click({
-            let this = this.clone();
-            move |_, w, cx| this.update(cx, |p, cx| p.show_list(w, cx))
-        });
         let content: AnyElement = match &self.detail {
             Load::Loading => StatePanel::loading(cx).into_any_element(),
             Load::Failed(e) => {
@@ -523,28 +495,24 @@ impl LoansPage {
                 let total_units: i64 = loan.lines.iter().map(|l| l.quantity).sum();
                 let dash = |v: &str| if v.is_empty() { "-".to_string() } else { v.to_string() };
                 let date = |d: &Option<String>| d.as_deref().map(format_date).unwrap_or_else(|| "-".into());
-                let details = card(cx)
-                    .flex_1()
-                    .child(heading(cx, s.loans_detail_title))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_wrap()
-                            .gap_x(px(theme::SPACE_6))
-                            .gap_y(px(theme::SPACE_3))
-                            .child(labelled(cx, s.loans_borrower, loan.borrower_name.clone()))
-                            .child(labelled(cx, s.loans_requested_on, format_date_time(&loan.created_at)))
-                            .child(labelled(cx, s.loans_loan_date, format_date(&loan.loan_date)))
-                            .child(labelled(cx, s.loans_expected_return, format_date(&loan.expected_return_date)))
-                            .child(labelled(cx, s.loans_purpose, dash(&loan.purpose)))
-                            .when(!loan.notes.is_empty(), |d| d.child(labelled(cx, s.loans_note, loan.notes.clone())))
-                            .when(loan.approved_by.is_some(), |d| d.child(labelled(cx, if loan.status == LoanStatus::Rejected { s.loans_rejected_by } else { s.loans_approved_by }, format!("{} · {}", loan.approved_by_name, date(&loan.approved_at)))))
-                            .when(!loan.reject_reason.is_empty(), |d| d.child(labelled(cx, s.loans_reject_reason, loan.reject_reason.clone())))
-                            .when(loan.issued_by.is_some(), |d| d.child(labelled(cx, s.loans_issued_by, format!("{} · {}", loan.issued_by_name, date(&loan.issued_at)))))
-                            .when(loan.returned_at.is_some(), |d| d.child(labelled(cx, s.loans_returned_on, date(&loan.returned_at))))
-                            .when(loan.received_by.is_some(), |d| d.child(labelled(cx, s.loans_received_by, loan.received_by_name.clone())))
-                            .when(!loan.return_notes.is_empty(), |d| d.child(labelled(cx, s.loans_return_note, loan.return_notes.clone()))),
-                    );
+                let details = section_card(cx).child(section_title(cx, s.loans_detail_title)).child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .gap_y(px(theme::SPACE_4))
+                        .child(detail_half(cx, s.loans_borrower, loan.borrower_name.clone()))
+                        .child(detail_half(cx, s.loans_requested_on, format_date_time(&loan.created_at)))
+                        .child(detail_half(cx, s.loans_loan_date, format_date(&loan.loan_date)))
+                        .child(detail_half(cx, s.loans_expected_return, format_date(&loan.expected_return_date)))
+                        .child(detail(cx, s.loans_purpose, dash(&loan.purpose)).w_full())
+                        .when(!loan.notes.is_empty(), |d| d.child(detail(cx, s.loans_note, loan.notes.clone()).w_full()))
+                        .when(loan.approved_by.is_some(), |d| d.child(detail_half(cx, if loan.status == LoanStatus::Rejected { s.loans_rejected_by } else { s.loans_approved_by }, format!("{} · {}", loan.approved_by_name, date(&loan.approved_at)))))
+                        .when(!loan.reject_reason.is_empty(), |d| d.child(detail(cx, s.loans_reject_reason, loan.reject_reason.clone()).w_full()))
+                        .when(loan.issued_by.is_some(), |d| d.child(detail_half(cx, s.loans_issued_by, format!("{} · {}", loan.issued_by_name, date(&loan.issued_at)))))
+                        .when(loan.returned_at.is_some(), |d| d.child(detail_half(cx, s.loans_returned_on, date(&loan.returned_at))))
+                        .when(loan.received_by.is_some(), |d| d.child(detail_half(cx, s.loans_received_by, loan.received_by_name.clone())))
+                        .when(!loan.return_notes.is_empty(), |d| d.child(detail(cx, s.loans_return_note, loan.return_notes.clone()).w_full())),
+                );
                 let mut columns = vec![Column::new(s.loans_col_item), Column::new(s.loans_col_qty).right().width(120.)];
                 if admin {
                     columns.extend([Column::new(s.loans_col_stock_now).right().width(120.), Column::new(s.loans_col_available).right().width(170.)]);
@@ -579,80 +547,76 @@ impl LoansPage {
                 let step_rows = steps.into_iter().enumerate().map(|(i, (title, body))| {
                     let done = if i == 0 { loan.status != LoanStatus::Draft && step.is_some() } else { step.is_some_and(|c| c > i) } || (loan.status == LoanStatus::Completed && i == 3);
                     let current = step == Some(i) && !done;
-                    let (mark, tone) = if done { (s.loans_step_done, Token::SuccessIcon) } else if current { (s.loans_step_current, Token::Primary) } else { (s.loans_step_upcoming, Token::MutedForeground) };
-                    div()
-                        .flex()
-                        .gap(px(theme::SPACE_3))
-                        .child(div().mt(px(theme::SPACE_HALF)).w(px(theme::STEP_DOT)).h(px(theme::STEP_DOT)).flex_none().rounded_full().border_2().border_color(color(cx, tone)).when(done, |d| d.bg(color(cx, Token::SuccessSoft))))
-                        .child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .flex_1()
-                                .min_w_0()
-                                .child(div().text_size(px(theme::TEXT_BODY)).font_weight(FontWeight::SEMIBOLD).text_color(color(cx, if done || current { Token::Foreground } else { Token::MutedForeground })).child(format!("{title}{mark}")))
-                                .child(div().text_size(px(theme::TEXT_TABLE)).text_color(color(cx, Token::MutedForeground)).child(body)),
-                        )
+                    let mark = if done { s.loans_step_done } else if current { s.loans_step_current } else { s.loans_step_upcoming };
+                    progress_step(cx, done, current, format!("{title}{mark}"), body)
                 });
-                let progress = card(cx).w(px(theme::SIDE_CARD_WIDTH)).child(heading(cx, s.loans_progress)).children(step_rows).children(progress_note.map(|n| note(cx, Token::Muted, n.to_string())));
+                let progress = section_card(cx)
+                    .child(section_title(cx, s.loans_progress))
+                    .children(step_rows)
+                    .children(progress_note.map(|n| div().text_size(px(theme::TEXT_LABEL)).text_color(color(cx, Token::MutedForeground)).child(n)));
+                let head = div().px(px(theme::CARD_PADDING)).py(px(theme::SPACE_3)).child(section_title(cx, s.loans_items_card));
 
                 div()
                     .flex()
                     .flex_col()
-                    .gap(px(theme::SPACE_4))
+                    .gap(px(theme::PANEL_GAP))
+                    .when(admin && loan.status == LoanStatus::PendingApproval && loan.borrower_id == own_id, |d| d.child(AlertBanner::warning(s.loans_own_request)))
+                    .when(status == LoanStatus::Overdue, |d| d.child(AlertBanner::danger(i18n::loan_overdue_note(lang, loan.days_overdue))))
                     .child(
                         div()
                             .flex()
-                            .items_center()
-                            .gap(px(theme::SPACE_3))
-                            .child(div().text_size(px(theme::TEXT_TITLE)).font_weight(FontWeight::SEMIBOLD).child(loan.number.clone()))
-                            .child(Badge::loan(lang, status)),
+                            .items_start()
+                            .gap(px(theme::PANEL_GAP))
+                            .child(div().flex().flex_col().flex_1().min_w_0().gap(px(theme::PANEL_GAP)).child(details).child(DataTable::new("loan-lines", columns).head(head).rows(rows)))
+                            .child(div().flex().flex_col().flex_none().w(px(theme::SIDE_CARD_WIDTH)).gap(px(theme::PANEL_GAP)).child(progress).when(loan.can("approve"), |d| d.child(AlertBanner::info(i18n::loan_approve_info(lang, total_units))))),
                     )
-                    .when(admin && loan.status == LoanStatus::PendingApproval && loan.borrower_id == own_id, |d| d.child(note(cx, Token::WarningSoft, s.loans_own_request.to_string())))
-                    .when(status == LoanStatus::Overdue, |d| d.child(note(cx, Token::DangerSoft, i18n::loan_overdue_note(lang, loan.days_overdue))))
-                    .child(div().flex().items_start().gap(px(theme::SPACE_4)).child(details).child(div().flex().flex_col().gap(px(theme::SPACE_4)).child(progress).when(loan.can("approve"), |d| d.child(div().w(px(theme::SIDE_CARD_WIDTH)).child(note(cx, Token::InfoSoft, i18n::loan_approve_info(lang, total_units)))))))
-                    .child(heading(cx, s.loans_items_card))
-                    .child(DataTable::new("loan-lines", columns).rows(rows))
                     .into_any_element()
             }
         };
 
         // The buttons are what the server allows for this loan and this user right now.
-        let actions: Option<Div> = match &self.detail {
+        let mut actions: Vec<AnyElement> = Vec::new();
+        let (number, badges) = match &self.detail {
             Load::Ready(loan) => {
                 let (busy, id) = (self.busy, loan.id);
-                let mut row = div().flex().flex_wrap().gap(px(theme::SPACE_2));
+                let button = |id: &'static str, label: &'static str, primary: bool| action_button(id, label, None, primary).disabled(busy);
                 if loan.can("edit") {
                     let l = loan.clone();
-                    row = row.child(Button::new("loan-edit").outline().label(s.loans_edit_draft).disabled(busy).on_click(cx.listener(move |this, _, w, cx| this.open_form(Some(l.clone()), w, cx))));
+                    actions.push(button("loan-edit", s.loans_edit_draft, false).on_click(cx.listener(move |this, _, w, cx| this.open_form(Some(l.clone()), w, cx))).into_any_element());
                 }
                 if loan.can("submit") || loan.can("edit") {
-                    row = row.child(Button::new("loan-do-submit").primary().label(s.loans_submit).disabled(busy).on_click(cx.listener(move |this, _, w, cx| this.act(id, "submit", t(cx).loans_submitted, w, cx))));
+                    actions.push(button("loan-do-submit", s.loans_submit, true).on_click(cx.listener(move |this, _, w, cx| this.act(id, "submit", t(cx).loans_submitted, w, cx))).into_any_element());
                 }
                 if loan.can("cancel") {
                     let l = loan.clone();
                     let label = if loan.status == LoanStatus::PendingApproval && !admin { s.loans_cancel_request } else { s.loans_cancel };
-                    row = row.child(Button::new("loan-cancel-loan").outline().label(label).disabled(busy).on_click(cx.listener(move |this, _, w, cx| this.confirm_cancel(&l, w, cx))));
+                    actions.push(button("loan-cancel-loan", label, false).on_click(cx.listener(move |this, _, w, cx| this.confirm_cancel(&l, w, cx))).into_any_element());
                 }
                 if loan.can("approve") {
                     let l = loan.clone();
-                    row = row
-                        .child(Button::new("loan-reject").outline().label(s.loans_reject).disabled(busy).on_click(cx.listener(move |this, _, w, cx| this.open_reject(&l, w, cx))))
-                        .child(Button::new("loan-approve").primary().label(s.loans_approve).disabled(busy).on_click(cx.listener(move |this, _, w, cx| this.act(id, "approve", t(cx).loans_approved, w, cx))));
+                    actions.push(button("loan-reject", s.loans_reject, false).on_click(cx.listener(move |this, _, w, cx| this.open_reject(&l, w, cx))).into_any_element());
+                    actions.push(button("loan-approve", s.loans_approve, true).on_click(cx.listener(move |this, _, w, cx| this.act(id, "approve", t(cx).loans_approved, w, cx))).into_any_element());
                 }
                 if loan.can("issue") {
                     let l = loan.clone();
-                    row = row.child(Button::new("loan-issue").primary().label(s.loans_issue).disabled(busy).on_click(cx.listener(move |this, _, w, cx| this.confirm_issue(&l, w, cx))));
+                    actions.push(button("loan-issue", s.loans_issue, true).on_click(cx.listener(move |this, _, w, cx| this.confirm_issue(&l, w, cx))).into_any_element());
                 }
                 if loan.can("return") {
                     let l = loan.clone();
-                    row = row.child(Button::new("loan-return").primary().label(s.loans_record_return).disabled(busy).on_click(cx.listener(move |this, _, w, cx| this.open_return(l.clone(), w, cx))));
+                    actions.push(button("loan-return", s.loans_record_return, true).on_click(cx.listener(move |this, _, w, cx| this.open_return(l.clone(), w, cx))).into_any_element());
                 }
-                Some(row)
+                (loan.number.clone(), vec![Badge::loan(lang, loan.display_status).into_any_element()])
             }
-            _ => None,
+            _ => (String::new(), Vec::new()),
         };
-        div().flex().flex_col().gap(px(theme::SPACE_4)).child(div().flex().items_center().justify_between().gap(px(theme::SPACE_3)).child(back).children(actions)).child(content).into_any_element()
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(theme::PANEL_GAP))
+            .child(breadcrumb(cx, "loan-back", s.loans_title, number.clone(), move |w, cx| this.update(cx, |p, cx| p.show_list(w, cx))))
+            .when(!number.is_empty(), |d| d.child(detail_header(cx, number, badges, "", actions)))
+            .child(content)
+            .into_any_element()
     }
 }
 

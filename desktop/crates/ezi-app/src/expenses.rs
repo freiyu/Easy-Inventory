@@ -8,15 +8,15 @@ use ezi_core::forms;
 use ezi_core::format::{first_day_months_back, format_number, is_date, month_key, month_label, today};
 use ezi_core::i18n::error_message;
 use ezi_core::models::ExpenseSummary;
-use ezi_core::theme::{self, Token};
-use gpui_kit::component::button::*;
+use ezi_core::theme;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::Sizable;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use crate::load::Load;
-use crate::state::{color, state, t};
-use crate::widgets::{Cell, Column, DataTable, FormField, KpiCard, StatePanel};
+use crate::state::{state, t};
+use crate::widgets::{Cell, Column, DataTable, FormField, KpiCard, StatePanel, action_button, page_header, section_title, AlertBanner};
 
 pub struct ExpensesPage {
     client: Arc<Client>,
@@ -92,7 +92,7 @@ impl Render for ExpensesPage {
         let range_error = forms::expense_range_error(lang, &from, &to);
 
         let body: AnyElement = if let Some(error) = range_error {
-            div().px(px(theme::SPACE_4)).py(px(theme::SPACE_3)).rounded(px(theme::RADIUS)).bg(color(cx, Token::DangerSoft)).text_size(px(theme::TEXT_BODY)).font_weight(FontWeight::SEMIBOLD).child(error).into_any_element()
+            AlertBanner::danger(error).into_any_element()
         } else {
             match &self.load {
                 Load::Loading => StatePanel::loading(cx).into_any_element(),
@@ -113,13 +113,7 @@ impl Render for ExpensesPage {
                         let bold = |text: String| Cell::Element(div().font_weight(FontWeight::SEMIBOLD).child(text).into_any_element());
                         let mut rows: Vec<Vec<Cell>> = summary.months.iter().map(|m| vec![month_label(&m.month).into(), m.count.to_string().into(), format!("Rp {}", format_number(m.value)).into()]).collect();
                         rows.push(vec![bold(s.common_total.to_string()), bold(summary.count.to_string()), bold(format!("Rp {}", format_number(summary.total)))]);
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(theme::SPACE_3))
-                            .child(div().text_size(px(theme::TEXT_SECTION)).font_weight(FontWeight::SEMIBOLD).child(s.expenses_by_month))
-                            .child(DataTable::new("expenses", vec![Column::new(s.expenses_col_month), Column::new(s.expenses_col_purchases).right().width(160.), Column::new(s.expenses_col_value).right().width(220.)]).rows(rows))
-                            .into_any_element()
+                        DataTable::new("expenses", vec![Column::new(s.expenses_col_month), Column::new(s.expenses_col_purchases).right().width(160.), Column::new(s.expenses_col_value).right().width(220.)]).head(div().px(px(theme::CARD_PADDING)).py(px(theme::SPACE_3)).child(section_title(cx, s.expenses_by_month))).rows(rows).into_any_element()
                     };
                     div().flex().flex_col().gap(px(theme::SPACE_4)).child(kpis).child(table).into_any_element()
                 }
@@ -129,28 +123,21 @@ impl Render for ExpensesPage {
         div()
             .flex()
             .flex_col()
-            .gap(px(theme::SPACE_4))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(theme::SPACE_1))
-                    .child(div().text_size(px(theme::TEXT_TITLE)).font_weight(FontWeight::SEMIBOLD).child(s.expenses_title))
-                    .child(div().text_size(px(theme::TEXT_BODY)).text_color(color(cx, Token::MutedForeground)).child(s.expenses_description)),
-            )
+            .gap(px(theme::PANEL_GAP))
+            .child(page_header(cx, s.expenses_title, s.expenses_description, Vec::new()))
             .child(
                 div()
                     .flex()
                     .flex_wrap()
                     .items_end()
                     .gap(px(theme::SPACE_3))
-                    .child(div().w(px(theme::FILTER_SEARCH_WIDTH)).child(FormField::new(s.common_from.to_string(), Input::new(&self.from))))
-                    .child(div().w(px(theme::FILTER_SEARCH_WIDTH)).child(FormField::new(s.common_to.to_string(), Input::new(&self.to))))
-                    .child(Button::new("expenses-this-month").outline().label(s.expenses_this_month).on_click(cx.listener(|this, _, w, cx| {
+                    .child(div().w(px(theme::FILTER_SEARCH_WIDTH)).child(FormField::new(s.common_from.to_string(), Input::new(&self.from).large())))
+                    .child(div().w(px(theme::FILTER_SEARCH_WIDTH)).child(FormField::new(s.common_to.to_string(), Input::new(&self.to).large())))
+                    .child(action_button("expenses-this-month", s.expenses_this_month, None, false).on_click(cx.listener(|this, _, w, cx| {
                         let (f, t) = this_month();
                         this.set_range(f, t, w, cx);
                     })))
-                    .child(Button::new("expenses-last-12").outline().label(s.expenses_last12).on_click(cx.listener(|this, _, w, cx| this.set_range(first_day_months_back(11), today(), w, cx)))),
+                    .child(action_button("expenses-last-12", s.expenses_last12, None, false).on_click(cx.listener(|this, _, w, cx| this.set_range(first_day_months_back(11), today(), w, cx)))),
             )
             .child(body)
     }

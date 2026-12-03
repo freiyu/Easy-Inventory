@@ -110,6 +110,68 @@ pub fn detail_header(cx: &App, title: impl Into<SharedString>, badges: Vec<AnyEl
         .when(!actions.is_empty(), |d| d.child(div().flex().flex_wrap().gap(px(theme::SPACE_3)).children(actions)))
 }
 
+/// Two fields side by side.
+pub fn pair(left: impl IntoElement, right: impl IntoElement) -> Div {
+    div().flex().items_start().gap(px(theme::SPACE_4)).child(div().flex_1().min_w_0().child(left)).child(div().flex_1().min_w_0().child(right))
+}
+
+/// A person in a table: initials in a circle, the name over `sub` (the record number).
+pub fn person(cx: &App, name: &str, sub: &str) -> impl IntoElement {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(theme::LOGO_GAP))
+        .min_w_0()
+        .child(
+            div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .size(px(theme::AVATAR_SIZE))
+                .rounded_full()
+                .bg(color(cx, Token::Muted))
+                .text_size(px(theme::TEXT_LABEL))
+                .font_weight(FontWeight::BOLD)
+                .text_color(color(cx, Token::Heading))
+                .child(ezi_core::format::initials(name)),
+        )
+        .child(
+            div()
+                .min_w_0()
+                .child(div().truncate().font_weight(FontWeight::BOLD).text_color(color(cx, Token::Heading)).child(name.to_string()))
+                .child(div().font_family(theme::FONT_MONO).text_size(px(theme::TEXT_META)).text_color(color(cx, Token::MutedForeground)).child(sub.to_string())),
+        )
+}
+
+/// A record number in a table.
+pub fn record_number(cx: &App, number: &str) -> impl IntoElement {
+    div().font_family(theme::FONT_MONO).text_size(px(theme::TEXT_META)).text_color(color(cx, Token::Link)).child(number.to_string())
+}
+
+/// A label over a value, half the width of its card (a two-column details list).
+pub fn detail_half(cx: &App, label: impl Into<SharedString>, value: impl IntoElement) -> Div {
+    div().w(relative(0.5)).pr(px(theme::SPACE_4)).child(detail(cx, label, value))
+}
+
+/// One step of a record's progress card: done, current, or still to come (the mark says which in words).
+pub fn progress_step(cx: &App, done: bool, current: bool, title: String, body: String) -> impl IntoElement {
+    let tone = if done { Token::SuccessIcon } else if current { Token::Primary } else { Token::MutedForeground };
+    div()
+        .flex()
+        .gap(px(theme::SPACE_3))
+        .child(div().mt(px(theme::SPACE_HALF)).w(px(theme::STEP_DOT)).h(px(theme::STEP_DOT)).flex_none().rounded_full().border_2().border_color(color(cx, tone)).when(done, |d| d.bg(color(cx, Token::SuccessSoft))))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_w_0()
+                .child(div().text_size(px(theme::TEXT_BODY)).font_weight(FontWeight::SEMIBOLD).text_color(color(cx, if done || current { Token::Heading } else { Token::MutedForeground })).child(title))
+                .child(div().text_size(px(theme::TEXT_LABEL)).text_color(color(cx, Token::MutedForeground)).child(body)),
+        )
+}
+
 /// The buttons at the end of a form: the way out first, the save last.
 pub fn form_actions() -> Div {
     div().flex().flex_wrap().justify_end().gap(px(theme::SPACE_3))
@@ -610,22 +672,29 @@ impl RenderOnce for KpiCard {
 /// A banner for something that needs action: red for now (overdue), yellow for soon.
 #[derive(IntoElement)]
 pub struct AlertBanner {
-    warning: bool,
+    tone: Tone,
     text: SharedString,
 }
 
 impl AlertBanner {
     pub fn danger(text: impl Into<SharedString>) -> Self {
-        AlertBanner { warning: false, text: text.into() }
+        AlertBanner { tone: Tone::Danger, text: text.into() }
     }
     pub fn warning(text: impl Into<SharedString>) -> Self {
-        AlertBanner { warning: true, text: text.into() }
+        AlertBanner { tone: Tone::Warning, text: text.into() }
+    }
+    pub fn info(text: impl Into<SharedString>) -> Self {
+        AlertBanner { tone: Tone::Info, text: text.into() }
     }
 }
 
 impl RenderOnce for AlertBanner {
     fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let (bg, mark, name) = if self.warning { (Token::WarningSoft, Token::WarningIcon, IconName::CircleAlert) } else { (Token::DangerSoft, Token::DangerIcon, IconName::TriangleAlert) };
+        let (bg, mark, name) = match self.tone {
+            Tone::Warning => (Token::WarningSoft, Token::WarningIcon, IconName::CircleAlert),
+            Tone::Info => (Token::InfoSoft, Token::InfoIcon, IconName::Info),
+            _ => (Token::DangerSoft, Token::DangerIcon, IconName::TriangleAlert),
+        };
         // `flex_1` + `min_w_0` let the text shrink to the banner and wrap instead of running out of it.
         div()
             .flex()
@@ -1013,7 +1082,8 @@ impl RenderOnce for DataTable {
                         .border_color(line)
                         .text_size(px(theme::TEXT_TABLE))
                         .text_color(color(cx, Token::Foreground))
-                        .map(|d| if danger.contains(&i) { d.bg(tint) } else { d.hover(move |s| s.bg(hover)) }) // row hover is instant (PRD_REDESIGN 10.4)
+                        // Only a row that opens something lights up under the pointer, at once (PRD_REDESIGN 10.4).
+                        .map(|d| if danger.contains(&i) { d.bg(tint) } else { d.when(on_row.is_some(), |d| d.hover(move |s| s.bg(hover))) })
                         .when(on_row.is_some(), |d| d.cursor_pointer())
                         .on_click(move |_, window, cx| {
                             if let Some(f) = &on_row {

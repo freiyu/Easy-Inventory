@@ -10,16 +10,17 @@ use ezi_core::format::{format_date, format_number};
 use ezi_core::i18n::{self, error_message};
 use ezi_core::models::{Item, LoanReportRow, LoanStatus, MovementRow, NameOption, StockStatus};
 use ezi_core::theme::{self, Token};
-use gpui_kit::component::button::*;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::select::{SearchableVec, Select, SelectEvent, SelectState};
 use gpui_kit::component::{Disableable, IndexPath};
+use gpui_kit::assets::IconName;
+use gpui_kit::component::Sizable;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use crate::load::Load;
 use crate::state::{color, state, t};
-use crate::widgets::{stock_tone, toast, Badge, Cell, Column, DataTable, Paging, StatePanel, ToastKind};
+use crate::widgets::{stock_tone, toast, Badge, Cell, Column, DataTable, Paging, StatePanel, ToastKind, action_button, icon, page_header, Chip};
 
 /// Rows per page: the dense layout of the redesign (PRD_REDESIGN.md 10.2).
 const PAGE_SIZE: u32 = 8;
@@ -408,20 +409,20 @@ impl Render for ReportsPage {
                     StatePanel::action(s.reports_empty_title, s.reports_empty_body, s.common_clear, move |w, cx| this.update(cx, |p, cx| p.clear_filters(w, cx))).into_any_element()
                 };
                 let this_page = this.clone();
+                let head = div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .px(px(theme::CARD_PADDING))
+                    .py(px(theme::SPACE_3))
+                    .child(div().text_size(px(theme::TEXT_LABEL)).text_color(color(cx, Token::MutedForeground)).child(i18n::report_rows(lang, i64::from(meta.total))))
+                    .child(action_button("report-export", if self.exporting { s.common_exporting } else { s.common_export_excel }, Some(IconName::Download), false).disabled(self.exporting).on_click(cx.listener(|this, _, w, cx| this.export(w, cx))));
                 div()
                     .flex()
                     .flex_col()
                     .gap(px(theme::SPACE_3))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .justify_between()
-                            .child(div().text_size(px(theme::TEXT_BODY)).text_color(color(cx, Token::MutedForeground)).child(i18n::report_rows(lang, i64::from(meta.total))))
-                            .child(Button::new("report-export").outline().label(if self.exporting { s.common_exporting } else { s.common_export_excel }).disabled(self.exporting).on_click(cx.listener(|this, _, w, cx| this.export(w, cx)))),
-                    )
-                    .when(self.tab == Tab::Loans, |d| d.child(div().text_size(px(theme::TEXT_TABLE)).text_color(color(cx, Token::MutedForeground)).child(s.reports_overdue_highlight)))
-                    .child(DataTable::new("report", columns).rows(cells).empty(empty).paging(Paging { page: meta.page, page_size: meta.page_size, total: meta.total }, move |p, _, cx| {
+                    .when(self.tab == Tab::Loans, |d| d.child(div().text_size(px(theme::TEXT_LABEL)).text_color(color(cx, Token::MutedForeground)).child(s.reports_overdue_highlight)))
+                    .child(DataTable::new("report", columns).head(head).rows(cells).empty(empty).paging(Paging { page: meta.page, page_size: meta.page_size, total: meta.total }, move |p, _, cx| {
                         this_page.update(cx, |page, cx| {
                             page.page = p;
                             page.fetch(cx);
@@ -432,8 +433,8 @@ impl Render for ReportsPage {
         };
 
         let tab = |id: &'static str, label: &'static str, which: Tab, cx: &mut Context<Self>| {
-            let b = Button::new(id).label(label).on_click(cx.listener(move |this, _, w, cx| this.switch(which, w, cx)));
-            if self.tab == which { b.primary() } else { b.outline() }
+            let this = cx.entity();
+            Chip::new(id, label, self.tab == which, move |w, cx| this.update(cx, |p, cx| p.switch(which, w, cx)))
         };
         let dates = self.tab != Tab::Stock;
         let filters = div()
@@ -441,33 +442,26 @@ impl Render for ReportsPage {
             .flex_wrap()
             .items_center()
             .gap(px(theme::SPACE_2))
-            .child(div().w(px(theme::FILTER_SEARCH_WIDTH)).child(Input::new(&self.search)))
+            .child(div().flex_1().min_w(px(theme::FILTER_SEARCH_WIDTH)).child(Input::new(&self.search).large().prefix(icon(cx, IconName::Search, theme::ICON, Token::MutedForeground))))
             .when(self.tab == Tab::Stock, |d| {
-                d.children(self.category_select.as_ref().map(|sel| div().w(px(theme::FILTER_SELECT_WIDTH)).child(Select::new(sel))))
-                    .children(self.subcategory_select.as_ref().map(|sel| div().w(px(theme::FILTER_SELECT_WIDTH)).child(Select::new(sel))))
-                    .child(div().w(px(theme::FILTER_STOCK_WIDTH)).child(Select::new(&self.stock_select)))
+                d.children(self.category_select.as_ref().map(|sel| div().w(px(theme::FILTER_SELECT_WIDTH)).child(Select::new(sel).large())))
+                    .children(self.subcategory_select.as_ref().map(|sel| div().w(px(theme::FILTER_SELECT_WIDTH)).child(Select::new(sel).large())))
+                    .child(div().w(px(theme::FILTER_STOCK_WIDTH)).child(Select::new(&self.stock_select).large()))
             })
-            .when(self.tab == Tab::Movements, |d| d.child(div().w(px(theme::FILTER_STOCK_WIDTH)).child(Select::new(&self.type_select))))
-            .when(self.tab == Tab::Loans, |d| d.child(div().w(px(theme::FILTER_STOCK_WIDTH)).child(Select::new(&self.status_select))))
+            .when(self.tab == Tab::Movements, |d| d.child(div().w(px(theme::FILTER_STOCK_WIDTH)).child(Select::new(&self.type_select).large())))
+            .when(self.tab == Tab::Loans, |d| d.child(div().w(px(theme::FILTER_STOCK_WIDTH)).child(Select::new(&self.status_select).large())))
             .when(dates, |d| {
-                d.child(div().w(px(theme::FILTER_STATUS_WIDTH)).child(Input::new(&self.from)))
-                    .child(div().w(px(theme::FILTER_STATUS_WIDTH)).child(Input::new(&self.to)))
+                d.child(div().w(px(theme::FILTER_STATUS_WIDTH)).child(Input::new(&self.from).large()))
+                    .child(div().w(px(theme::FILTER_STATUS_WIDTH)).child(Input::new(&self.to).large()))
             })
-            .when(self.dirty(cx), |d| d.child(Button::new("report-clear").outline().label(s.common_clear).on_click(cx.listener(|this, _, w, cx| this.clear_filters(w, cx)))));
+            .when(self.dirty(cx), |d| d.child(action_button("report-clear", s.common_clear, None, false).on_click(cx.listener(|this, _, w, cx| this.clear_filters(w, cx)))));
 
         div()
             .flex()
             .flex_col()
-            .gap(px(theme::SPACE_4))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(theme::SPACE_1))
-                    .child(div().text_size(px(theme::TEXT_TITLE)).font_weight(FontWeight::SEMIBOLD).child(s.reports_title))
-                    .child(div().text_size(px(theme::TEXT_BODY)).text_color(color(cx, Token::MutedForeground)).child(s.reports_description)),
-            )
-            .child(div().flex().gap(px(theme::SPACE_2)).child(tab("report-tab-stock", s.reports_tab_stock, Tab::Stock, cx)).child(tab("report-tab-movements", s.reports_tab_movements, Tab::Movements, cx)).child(tab("report-tab-loans", s.reports_tab_loans, Tab::Loans, cx)))
+            .gap(px(theme::PANEL_GAP))
+            .child(page_header(cx, s.reports_title, s.reports_description, Vec::new()))
+            .child(div().flex().gap(px(theme::LOGO_GAP)).child(tab("report-tab-stock", s.reports_tab_stock, Tab::Stock, cx)).child(tab("report-tab-movements", s.reports_tab_movements, Tab::Movements, cx)).child(tab("report-tab-loans", s.reports_tab_loans, Tab::Loans, cx)))
             .child(filters)
             .child(body)
     }

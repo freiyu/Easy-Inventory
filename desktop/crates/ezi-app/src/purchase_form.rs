@@ -10,10 +10,10 @@ use ezi_core::format::{days_from_today, format_number, today};
 use ezi_core::i18n::{self, error_message};
 use ezi_core::models::{NameOption, Purchase, UserOption};
 use ezi_core::theme::{self, Token};
-use gpui_kit::component::button::*;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::select::{SearchableVec, Select, SelectEvent, SelectState};
 use gpui_kit::component::{Disableable, IndexPath};
+use gpui_kit::component::Sizable;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
@@ -21,17 +21,9 @@ use crate::item_form::Done;
 use crate::load::Load;
 use crate::purchase_lines::PurchaseLinesEditor;
 use crate::state::{color, state, t};
-use crate::widgets::{toast, FormField, StatePanel, ToastKind};
+use crate::widgets::{toast, FormField, StatePanel, ToastKind, action_button, breadcrumb, form_actions, page_header, section_card, section_title, AlertBanner};
 
 type Choice = Entity<SelectState<SearchableVec<String>>>;
-
-fn banner(cx: &App, text: SharedString) -> impl IntoElement {
-    div().px(px(theme::SPACE_3)).py(px(theme::SPACE_2)).rounded(px(theme::RADIUS)).bg(color(cx, Token::DangerSoft)).text_size(px(theme::TEXT_TABLE)).text_color(color(cx, Token::Foreground)).child(text)
-}
-
-fn section(cx: &App, title: &str) -> impl IntoElement {
-    div().text_size(px(theme::TEXT_SECTION)).font_weight(FontWeight::SEMIBOLD).text_color(color(cx, Token::Foreground)).child(title.to_string())
-}
 
 // ------------------------------------------------------------------ new and edit
 
@@ -182,12 +174,8 @@ impl Render for PurchaseForm {
         let s = t(cx);
         let lang = state(cx).lang;
         let title = if self.editing.is_some() { s.purchases_edit_title } else { s.purchases_new_title };
-        let head = div()
-            .flex()
-            .flex_col()
-            .gap(px(theme::SPACE_1))
-            .child(div().text_size(px(theme::TEXT_TITLE)).font_weight(FontWeight::SEMIBOLD).child(title))
-            .child(div().text_size(px(theme::TEXT_BODY)).text_color(color(cx, Token::MutedForeground)).child(s.purchases_form_desc));
+        let (done, id) = (self.on_done.clone(), self.editing.as_ref().map(|p| p.id));
+        let head = div().flex().flex_col().gap(px(theme::SPACE_3)).child(breadcrumb(cx, "purchase-form-back", s.purchases_title, title, move |w, cx| done(id, w, cx))).child(page_header(cx, title, s.purchases_form_desc, Vec::new()));
         let error = |key: &str| self.errors.get(key).cloned();
         let body: AnyElement = match &self.people {
             Load::Loading => StatePanel::loading(cx).into_any_element(),
@@ -197,38 +185,33 @@ impl Render for PurchaseForm {
                 StatePanel::error(cx, message, move |w, cx| this.update(cx, |f, cx| f.load_people(w, cx))).into_any_element()
             }
             Load::Ready(_) => {
-                let requester: Option<AnyElement> = self.requester_select.as_ref().filter(|_| self.admin).map(|sel| FormField::new(s.fields_requester.to_string(), Select::new(sel)).required().hint(s.purchases_requester_hint).error(error("requesterId")).into_any_element());
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(theme::SPACE_4))
+                let requester: Option<AnyElement> = self.requester_select.as_ref().filter(|_| self.admin).map(|sel| FormField::new(s.fields_requester.to_string(), Select::new(sel).large()).required().hint(s.purchases_requester_hint).error(error("requesterId")).into_any_element());
+                section_card(cx)
+                    .max_w(px(theme::FORM_WIDE_WIDTH))
                     .children(requester)
-                    .child(section(cx, s.purchases_section_items))
+                    .child(section_title(cx, s.purchases_section_items))
                     .child(div().text_size(px(theme::TEXT_TABLE)).text_color(color(cx, Token::MutedForeground)).child(s.purchases_how_new))
                     .child(self.lines.clone())
-                    .child(section(cx, s.purchases_section_when))
-                    .child(div().max_w(px(theme::FORM_MAX_WIDTH)).child(FormField::new(s.fields_needed_by.to_string(), Input::new(&self.needed_by)).required().error(error("neededBy"))))
-                    .child(section(cx, s.purchases_section_why))
-                    .child(FormField::new(s.fields_reason.to_string(), Input::new(&self.reason)).required().error(error("reason")))
-                    .child(FormField::new(s.common_notes.to_string(), Input::new(&self.notes)))
-                    .children(self.form_error.clone().filter(|_| self.errors.is_empty()).map(|e| banner(cx, e)))
+                    .child(section_title(cx, s.purchases_section_when))
+                    .child(div().max_w(px(theme::FORM_MAX_WIDTH)).child(FormField::new(s.fields_needed_by.to_string(), Input::new(&self.needed_by).large()).required().error(error("neededBy"))))
+                    .child(section_title(cx, s.purchases_section_why))
+                    .child(FormField::new(s.fields_reason.to_string(), Input::new(&self.reason).large()).required().error(error("reason")))
+                    .child(FormField::new(s.common_notes.to_string(), Input::new(&self.notes).large()))
+                    .children(self.form_error.clone().filter(|_| self.errors.is_empty()).map(AlertBanner::danger))
                     .child(
-                        div()
-                            .flex()
-                            .flex_wrap()
-                            .gap(px(theme::SPACE_2))
-                            .child(Button::new("purchase-submit").primary().label(if self.busy { s.common_saving } else { s.purchases_submit }).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.save(true, window, cx))))
-                            .child(Button::new("purchase-draft").outline().label(s.purchases_save_draft).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.save(false, window, cx))))
-                            .child(Button::new("purchase-cancel").outline().label(s.common_cancel).disabled(self.busy).on_click({
+                        form_actions()
+                            .child(action_button("purchase-cancel", s.common_cancel, None, false).disabled(self.busy).on_click({
                                 let done = self.on_done.clone();
                                 let id = self.editing.as_ref().map(|p| p.id);
                                 move |_, w, cx| done(id, w, cx)
-                            })),
+                            }))
+                            .child(action_button("purchase-draft", s.purchases_save_draft, None, false).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.save(false, window, cx))))
+                            .child(action_button("purchase-submit", if self.busy { s.common_saving } else { s.purchases_submit }, None, true).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.save(true, window, cx)))),
                     )
                     .into_any_element()
             }
         };
-        div().flex().flex_col().gap(px(theme::SPACE_4)).child(head).child(body)
+        div().flex().flex_col().gap(px(theme::PANEL_GAP)).child(head).child(body)
     }
 }
 
@@ -367,12 +350,9 @@ impl Render for ReceiveForm {
         let s = t(cx);
         let lang = state(cx).lang;
         let id = self.purchase.id;
-        let head = div()
-            .flex()
-            .flex_col()
-            .gap(px(theme::SPACE_1))
-            .child(div().text_size(px(theme::TEXT_TITLE)).font_weight(FontWeight::SEMIBOLD).child(i18n::purchase_receive_title(lang, &self.purchase.number)))
-            .child(div().text_size(px(theme::TEXT_BODY)).text_color(color(cx, Token::MutedForeground)).child(s.purchases_receive_body));
+        let back = self.on_done.clone();
+        let title = i18n::purchase_receive_title(lang, &self.purchase.number);
+        let head = div().flex().flex_col().gap(px(theme::SPACE_3)).child(breadcrumb(cx, "receive-back", s.purchases_title, self.purchase.number.clone(), move |w, cx| back(Some(id), w, cx))).child(page_header(cx, title, s.purchases_receive_body, Vec::new()));
         let error = |key: &str| self.errors.get(key).cloned();
         let body: AnyElement = match (&self.suppliers, &self.supplier_select) {
             (Load::Loading, _) => StatePanel::loading(cx).into_any_element(),
@@ -389,8 +369,8 @@ impl Render for ReceiveForm {
                         .flex()
                         .flex_col()
                         .gap(px(theme::SPACE_3))
-                        .p(px(theme::SPACE_3))
-                        .rounded(px(theme::RADIUS))
+                        .p(px(theme::SPACE_4))
+                        .rounded(px(theme::RADIUS_INPUT))
                         .border_1()
                         .border_color(color(cx, Token::Border))
                         .child(div().text_size(px(theme::TEXT_BODY)).font_weight(FontWeight::SEMIBOLD).child(i18n::purchase_receive_line_name(&l.item_name, l.quantity, &l.unit)))
@@ -398,16 +378,14 @@ impl Render for ReceiveForm {
                             div()
                                 .flex()
                                 .gap(px(theme::SPACE_3))
-                                .when(new, |d| d.child(div().flex_1().child(FormField::new(s.fields_minimum_stock.to_string(), Input::new(&self.minimums[i])).required().hint(s.items_minimum_hint).error(error(&format!("lines.{i}.minimumStock"))))))
-                                .child(div().flex_1().child(FormField::new(s.fields_unit_price.to_string(), Input::new(&self.prices[i])).required().error(error(&format!("lines.{i}.unitPrice"))))),
+                                .when(new, |d| d.child(div().flex_1().child(FormField::new(s.fields_minimum_stock.to_string(), Input::new(&self.minimums[i]).large()).required().hint(s.items_minimum_hint).error(error(&format!("lines.{i}.minimumStock"))))))
+                                .child(div().flex_1().child(FormField::new(s.fields_unit_price.to_string(), Input::new(&self.prices[i]).large()).required().error(error(&format!("lines.{i}.unitPrice"))))),
                         )
                 });
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(theme::SPACE_4))
-                    .child(div().flex().gap(px(theme::SPACE_4)).child(div().flex_1().child(FormField::new(s.fields_received_date.to_string(), Input::new(&self.date)).required().error(error("date")))).child(div().flex_1().child(FormField::new(s.fields_supplier.to_string(), Select::new(supplier).placeholder(s.validation_select_supplier)).required().error(error("supplierId")))))
-                    .when(has_new, |d| d.child(div().px(px(theme::SPACE_4)).py(px(theme::SPACE_3)).rounded(px(theme::RADIUS)).bg(color(cx, Token::InfoSoft)).text_size(px(theme::TEXT_BODY)).child(s.purchases_receive_new_items_note)))
+                section_card(cx)
+                    .max_w(px(theme::FORM_WIDE_WIDTH))
+                    .child(div().flex().gap(px(theme::SPACE_4)).child(div().flex_1().child(FormField::new(s.fields_received_date.to_string(), Input::new(&self.date).large()).required().error(error("date")))).child(div().flex_1().child(FormField::new(s.fields_supplier.to_string(), Select::new(supplier).large().placeholder(s.validation_select_supplier)).required().error(error("supplierId")))))
+                    .when(has_new, |d| d.child(AlertBanner::info(s.purchases_receive_new_items_note)))
                     .children(lines)
                     .child(
                         div()
@@ -415,28 +393,26 @@ impl Render for ReceiveForm {
                             .justify_between()
                             .px(px(theme::SPACE_4))
                             .py(px(theme::SPACE_3))
-                            .rounded(px(theme::RADIUS))
+                            .rounded(px(theme::RADIUS_INPUT))
                             .bg(color(cx, Token::Muted))
                             .text_size(px(theme::TEXT_BODY))
                             .child(div().text_color(color(cx, Token::MutedForeground)).child(s.purchases_receive_total))
                             .child(div().font_weight(FontWeight::SEMIBOLD).child(format!("Rp {}", format_number(self.total(cx))))),
                     )
-                    .child(FormField::new(s.common_notes.to_string(), Input::new(&self.notes)))
-                    .children(self.form_error.clone().filter(|_| self.errors.is_empty()).map(|e| banner(cx, e)))
+                    .child(FormField::new(s.common_notes.to_string(), Input::new(&self.notes).large()))
+                    .children(self.form_error.clone().filter(|_| self.errors.is_empty()).map(AlertBanner::danger))
                     .child(
-                        div()
-                            .flex()
-                            .gap(px(theme::SPACE_2))
-                            .child(Button::new("receive-save").primary().label(if self.busy { s.common_saving } else { s.purchases_receive_confirm }).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.save(window, cx))))
-                            .child(Button::new("receive-cancel").outline().label(s.common_cancel).disabled(self.busy).on_click({
+                        form_actions()
+                            .child(action_button("receive-cancel", s.common_cancel, None, false).disabled(self.busy).on_click({
                                 let done = self.on_done.clone();
                                 move |_, w, cx| done(Some(id), w, cx)
-                            })),
+                            }))
+                            .child(action_button("receive-save", if self.busy { s.common_saving } else { s.purchases_receive_confirm }, None, true).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.save(window, cx)))),
                     )
                     .into_any_element()
             }
             _ => div().into_any_element(),
         };
-        div().flex().flex_col().gap(px(theme::SPACE_4)).child(head).child(body)
+        div().flex().flex_col().gap(px(theme::PANEL_GAP)).child(head).child(body)
     }
 }

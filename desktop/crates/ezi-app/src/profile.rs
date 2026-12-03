@@ -8,15 +8,15 @@ use ezi_core::forms::{self, Errors};
 use ezi_core::format::format_date_time;
 use ezi_core::i18n::error_message;
 use ezi_core::theme::{self, Token};
-use gpui_kit::component::button::*;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::Disableable;
+use gpui_kit::component::Sizable;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use crate::load::Load;
 use crate::state::{color, state, t};
-use crate::widgets::{toast, Badge, FormField, StatePanel, ToastKind, Tone};
+use crate::widgets::{toast, Badge, FormField, StatePanel, ToastKind, Tone, action_button, detail, form_actions, page_header, section_card, section_title, AlertBanner};
 
 pub struct ProfilePage {
     client: Arc<Client>,
@@ -113,17 +113,6 @@ impl Render for ProfilePage {
         let s = t(cx);
         let lang = state(cx).lang;
         let error = |key: &'static str| self.errors.get(key).cloned();
-        let heading = |text: &str| div().text_size(px(theme::TEXT_SECTION)).font_weight(FontWeight::SEMIBOLD).child(text.to_string());
-        let card = |cx: &App| div().flex().flex_col().flex_1().gap(px(theme::SPACE_3)).p(px(theme::SPACE_4)).rounded(px(theme::RADIUS_CARD)).border_1().border_color(color(cx, Token::Border)).bg(color(cx, Token::Card));
-        let labelled = |label: &str, value: AnyElement, cx: &App| {
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(theme::SPACE_HALF))
-                .child(div().text_size(px(theme::TEXT_TABLE)).text_color(color(cx, Token::MutedForeground)).child(label.to_string()))
-                .child(div().text_size(px(theme::TEXT_BODY)).font_weight(FontWeight::SEMIBOLD).child(value))
-        };
-
         let account: AnyElement = match &self.me {
             Load::Loading => StatePanel::loading(cx).into_any_element(),
             Load::Failed(e) => {
@@ -131,37 +120,28 @@ impl Render for ProfilePage {
                 let this = cx.entity();
                 StatePanel::error(cx, message, move |_, cx| this.update(cx, |p, cx| p.refresh(cx))).into_any_element()
             }
-            Load::Ready(u) => card(cx)
-                .child(heading(s.profile_account))
-                .child(labelled(s.fields_full_name, u.name.clone().into_any_element(), cx))
-                .child(labelled(s.fields_email, u.email.clone().into_any_element(), cx))
-                .child(labelled(s.fields_role, div().flex().child(Badge::new(Tone::Neutral, format!("{:?}", u.role))).into_any_element(), cx))
-                .child(labelled(s.profile_last_login, u.last_login_at.as_deref().map_or("-".to_string(), format_date_time).into_any_element(), cx))
+            Load::Ready(u) => section_card(cx)
+                .child(section_title(cx, s.profile_account))
+                .child(detail(cx, s.fields_full_name, u.name.clone().into_any_element()))
+                .child(detail(cx, s.fields_email, u.email.clone().into_any_element()))
+                .child(detail(cx, s.fields_role, div().flex().child(Badge::new(Tone::Neutral, format!("{:?}", u.role))).into_any_element()))
+                .child(detail(cx, s.profile_last_login, u.last_login_at.as_deref().map_or("-".to_string(), format_date_time).into_any_element()))
                 .into_any_element(),
         };
-        let password_card = card(cx)
-            .child(heading(s.profile_password_card))
+        let password_card = section_card(cx)
+            .child(section_title(cx, s.profile_password_card))
             .child(div().text_size(px(theme::TEXT_BODY)).text_color(color(cx, Token::MutedForeground)).child(s.profile_password_body))
-            .child(FormField::new(s.fields_current_password.to_string(), Input::new(&self.current)).required().error(error("current")))
-            .child(FormField::new(s.fields_new_password.to_string(), Input::new(&self.password)).required().hint(s.auth_password_hint).error(error("password")))
-            .child(FormField::new(s.fields_confirm_password.to_string(), Input::new(&self.confirm)).required().error(error("confirm")))
-            .children(self.form_error.clone().filter(|_| self.errors.is_empty()).map(|e| {
-                div().px(px(theme::SPACE_3)).py(px(theme::SPACE_2)).rounded(px(theme::RADIUS)).bg(color(cx, Token::DangerSoft)).text_size(px(theme::TEXT_TABLE)).text_color(color(cx, Token::Foreground)).child(e)
-            }))
-            .child(div().flex().child(Button::new("password-save").primary().label(if self.busy { s.common_saving } else { s.auth_change_submit }).disabled(self.busy).on_click(cx.listener(|this, _, w, cx| this.save(w, cx)))));
+            .child(FormField::new(s.fields_current_password.to_string(), Input::new(&self.current).large()).required().error(error("current")))
+            .child(FormField::new(s.fields_new_password.to_string(), Input::new(&self.password).large()).required().hint(s.auth_password_hint).error(error("password")))
+            .child(FormField::new(s.fields_confirm_password.to_string(), Input::new(&self.confirm).large()).required().error(error("confirm")))
+            .children(self.form_error.clone().filter(|_| self.errors.is_empty()).map(AlertBanner::danger))
+            .child(form_actions().child(action_button("password-save", if self.busy { s.common_saving } else { s.auth_change_submit }, None, true).disabled(self.busy).on_click(cx.listener(|this, _, w, cx| this.save(w, cx)))));
 
         div()
             .flex()
             .flex_col()
-            .gap(px(theme::SPACE_4))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(theme::SPACE_1))
-                    .child(div().text_size(px(theme::TEXT_TITLE)).font_weight(FontWeight::SEMIBOLD).child(s.profile_title))
-                    .child(div().text_size(px(theme::TEXT_BODY)).text_color(color(cx, Token::MutedForeground)).child(s.profile_description)),
-            )
-            .child(div().flex().items_start().gap(px(theme::SPACE_4)).child(div().flex_1().child(account)).child(password_card))
+            .gap(px(theme::PANEL_GAP))
+            .child(page_header(cx, s.profile_title, s.profile_description, Vec::new()))
+            .child(div().flex().items_start().gap(px(theme::PANEL_GAP)).child(div().flex_1().min_w_0().child(account)).child(div().flex_1().min_w_0().child(password_card)))
     }
 }

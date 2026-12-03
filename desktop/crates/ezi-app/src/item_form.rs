@@ -20,7 +20,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use crate::state::{color, state, t};
-use crate::widgets::{toast, FormField, PhotoView, StatePanel, ToastKind, action_button, breadcrumb, form_actions, page_header, section_card, section_title, AlertBanner};
+use crate::widgets::{toast, FormField, PhotoView, StatePanel, ToastKind, action_button, breadcrumb, form_actions, page_header, section_card, section_title, AlertBanner, pair};
 
 type Choice = Entity<SelectState<SearchableVec<String>>>;
 pub type Done = Rc<dyn Fn(Option<i64>, &mut Window, &mut App)>;
@@ -317,11 +317,6 @@ impl ItemForm {
     fn field(&self, label: &str, key: &'static str, control: impl IntoElement) -> FormField {
         FormField::new(label.to_string(), control).error(self.errors.get(key).cloned())
     }
-}
-
-/// Two fields side by side.
-fn pair(left: impl IntoElement, right: impl IntoElement) -> Div {
-    div().flex().items_start().gap(px(theme::SPACE_4)).child(div().flex_1().min_w_0().child(left)).child(div().flex_1().min_w_0().child(right))
 }
 
 impl Render for ItemForm {

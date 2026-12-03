@@ -13,10 +13,11 @@ use ezi_core::format::{format_date, format_date_time, format_number};
 use ezi_core::i18n::{self, error_message};
 use ezi_core::models::{Purchase, PurchaseStatus};
 use ezi_core::theme::{self, Token};
-use gpui_kit::component::button::*;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::select::{SearchableVec, Select, SelectEvent, SelectState};
 use gpui_kit::component::{Disableable, IndexPath};
+use gpui_kit::assets::IconName;
+use gpui_kit::component::Sizable;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
@@ -25,7 +26,7 @@ use crate::load::Load;
 use crate::purchase_form::{PurchaseForm, ReceiveForm};
 use crate::reason::ReasonPrompt;
 use crate::state::{color, state, t};
-use crate::widgets::{confirm, toast, Badge, Callback, Cell, Chip, Column, DataTable, Paging, StatePanel, ToastKind, Tone};
+use crate::widgets::{confirm, toast, Badge, Callback, Cell, Chip, Column, DataTable, Paging, StatePanel, ToastKind, Tone, action_button, breadcrumb, detail, detail_half, detail_header, icon, page_header, person, progress_step, record_number, section_card, section_title, AlertBanner};
 
 /// Rows per page: the dense layout of the redesign (PRD_REDESIGN.md 10.2).
 const PAGE_SIZE: u32 = 8;
@@ -331,27 +332,6 @@ impl PurchasesPage {
     }
 }
 
-fn heading(cx: &App, text: &str) -> impl IntoElement {
-    div().text_size(px(theme::TEXT_SECTION)).font_weight(FontWeight::SEMIBOLD).text_color(color(cx, Token::Foreground)).child(text.to_string())
-}
-
-fn card(cx: &App) -> Div {
-    div().flex().flex_col().gap(px(theme::SPACE_3)).p(px(theme::SPACE_4)).rounded(px(theme::RADIUS_CARD)).border_1().border_color(color(cx, Token::Border)).bg(color(cx, Token::Card))
-}
-
-fn labelled(cx: &App, label: &str, value: impl IntoElement) -> Div {
-    div()
-        .flex()
-        .flex_col()
-        .gap(px(theme::SPACE_HALF))
-        .child(div().text_size(px(theme::TEXT_TABLE)).text_color(color(cx, Token::MutedForeground)).child(label.to_string()))
-        .child(div().text_size(px(theme::TEXT_BODY)).font_weight(FontWeight::SEMIBOLD).child(value))
-}
-
-fn note(cx: &App, tone: Token, text: String) -> impl IntoElement {
-    div().px(px(theme::SPACE_4)).py(px(theme::SPACE_3)).rounded(px(theme::RADIUS)).bg(color(cx, tone)).text_size(px(theme::TEXT_BODY)).text_color(color(cx, Token::Foreground)).child(text)
-}
-
 /// Step shown on the progress card (0-based), or None once the request is rejected or cancelled (`purchaseStep` in the web app).
 fn purchase_step(status: PurchaseStatus) -> Option<usize> {
     match status {
@@ -377,20 +357,13 @@ impl PurchasesPage {
                 StatePanel::error(cx, message, move |_, cx| this.update(cx, |p, cx| p.fetch_list(cx))).into_any_element()
             }
             Load::Ready((rows, meta)) => {
-                let mut columns = vec![Column::new(s.purchases_col_number).width(theme::COL_NUMBER)];
-                if admin {
-                    columns.push(Column::new(s.purchases_col_requester).width(150.));
-                }
-                columns.extend([Column::new(s.purchases_col_items), Column::new(s.purchases_col_needed_by).width(125.), Column::new(s.purchases_col_status).width(theme::COL_STATUS_WIDE)]);
+                let first = if admin { Column::new(s.purchases_col_requester).width(theme::COL_STATUS_WIDE) } else { Column::new(s.purchases_col_number).width(theme::COL_NUMBER) };
+                let columns = vec![first, Column::new(s.purchases_col_items), Column::new(s.purchases_col_needed_by).width(theme::COL_CATEGORY), Column::new(s.purchases_col_status).width(theme::COL_STATUS_WIDE)];
                 let cells: Vec<Vec<Cell>> = rows
                     .iter()
                     .map(|p| {
-                        let mut row: Vec<Cell> = vec![p.number.clone().into()];
-                        if admin {
-                            row.push(p.requester_name.clone().into());
-                        }
-                        row.extend([p.line_summary.clone().into(), format_date(&p.needed_by).into(), Badge::new(status_tone(p.status), i18n::purchase_status_label(lang, p.status)).into()]);
-                        row
+                        let who: Cell = if admin { Cell::Element(person(cx, &p.requester_name, &p.number).into_any_element()) } else { Cell::Element(record_number(cx, &p.number).into_any_element()) };
+                        vec![who, p.line_summary.clone().into(), format_date(&p.needed_by).into(), Badge::new(status_tone(p.status), i18n::purchase_status_label(lang, p.status)).into()]
                     })
                     .collect();
                 let ids: Vec<i64> = rows.iter().map(|p| p.id).collect();
@@ -399,7 +372,7 @@ impl PurchasesPage {
                     StatePanel::action(s.purchases_empty_filtered, "", s.common_clear, move |w, cx| this.update(cx, |p, cx| p.clear_filters(w, cx))).into_any_element()
                 } else {
                     let this = this.clone();
-                    StatePanel::action(s.purchases_empty_title, if admin { s.purchases_empty_admin_body } else { s.purchases_empty_staff_body }, s.purchases_new, move |w, cx| this.update(cx, |p, cx| p.open_form(None, w, cx))).into_any_element()
+                    StatePanel::action(s.purchases_empty_title, if admin { s.purchases_empty_admin_body } else { s.purchases_empty_staff_body }, s.purchases_new.trim_start_matches("+ "), move |w, cx| this.update(cx, |p, cx| p.open_form(None, w, cx))).into_any_element()
                 };
                 let (this_page, this_row) = (this.clone(), this.clone());
                 DataTable::new("purchases", columns)
@@ -420,14 +393,14 @@ impl PurchasesPage {
             }
         };
 
-        let chips = CHIPS.iter().enumerate().map(|(i, &value)| {
+        let chips = CHIPS.iter().take(CHIPS.len() - 1).enumerate().map(|(i, &value)| {
             let label = match (value, chip_status(value)) {
                 ("", _) => s.purchases_tab_all.to_string(),
                 (_, Some(status)) => i18n::purchase_status_label(lang, status).to_string(),
                 _ => s.purchases_tab_closed.to_string(),
             };
             let text = match self.counts.get(i).copied().flatten() {
-                Some(n) => format!("{label} ({n})"),
+                Some(n) => format!("{label} {n}"),
                 None => label,
             };
             let page = this.clone();
@@ -446,37 +419,32 @@ impl PurchasesPage {
             .change(change)
         });
 
+        let tab = |id: &'static str, label: &'static str, closed: bool| {
+            let page = this.clone();
+            Chip::new(id, label, (self.chip == CHIPS[4]) == closed, move |_, cx| {
+                page.update(cx, |this, cx| {
+                    (this.prev_chip, this.chip, this.page) = (this.chip, if closed { CHIPS[4] } else { CHIPS[0] }, 1);
+                    this.fetch_list(cx);
+                })
+            })
+        };
+        let add = action_button("purchase-new", s.purchases_new.trim_start_matches("+ "), Some(IconName::Plus), true).on_click(cx.listener(|this, _, w, cx| this.open_form(None, w, cx)));
         div()
             .flex()
             .flex_col()
-            .gap(px(theme::SPACE_4))
-            .child(
-                div()
-                    .flex()
-                    .items_start()
-                    .justify_between()
-                    .gap(px(theme::SPACE_4))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(theme::SPACE_1))
-                            .max_w(px(theme::TEXT_MAX_WIDTH))
-                            .child(div().text_size(px(theme::TEXT_TITLE)).font_weight(FontWeight::SEMIBOLD).child(s.purchases_title))
-                            .child(div().text_size(px(theme::TEXT_BODY)).text_color(color(cx, Token::MutedForeground)).child(if admin { s.purchases_desc_admin } else { s.purchases_desc_staff })),
-                    )
-                    .child(Button::new("purchase-new").primary().label(s.purchases_new).on_click(cx.listener(|this, _, w, cx| this.open_form(None, w, cx)))),
-            )
-            .child(div().flex().flex_wrap().gap(px(theme::SPACE_2)).children(chips))
+            .gap(px(theme::PANEL_GAP))
+            .child(page_header(cx, s.purchases_title, if admin { s.purchases_desc_admin } else { s.purchases_desc_staff }, vec![add.into_any_element()]))
             .child(
                 div()
                     .flex()
                     .flex_wrap()
                     .items_center()
-                    .gap(px(theme::SPACE_2))
-                    .child(div().w(px(theme::FILTER_SEARCH_WIDTH)).child(Input::new(&self.search)))
-                    .children(self.requester_select.as_ref().map(|sel| div().w(px(theme::FILTER_SELECT_WIDTH)).child(Select::new(sel)))),
+                    .gap(px(theme::SPACE_3))
+                    .child(div().flex().gap(px(theme::LOGO_GAP)).child(tab("purchase-tab-all", s.purchases_tab_all, false)).child(tab("purchase-tab-closed", s.purchases_tab_closed, true)))
+                    .child(div().flex_1().min_w(px(theme::FILTER_SEARCH_WIDTH)).child(Input::new(&self.search).large().prefix(icon(cx, IconName::Search, theme::ICON, Token::MutedForeground))))
+                    .children(self.requester_select.as_ref().map(|sel| div().w(px(theme::FILTER_SELECT_WIDTH)).child(Select::new(sel).large()))),
             )
+            .when(!(self.chip == CHIPS[4]), |d| d.child(div().flex().flex_wrap().gap(px(theme::LOGO_GAP)).children(chips)))
             .child(body)
             .into_any_element()
     }
@@ -487,10 +455,6 @@ impl PurchasesPage {
         let admin = self.admin;
         let own_id = state(cx).user_id;
         let this = cx.entity();
-        let back = Button::new("purchase-back").outline().label(s.common_back).on_click({
-            let this = this.clone();
-            move |_, w, cx| this.update(cx, |p, cx| p.show_list(w, cx))
-        });
         let content: AnyElement = match &self.detail {
             Load::Loading => StatePanel::loading(cx).into_any_element(),
             Load::Failed(e) => {
@@ -502,29 +466,25 @@ impl PurchasesPage {
             Load::Ready(p) => {
                 let dash = |v: &str| if v.is_empty() { "-".to_string() } else { v.to_string() };
                 let date = |d: &Option<String>| d.as_deref().map(format_date).unwrap_or_else(|| "-".into());
-                let details = card(cx)
-                    .flex_1()
-                    .child(heading(cx, s.purchases_detail_title))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_wrap()
-                            .gap_x(px(theme::SPACE_6))
-                            .gap_y(px(theme::SPACE_3))
-                            .child(labelled(cx, s.fields_requester, p.requester_name.clone()))
-                            .child(labelled(cx, s.purchases_created_on, format_date_time(&p.created_at)))
-                            .child(labelled(cx, s.purchases_needed_by, format_date(&p.needed_by)))
-                            .child(labelled(cx, s.purchases_reason, dash(&p.reason)))
-                            .when(!p.notes.is_empty(), |d| d.child(labelled(cx, s.purchases_note, p.notes.clone())))
-                            .when(p.approved_by.is_some(), |d| d.child(labelled(cx, if p.status == PurchaseStatus::Rejected { s.purchases_rejected_by } else { s.purchases_approved_by }, format!("{} · {}", p.approved_by_name, date(&p.approved_at)))))
-                            .when(!p.reject_reason.is_empty(), |d| d.child(labelled(cx, s.purchases_reject_reason, p.reject_reason.clone())))
-                            .when(p.received_at.is_some(), |d| d.child(labelled(cx, s.purchases_received_on, date(&p.received_at))))
-                            .when(p.received_by.is_some(), |d| d.child(labelled(cx, s.purchases_received_by, p.received_by_name.clone())))
-                            .children(p.transaction_number.clone().filter(|n| admin && !n.is_empty()).map(|n| labelled(cx, s.purchases_transaction, n))),
-                    );
-                let mut columns = vec![Column::new(s.purchases_col_item), Column::new(s.purchases_col_qty).right().width(120.)];
+                let details = section_card(cx).child(section_title(cx, s.purchases_detail_title)).child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .gap_y(px(theme::SPACE_4))
+                        .child(detail_half(cx, s.fields_requester, p.requester_name.clone()))
+                        .child(detail_half(cx, s.purchases_created_on, format_date_time(&p.created_at)))
+                        .child(detail_half(cx, s.purchases_needed_by, format_date(&p.needed_by)))
+                        .child(detail(cx, s.purchases_reason, dash(&p.reason)).w_full())
+                        .when(!p.notes.is_empty(), |d| d.child(detail(cx, s.purchases_note, p.notes.clone()).w_full()))
+                        .when(p.approved_by.is_some(), |d| d.child(detail_half(cx, if p.status == PurchaseStatus::Rejected { s.purchases_rejected_by } else { s.purchases_approved_by }, format!("{} · {}", p.approved_by_name, date(&p.approved_at)))))
+                        .when(!p.reject_reason.is_empty(), |d| d.child(detail(cx, s.purchases_reject_reason, p.reject_reason.clone()).w_full()))
+                        .when(p.received_at.is_some(), |d| d.child(detail_half(cx, s.purchases_received_on, date(&p.received_at))))
+                        .when(p.received_by.is_some(), |d| d.child(detail_half(cx, s.purchases_received_by, p.received_by_name.clone())))
+                        .children(p.transaction_number.clone().filter(|n| admin && !n.is_empty()).map(|n| detail_half(cx, s.purchases_transaction, n))),
+                );
+                let mut columns = vec![Column::new(s.purchases_col_item), Column::new(s.purchases_col_qty).right().width(theme::COL_MINIMUM)];
                 if admin {
-                    columns.extend([Column::new(s.purchases_col_stock_now).right().width(110.), Column::new(s.purchases_col_minimum).right().width(110.), Column::new(s.purchases_col_last_price).right().width(150.)]);
+                    columns.extend([Column::new(s.purchases_col_stock_now).right().width(theme::COL_MINIMUM), Column::new(s.purchases_col_minimum).right().width(theme::COL_MINIMUM), Column::new(s.purchases_col_last_price).right().width(theme::COL_DATE_SHORT)]);
                 }
                 let rows: Vec<Vec<Cell>> = p
                     .lines
@@ -560,76 +520,75 @@ impl PurchasesPage {
                 let step_rows = steps.into_iter().enumerate().map(|(i, (title, body))| {
                     let done = if i == 0 { p.status != PurchaseStatus::Draft } else { step.is_some_and(|c| c > i) || (p.status == PurchaseStatus::Received && i == 2) };
                     let current = step == Some(i) && !done;
-                    let (mark, tone) = if done { (s.purchases_step_done, Token::SuccessIcon) } else if current { (s.purchases_step_current, Token::Primary) } else { (s.purchases_step_upcoming, Token::MutedForeground) };
-                    div()
-                        .flex()
-                        .gap(px(theme::SPACE_3))
-                        .child(div().mt(px(theme::SPACE_HALF)).w(px(theme::STEP_DOT)).h(px(theme::STEP_DOT)).flex_none().rounded_full().border_2().border_color(color(cx, tone)).when(done, |d| d.bg(color(cx, Token::SuccessSoft))))
-                        .child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .flex_1()
-                                .min_w_0()
-                                .child(div().text_size(px(theme::TEXT_BODY)).font_weight(FontWeight::SEMIBOLD).text_color(color(cx, if done || current { Token::Foreground } else { Token::MutedForeground })).child(format!("{title}{mark}")))
-                                .child(div().text_size(px(theme::TEXT_TABLE)).text_color(color(cx, Token::MutedForeground)).child(body)),
-                        )
+                    let mark = if done { s.purchases_step_done } else if current { s.purchases_step_current } else { s.purchases_step_upcoming };
+                    progress_step(cx, done, current, format!("{title}{mark}"), body)
                 });
-                let progress = card(cx).w(px(theme::SIDE_CARD_WIDTH)).child(heading(cx, s.purchases_progress)).children(step_rows).children(progress_note.map(|n| note(cx, Token::Muted, n.to_string())));
+                let progress = section_card(cx)
+                    .child(section_title(cx, s.purchases_progress))
+                    .children(step_rows)
+                    .children(progress_note.map(|n| div().text_size(px(theme::TEXT_LABEL)).text_color(color(cx, Token::MutedForeground)).child(n)));
+                let head = div().px(px(theme::CARD_PADDING)).py(px(theme::SPACE_3)).child(section_title(cx, s.purchases_items_card));
 
+                // The lines table has up to five columns, so it runs the full width under the details and progress cards.
                 div()
                     .flex()
                     .flex_col()
-                    .gap(px(theme::SPACE_4))
+                    .gap(px(theme::PANEL_GAP))
+                    .when(admin && p.status == PurchaseStatus::PendingApproval && p.requester_id == own_id, |d| d.child(AlertBanner::warning(s.purchases_own_request)))
+                    .when(admin && p.receipt_voided, |d| d.child(AlertBanner::warning(s.purchases_receipt_voided)))
                     .child(
                         div()
                             .flex()
-                            .items_center()
-                            .gap(px(theme::SPACE_3))
-                            .child(div().text_size(px(theme::TEXT_TITLE)).font_weight(FontWeight::SEMIBOLD).child(p.number.clone()))
-                            .child(Badge::new(status_tone(p.status), i18n::purchase_status_label(lang, p.status))),
+                            .items_start()
+                            .gap(px(theme::PANEL_GAP))
+                            .child(div().flex_1().min_w_0().child(details))
+                            .child(div().flex().flex_col().flex_none().w(px(theme::SIDE_CARD_WIDTH)).gap(px(theme::PANEL_GAP)).child(progress).when(p.can("approve"), |d| d.child(AlertBanner::info(s.purchases_approve_info)))),
                     )
-                    .when(admin && p.status == PurchaseStatus::PendingApproval && p.requester_id == own_id, |d| d.child(note(cx, Token::WarningSoft, s.purchases_own_request.to_string())))
-                    .when(admin && p.receipt_voided, |d| d.child(note(cx, Token::WarningSoft, s.purchases_receipt_voided.to_string())))
-                    .child(div().flex().items_start().gap(px(theme::SPACE_4)).child(details).child(div().flex().flex_col().gap(px(theme::SPACE_4)).child(progress).when(p.can("approve"), |d| d.child(div().w(px(theme::SIDE_CARD_WIDTH)).child(note(cx, Token::InfoSoft, s.purchases_approve_info.to_string()))))))
-                    .child(heading(cx, s.purchases_items_card))
-                    .child(DataTable::new("purchase-lines", columns).rows(rows))
+                    .child(DataTable::new("purchase-lines", columns).head(head).rows(rows))
                     .into_any_element()
             }
         };
 
         // The buttons are what the server allows for this request and this user right now.
-        let actions: Option<Div> = match &self.detail {
+        let mut actions: Vec<AnyElement> = Vec::new();
+        let (number, badges) = match &self.detail {
             Load::Ready(p) => {
                 let (busy, id) = (self.busy, p.id);
-                let mut row = div().flex().flex_wrap().gap(px(theme::SPACE_2));
+                let button = |id: &'static str, label: &'static str, primary: bool| action_button(id, label, None, primary).disabled(busy);
                 if p.can("edit") {
                     let r = p.clone();
-                    row = row.child(Button::new("purchase-edit").outline().label(s.purchases_edit_draft).disabled(busy).on_click(cx.listener(move |this, _, w, cx| this.open_form(Some(r.clone()), w, cx))));
+                    actions.push(button("purchase-edit", s.purchases_edit_draft, false).on_click(cx.listener(move |this, _, w, cx| this.open_form(Some(r.clone()), w, cx))).into_any_element());
                 }
                 if p.can("submit") {
-                    row = row.child(Button::new("purchase-do-submit").primary().label(s.purchases_submit).disabled(busy).on_click(cx.listener(move |this, _, w, cx| this.act(id, "submit", t(cx).purchases_submitted, w, cx))));
+                    actions.push(button("purchase-do-submit", s.purchases_submit, true).on_click(cx.listener(move |this, _, w, cx| this.act(id, "submit", t(cx).purchases_submitted, w, cx))).into_any_element());
                 }
                 if p.can("cancel") {
                     let r = p.clone();
-                    row = row.child(Button::new("purchase-cancel-request").outline().label(s.purchases_cancel).disabled(busy).on_click(cx.listener(move |this, _, w, cx| this.confirm_cancel(&r, w, cx))));
+                    actions.push(button("purchase-cancel-request", s.purchases_cancel, false).on_click(cx.listener(move |this, _, w, cx| this.confirm_cancel(&r, w, cx))).into_any_element());
                 }
                 if p.can("reject") {
                     let r = p.clone();
-                    row = row.child(Button::new("purchase-reject").outline().label(s.purchases_reject).disabled(busy).on_click(cx.listener(move |this, _, w, cx| this.open_reject(&r, w, cx))));
+                    actions.push(button("purchase-reject", s.purchases_reject, false).on_click(cx.listener(move |this, _, w, cx| this.open_reject(&r, w, cx))).into_any_element());
                 }
                 if p.can("approve") {
-                    row = row.child(Button::new("purchase-approve").primary().label(s.purchases_approve).disabled(busy).on_click(cx.listener(move |this, _, w, cx| this.act(id, "approve", t(cx).purchases_approved, w, cx))));
+                    actions.push(button("purchase-approve", s.purchases_approve, true).on_click(cx.listener(move |this, _, w, cx| this.act(id, "approve", t(cx).purchases_approved, w, cx))).into_any_element());
                 }
                 if p.can("receive") {
                     let r = p.clone();
-                    row = row.child(Button::new("purchase-receive").primary().label(s.purchases_receive).disabled(busy).on_click(cx.listener(move |this, _, w, cx| this.open_receive(r.clone(), w, cx))));
+                    actions.push(button("purchase-receive", s.purchases_receive, true).on_click(cx.listener(move |this, _, w, cx| this.open_receive(r.clone(), w, cx))).into_any_element());
                 }
-                Some(row)
+                (p.number.clone(), vec![Badge::new(status_tone(p.status), i18n::purchase_status_label(lang, p.status)).into_any_element()])
             }
-            _ => None,
+            _ => (String::new(), Vec::new()),
         };
-        div().flex().flex_col().gap(px(theme::SPACE_4)).child(div().flex().items_center().justify_between().gap(px(theme::SPACE_3)).child(back).children(actions)).child(content).into_any_element()
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(theme::PANEL_GAP))
+            .child(breadcrumb(cx, "purchase-back", s.purchases_title, number.clone(), move |w, cx| this.update(cx, |p, cx| p.show_list(w, cx))))
+            .when(!number.is_empty(), |d| d.child(detail_header(cx, number, badges, "", actions)))
+            .child(content)
+            .into_any_element()
     }
 }
 
