@@ -190,6 +190,20 @@ export async function listItems(c: Ctx, q: Query) {
   }, "name:asc");
 }
 
+/** The item behind a scanned or typed QR label (v1.3). Staff get what identifies it and its availability, nothing else. */
+export async function lookupItem(c: Ctx, code: unknown) {
+  const value = typeof code === "string" ? code.trim() : "";
+  if (!value || value.length > 64) throw fail("VALIDATION_ERROR", e.fix, { code: t.validation.required(t.items.colCode) });
+  const admin = isAdmin(c);
+  const item = await c.tx.item.findUnique({ where: { code: value }, include: itemInclude }); // the column collation ignores case
+  if (!item || (!admin && item.status !== "Active")) throw notFound();
+  const reserved = (await reservedByItem(c.tx, [item.id])).get(item.id) ?? 0;
+  const dto = itemDto(admin, item, reserved);
+  if (admin) return { ...dto, reserved };
+  const { id, name, categoryName, subcategoryName, unit, status, stockStatus, photoVersion } = dto;
+  return { id, name, categoryName, subcategoryName, unit, status, stockStatus, photoVersion };
+}
+
 export async function oneItem(c: Ctx, id: number) {
   const admin = isAdmin(c);
   const item = await c.tx.item.findUnique({ where: { id }, include: itemInclude });

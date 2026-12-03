@@ -61,6 +61,7 @@ api.get("/dashboard/summary", async (req, res) => send(res, await rep.dashboardS
 
 // Items (Staff read a limited view; the service leaves out the Admin fields)
 api.get("/items", async (req, res) => sendList(res, await m.listItems(ctx(req), q(req))));
+api.get("/items/lookup", async (req, res) => send(res, await m.lookupItem(ctx(req), req.query.code)));
 api.get("/items/locations", admin, async (req, res) => send(res, await m.itemLocations(ctx(req))));
 api.post("/items/import/preview", admin, async (req, res) => send(res, await m.importPreview(ctx(req), parse(s.csvSchema, req.body).csv)));
 api.post("/items/import", admin, async (req, res) => send(res, await m.importConfirm(me(req), parse(s.csvSchema, req.body).csv)));
