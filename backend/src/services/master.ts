@@ -320,9 +320,9 @@ export function setItemStatus(actor: SessionUser, id: number, status: "Active" |
 export async function deleteItem(actor: SessionUser, id: number) {
   const photo = await write(actor, async (c) => {
     await lockItems(c.tx, [id]); // a count being saved for this item waits, or is seen below
-    const item = await c.tx.item.findUnique({ where: { id }, include: { _count: { select: { ledger: true, loanLines: true, purchaseLines: true, countLines: { where: { counted: { not: null } } } } } } });
+    const item = await c.tx.item.findUnique({ where: { id }, include: { _count: { select: { ledger: true, loanLines: true, purchaseLines: true, countLines: { where: { counted: { not: null } } }, countSaveLines: true } } } });
     if (!item) throw notFound();
-    if (item._count.ledger + item._count.loanLines + item._count.purchaseLines + item._count.countLines > 0) throw fail("CONFLICT", e.itemHasHistory);
+    if (item._count.ledger + item._count.loanLines + item._count.purchaseLines + item._count.countLines + item._count.countSaveLines > 0) throw fail("CONFLICT", e.itemHasHistory);
     await c.tx.item.delete({ where: { id } });
     await log(c, "Item deleted", "Items", item.code);
     return item.photoPath;

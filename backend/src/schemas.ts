@@ -97,6 +97,8 @@ function build(t: Strings) {
   });
   const reasonSchema = z.object({ reason: text(f.reason, 2000) });
   const countSchema = z.object({
+    name: text(f.countName, 100),
+    /** Which items the count starts with. */
     scope: z.enum(["all", "category", "subcategory", "location", "items"]),
     categoryId: id(v.selectCategory).optional(),
     subcategoryId: id(v.selectSubcategory).optional(),
@@ -104,6 +106,8 @@ function build(t: Strings) {
     itemIds: z.array(id(v.selectItem)).max(500, v.tooLarge(f.item)).optional(),
   });
   const countedSchema = z.object({ counted: whole(f.counted, 0).nullable() });
+  const countNameSchema = z.object({ name: text(f.countName, 100) });
+  const countItemsSchema = z.object({ itemIds: z.array(id(v.selectItem)).max(500, v.tooLarge(f.item)) });
 
   const loanSchema = z
     .object({
@@ -147,7 +151,7 @@ function build(t: Strings) {
 
   return {
     loginSchema, firstAdminSchema, changePasswordSchema, categorySchema, supplierSchema, itemSchema, userSchema, incomingSchema,
-    outgoingSchema, adjustmentSchema, reasonSchema, loanSchema, returnSchema, countSchema, countedSchema, purchaseSchema, receiveSchema, csvSchema,
+    outgoingSchema, adjustmentSchema, reasonSchema, loanSchema, returnSchema, countSchema, countedSchema, countNameSchema, countItemsSchema, purchaseSchema, receiveSchema, csvSchema,
   };
 }
 
@@ -157,7 +161,7 @@ export const s = new Proxy(sets.en, { get: (_, key) => sets[currentLang()][key a
 // English-only named exports for unit tests; services and routes use `s` so messages follow the request.
 export const {
   loginSchema, firstAdminSchema, changePasswordSchema, categorySchema, supplierSchema, itemSchema, userSchema, incomingSchema,
-  outgoingSchema, adjustmentSchema, reasonSchema, loanSchema, returnSchema, countSchema, countedSchema, purchaseSchema, receiveSchema, csvSchema,
+  outgoingSchema, adjustmentSchema, reasonSchema, loanSchema, returnSchema, countSchema, countedSchema, countNameSchema, countItemsSchema, purchaseSchema, receiveSchema, csvSchema,
 } = sets.en;
 
 export const isUnit = (u: string) => UNITS.includes(u);

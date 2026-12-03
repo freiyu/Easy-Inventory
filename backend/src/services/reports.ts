@@ -4,7 +4,7 @@ import { DUE_SOON_DAYS, daysOverdue, dueInDays, loanDisplayStatus, monthsBetween
 import { fail } from "../http";
 import { ALL_ROWS, filterId, filterValue, paged, searchRows, type Query } from "../list";
 import { monthKey, t, type LoanStatus } from "../shared";
-import { isAdmin, log, num, reservedByItem, toDate, ymd, ymdOrNull, type Ctx } from "./core";
+import { isAdmin, localDay, log, num, reservedByItem, toDate, ymd, ymdOrNull, type Ctx } from "./core";
 import { oneCount } from "./counts";
 import { itemRows, listItems } from "./master";
 import { ledger } from "./stock";
@@ -193,6 +193,6 @@ export async function exportCount(c: Ctx, id: number): Promise<Buffer> {
   const s = await oneCount(c, id);
   const sc = t.stockCount;
   await logExport(c, `stock count ${s.number}`);
-  return workbook(s.number, [sc.colCode, sc.colItem, sc.colUnit, sc.colSystem, sc.colCounted, sc.colDifference],
-    s.lines.map((l) => [l.code, l.name, l.unit, l.systemStock ?? "", l.counted ?? "", l.difference ?? ""]));
+  return workbook(s.number, [sc.colDate, sc.colCode, sc.colItem, sc.colUnit, sc.colSystem, sc.colCounted, sc.colDifference],
+    s.saves.flatMap((x) => x.lines.map((l) => [day(localDay(new Date(x.savedAt))), l.code, l.name, l.unit, l.systemStock, l.counted, l.difference])));
 }

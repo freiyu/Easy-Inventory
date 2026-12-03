@@ -3,19 +3,18 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { X } from "lucide-react";
 import { toast } from "sonner";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { ItemPicker } from "@/components/shared/item-picker";
-import { Card } from "@/components/ui/card";
-import { CountBadge, scopeText } from "@/components/shared/count-badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { DataTable, type Column } from "@/components/shared/data-table";
 import { FormDialog } from "@/components/shared/dialogs";
+import { FilterBar, SearchBox } from "@/components/shared/filter-bar";
 import { Field } from "@/components/shared/form-field";
 import { PageHeader } from "@/components/shared/page-header";
 import { PlusLabel } from "@/components/shared/plus-label";
 import { SelectField, type Option } from "@/components/shared/select-field";
 import { EmptyState, LoadGate } from "@/components/shared/states";
+import { ItemChooser } from "@/components/stock-count/item-chooser";
 import { api, tableProps, useGet, useListParams } from "@/lib/api";
 import type { CountHead, CountScope } from "@/lib/api/counts";
 import type { CategoryOption, ItemDto } from "@/lib/api/master";
@@ -24,54 +23,43 @@ import { serverErrors, type FieldErrors } from "@/lib/schemas";
 import { t } from "@/lib/strings";
 
 const CountLink = ({ row }: { row: CountHead }) => (
-  <Link href={`/stock-count/view?id=${row.id}`} className="inline-flex min-h-(--control-height) items-center font-mono text-(length:--text-meta) font-medium text-link hover:underline">{row.number}</Link>
+  <Link href={`/stock-count/view?id=${row.id}`} className="inline-flex min-h-(--control-height) items-center rounded-lg font-(weight:--weight-bold) break-words text-link hover:underline">{row.name}</Link>
 );
-const counted = (r: CountHead) => t.stockCount.progress(r.totals.counted, r.totals.items);
+const last = (r: CountHead) => (r.lastSavedAt ? formatDate(r.lastSavedAt) : t.stockCount.never);
+const Pending = ({ row }: { row: CountHead }) =>
+  row.totals.counted ? <span className="block text-(length:--text-meta) font-(weight:--weight-bold) text-warning-icon">{t.stockCount.pending(row.totals.counted)}</span> : null;
 
 export default function StockCountPage() {
-  const lp = useListParams({ sort: "number:desc" });
+  const lp = useListParams({ sort: "createdAt:desc" });
   const list = useGet<CountHead[]>("/stock-counts", lp.params);
-  // Only one session can be open and none can start while it is, so it is the newest.
-  const latest = useGet<CountHead[]>("/stock-counts", { pageSize: 1, sort: "number:desc" });
-  const open = latest.data?.[0]?.status === "Open" ? latest.data[0] : null;
   const [creating, setCreating] = useState(false);
-  const newButton = <Button disabled={!!open} onClick={() => setCreating(true)}><PlusLabel text={t.stockCount.new} /></Button>;
+  const newButton = <Button onClick={() => setCreating(true)}><PlusLabel text={t.stockCount.new} /></Button>;
 
   const columns: Column<CountHead>[] = [
-    { id: "number", header: t.stockCount.colNumber, cell: (r) => <CountLink row={r} />, sortable: true },
-    { id: "scope", header: t.stockCount.colScope, cell: scopeText },
-    { id: "createdAt", header: t.stockCount.colStarted, cell: (r) => <span className="tabular">{formatDate(r.createdAt)}</span>, sortable: true },
-    { id: "by", header: t.stockCount.colBy, cell: (r) => r.createdByName, hideOnMobile: true },
-    { id: "counted", header: t.stockCount.colCounted, cell: counted },
-    { id: "status", header: t.stockCount.colStatus, cell: (r) => <CountBadge status={r.status} />, sortable: true },
+    { id: "name", header: t.stockCount.colName, cell: (r) => <><CountLink row={r} /><Pending row={r} /></>, sortable: true },
+    { id: "items", header: t.stockCount.colItems, cell: (r) => r.totals.items, numeric: true },
+    { id: "lastSavedAt", header: t.stockCount.colLast, cell: (r) => <span className="tabular">{last(r)}</span>, sortable: true },
+    { id: "createdAt", header: t.items.createdAt, cell: (r) => <span className="tabular">{formatDate(r.createdAt)}</span>, sortable: true, hideOnMobile: true },
   ];
 
   return (
     <>
       <PageHeader title={t.stockCount.title} description={t.stockCount.description} actions={newButton} />
-      {open && (
-        <Card size="sm" className="mb-(--panel-gap) gap-3 px-(--card-spacing)">
-          <p className="flex flex-wrap items-center gap-3">
-            <span className="text-(length:--text-section) font-(weight:--weight-heavy) text-heading">{open.number}</span>
-            <CountBadge status={open.status} />
-          </p>
-          <p>{scopeText(open)} · {formatDate(open.createdAt)} · {open.createdByName} · {counted(open)}</p>
-          <p className="text-(length:--text-label) text-muted-foreground">{t.stockCount.finishFirst}</p>
-          <Link href={`/stock-count/view?id=${open.id}`} className={`${buttonVariants()} w-fit`}>{t.stockCount.continue}</Link>
-        </Card>
-      )}
+      <FilterBar dirty={lp.dirty} onClear={lp.clear}>
+        <SearchBox value={lp.search} onChange={lp.setSearch} placeholder={t.common.search} />
+      </FilterBar>
       <LoadGate load={list}>
         <DataTable
           caption={t.stockCount.title}
           {...tableProps(list, lp)}
           columns={columns}
           rowKey={(r) => r.id}
-          rowLabel={(r) => r.number}
+          rowLabel={(r) => r.name}
           mobileRow={(r) => (
-            <div className="flex flex-col gap-1.5 px-5 py-3.5">
-              <span className="flex items-center justify-between gap-2"><CountLink row={r} /><CountBadge status={r.status} /></span>
-              <span className="text-(length:--text-label)">{scopeText(r)}</span>
-              <span className="tabular text-(length:--text-meta) text-muted-foreground">{formatDate(r.createdAt)} · {counted(r)}</span>
+            <div className="flex flex-col gap-0.5 px-5 py-3">
+              <CountLink row={r} />
+              <span className="tabular text-(length:--text-meta) text-muted-foreground">{t.stockCount.colItems}: {r.totals.items} · {t.stockCount.colLast}: {last(r)}</span>
+              <Pending row={r} />
             </div>
           )}
           empty={<EmptyState title={t.stockCount.emptyTitle} body={t.stockCount.emptyBody} action={newButton} />}
@@ -84,6 +72,7 @@ export default function StockCountPage() {
 
 function NewCountDialog({ onClose }: { onClose: () => void }) {
   const router = useRouter();
+  const [name, setName] = useState("");
   const [scope, setScope] = useState<CountScope>("all");
   const [value, setValue] = useState("");
   const [chosen, setChosen] = useState<ItemDto[]>([]);
@@ -101,6 +90,7 @@ function NewCountDialog({ onClose }: { onClose: () => void }) {
   const submit = async () => {
     setPending(true);
     const r = await api.counts.create({
+      name,
       scope,
       categoryId: scope === "category" && value ? Number(value) : undefined,
       subcategoryId: scope === "subcategory" && value ? Number(value) : undefined,
@@ -109,42 +99,22 @@ function NewCountDialog({ onClose }: { onClose: () => void }) {
     });
     setPending(false);
     if (!r.success) return setErrors(serverErrors(r.error));
-    toast.success(t.stockCount.started);
+    toast.success(t.stockCount.created);
     router.push(`/stock-count/view?id=${r.data.id}`);
   };
 
   return (
-    <FormDialog open onOpenChange={(o) => !o && onClose()} title={t.stockCount.newTitle} description={t.stockCount.newDesc} submitLabel={t.stockCount.start} pending={pending} onSubmit={submit} error={errors._form ?? errors.scope}>
+    <FormDialog open onOpenChange={(o) => !o && onClose()} title={t.stockCount.newTitle} description={t.stockCount.newDesc} submitLabel={t.stockCount.create} pending={pending} onSubmit={submit} error={errors._form ?? errors.scope}>
+      <Field label={t.fields.countName} required error={errors.name} hint={t.stockCount.nameHint}>
+        {(p) => <Input {...p} value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />}
+      </Field>
       <Field label={t.stockCount.scope} required>
         {(p) => (
           <SelectField {...p} value={scope} onChange={(v) => { setScope(v as CountScope); setValue(""); setErrors({}); }}
             options={(["all", "category", "subcategory", "location", "items"] as const).map((k) => ({ value: k, label: t.stockCount.scopeChoice[k] }))} />
         )}
       </Field>
-      {scope === "items" && (
-        <>
-          <Field label={t.stockCount.addItem} required error={errors.itemIds} hint={chosen.length ? t.stockCount.chosen(chosen.length) : undefined}>
-            {/* The key empties the search box after each pick. */}
-            {(p) => <ItemPicker key={chosen.length} {...p} value="" exclude={new Set(chosen.map((i) => String(i.id)))}
-              onChange={(x) => { if (x) { setChosen((all) => [...all, x]); setErrors({}); } }} />}
-          </Field>
-          {chosen.length > 0 && (
-            <ul className="flex max-h-52 flex-col divide-y overflow-y-auto rounded-xl border">
-              {chosen.map((i) => (
-                <li key={i.id} className="flex items-center justify-between gap-2 py-1 pr-1 pl-3.5">
-                  <span className="min-w-0 break-words">
-                    {i.name}
-                    <span className="block font-mono text-(length:--text-meta) text-muted-foreground">{i.code}</span>
-                  </span>
-                  <Button type="button" variant="ghost" size="icon" aria-label={t.stockCount.removeItem(i.name)} onClick={() => setChosen((all) => all.filter((x) => x.id !== i.id))}>
-                    <X className="size-4" aria-hidden="true" />
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
-      )}
+      {scope === "items" && <ItemChooser chosen={chosen} onChange={(items) => { setChosen(items); setErrors({}); }} error={errors.itemIds} />}
       {target && (
         <Field label={target.label} required error={errors[target.field]}>
           {(p) => <SelectField {...p} value={value} onChange={setValue} options={target.options} placeholder={t.stockCount.selectOne} />}

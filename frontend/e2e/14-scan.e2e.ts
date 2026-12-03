@@ -82,12 +82,13 @@ test("scanning fills the loan form from the sheet, adds a line in outgoing stock
 
   await admin.goto("/stock-count");
   await admin.getByRole("button", { name: "New count" }).first().click();
-  await admin.getByRole("dialog").getByRole("button", { name: "Start count" }).click();
+  await admin.getByRole("dialog").getByRole("textbox", { name: "Count name" }).fill("Scan");
+  await admin.getByRole("dialog").getByRole("button", { name: "Create" }).click();
   await expect(admin).toHaveURL(/\/stock-count\/view\?id=\d+/);
   await scan();
   await expect(admin.getByRole("textbox", { name: "Counted: Kursi Lipat Uji" })).toBeFocused();
-  await admin.getByRole("button", { name: "Cancel count" }).click();
-  await admin.getByRole("alertdialog").getByRole("button", { name: "Cancel count" }).click();
+  await admin.getByRole("button", { name: "Delete" }).click();
+  await admin.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
 });
 
 test("on a phone, a form has only its own Scan button", async ({ browser }) => {

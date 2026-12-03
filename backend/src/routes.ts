@@ -115,17 +115,22 @@ api.post("/stock/adjustment", admin, async (req, res) => send(res, await stock.s
 api.post("/stock/transactions/:id/void", admin, async (req, res) =>
   send(res, await stock.voidTransaction(me(req), id(req), parse(s.reasonSchema, req.body).reason)));
 
-// Stock count (Admin)
+// Stock counts (Admin)
+const itemParam = (req: Request) => {
+  const n = Number(req.params.itemId);
+  if (!Number.isInteger(n) || n <= 0) throw notFound();
+  return n;
+};
 api.get("/stock-counts", admin, async (req, res) => sendList(res, await counts.listCounts(ctx(req), q(req))));
 api.get("/stock-counts/:id", admin, async (req, res) => send(res, await counts.oneCount(ctx(req), id(req))));
 api.post("/stock-counts", admin, async (req, res) => send(res, await counts.createCount(me(req), parse(s.countSchema, req.body)), 201));
-api.put("/stock-counts/:id/items/:itemId", admin, async (req, res) => {
-  const itemId = Number(req.params.itemId);
-  if (!Number.isInteger(itemId) || itemId <= 0) throw notFound();
-  send(res, await counts.saveCount(me(req), id(req), itemId, parse(s.countedSchema, req.body).counted));
-});
-api.post("/stock-counts/:id/approve", admin, async (req, res) => send(res, await counts.approveCount(me(req), id(req))));
-api.post("/stock-counts/:id/cancel", admin, async (req, res) => send(res, await counts.cancelCount(me(req), id(req))));
+api.put("/stock-counts/:id", admin, async (req, res) => send(res, await counts.renameCount(me(req), id(req), parse(s.countNameSchema, req.body).name)));
+api.delete("/stock-counts/:id", admin, async (req, res) => send(res, await counts.deleteCount(me(req), id(req))));
+api.post("/stock-counts/:id/items", admin, async (req, res) => send(res, await counts.addItems(me(req), id(req), parse(s.countItemsSchema, req.body).itemIds)));
+api.put("/stock-counts/:id/items/:itemId", admin, async (req, res) =>
+  send(res, await counts.typeCount(me(req), id(req), itemParam(req), parse(s.countedSchema, req.body).counted)));
+api.delete("/stock-counts/:id/items/:itemId", admin, async (req, res) => send(res, await counts.removeItem(me(req), id(req), itemParam(req))));
+api.post("/stock-counts/:id/save", admin, async (req, res) => send(res, await counts.saveStock(me(req), id(req))));
 api.get("/stock-counts/:id/export", admin, async (req, res) => xlsx(res, "stock-count", await rep.exportCount(ctx(req), id(req))));
 
 // Loans (Staff: own only)

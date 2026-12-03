@@ -2,24 +2,27 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Pencil, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ScanButton } from "@/components/scan/scan";
-import { CountBadge, scopeText } from "@/components/shared/count-badge";
-import { ConfirmDialog } from "@/components/shared/dialogs";
+import { ConfirmDialog, FormDialog } from "@/components/shared/dialogs";
 import { DownloadButton } from "@/components/shared/download-button";
 import { FilterBar, SearchBox } from "@/components/shared/filter-bar";
-import { InlineAlert } from "@/components/shared/inline-alert";
+import { Field } from "@/components/shared/form-field";
 import { PageHeader } from "@/components/shared/page-header";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { LoadGate, RecordNotFound, TableSkeleton } from "@/components/shared/states";
+import { ItemChooser } from "@/components/stock-count/item-chooser";
 import { useQueryId } from "@/hooks/use-query-id";
 import { api, useGet } from "@/lib/api";
-import type { CountDto, CountLineDto } from "@/lib/api/counts";
-import { formatDate, formatNumber } from "@/lib/format";
+import type { CountDto, CountLineDto, CountSaveDto } from "@/lib/api/counts";
+import type { ItemDto } from "@/lib/api/master";
+import { formatDateTime, formatNumber } from "@/lib/format";
+import { serverErrors, type FieldErrors } from "@/lib/schemas";
 import { t } from "@/lib/strings";
 import { cn } from "@/lib/utils";
 
@@ -27,91 +30,147 @@ function CountView() {
   const id = useQueryId();
   const load = useGet<CountDto>(id ? `/stock-counts/${id}` : null);
   if (load.errorStatus === 404) return <RecordNotFound backHref="/stock-count" backLabel={t.stockCount.notFoundBack} />;
-  return <LoadGate load={load} skeleton={<TableSkeleton />}>{load.data && <Session key={load.data.id} count={load.data} />}</LoadGate>;
+  return <LoadGate load={load} skeleton={<TableSkeleton />}>{load.data && <Count key={load.data.id} count={load.data} />}</LoadGate>;
 }
 
-function Session({ count }: { count: CountDto }) {
-  const [reviewing, setReviewing] = useState(false);
-  const [dialog, setDialog] = useState<"approve" | "cancel" | null>(null);
-  const open = count.status === "Open";
+type Dialog = "save" | "rename" | "delete" | "add" | null;
+
+function Count({ count }: { count: CountDto }) {
+  const router = useRouter();
+  const [dialog, setDialog] = useState<Dialog>(null);
+  const [removing, setRemoving] = useState<CountLineDto | null>(null);
   const drafts = useDrafts(count);
-  const review = async () => {
+
+  // Typed numbers must be on the server before the summary is shown and saved.
+  const askSave = async () => {
     const unsaved = await drafts.flush();
     if (unsaved.length) toast.error(t.stockCount.unsaved(unsaved.join(", ")));
-    else setReviewing(true);
+    else setDialog("save");
   };
-  const results = !open || reviewing;
-  const crumbs = [{ label: t.stockCount.title, href: "/stock-count" }, { label: count.number }];
-  const exportButton = <DownloadButton variant="outline" run={() => api.counts.export(count.id)} label={t.common.exportExcel} busyLabel={t.common.exporting} />;
+  const remove = async (line: CountLineDto) => {
+    const r = await api.counts.removeItem(count.id, line.itemId);
+    if (!r.success) toast.error(r.error.message);
+    return r;
+  };
+  const saveButton = <Button disabled={count.totals.items === 0} onClick={askSave}>{t.stockCount.save}</Button>;
 
   return (
     <>
       <PageHeader
-        title={reviewing && open ? t.stockCount.reviewTitle(count.number) : count.number}
-        description={open ? `${scopeText(count)}. ${reviewing ? t.stockCount.reviewHelp : t.stockCount.countingHelp}` : undefined}
-        crumbs={crumbs}
-        badge={<CountBadge status={count.status} />}
+        title={count.name}
+        description={t.stockCount.countingHelp}
+        crumbs={[{ label: t.stockCount.title, href: "/stock-count" }, { label: count.name }]}
         actions={
-          !open ? exportButton : reviewing ? (
-            <>
-              <Button variant="outline" onClick={() => setReviewing(false)}>{t.stockCount.back}</Button>
-              {exportButton}
-              <Button disabled={count.totals.counted === 0} onClick={() => setDialog("approve")}>{t.stockCount.approve}</Button>
-            </>
-          ) : (
-            <>
-              <Button variant="outline" onClick={() => setDialog("cancel")}>{t.stockCount.cancel}</Button>
-              <Button onClick={review}>{t.stockCount.review}</Button>
-            </>
-          )
+          <>
+            <Button variant="outline" onClick={() => setDialog("rename")}><Pencil aria-hidden="true" />{t.stockCount.rename}</Button>
+            <Button variant="outline" onClick={() => setDialog("delete")}><Trash2 aria-hidden="true" />{t.stockCount.delete}</Button>
+            {count.saveCount > 0 && <DownloadButton variant="outline" run={() => api.counts.export(count.id)} label={t.common.exportExcel} busyLabel={t.common.exporting} />}
+            {saveButton}
+          </>
         }
       />
-      {!open && <Details count={count} />}
-      {open && reviewing && count.totals.counted === 0 && <InlineAlert tone="info" className="mb-4">{t.errors.countNothing}</InlineAlert>}
-      {results ? <Results count={count} /> : (
-        <>
-          <Counting count={count} drafts={drafts} />
-          <div className="mt-4 flex justify-end"><Button onClick={review}>{t.stockCount.review}</Button></div>
-        </>
-      )}
+      <Counting count={count} drafts={drafts} onRemove={(line) => (line.counted === null ? void remove(line) : setRemoving(line))} />
+      <div className="mt-4 flex flex-wrap justify-between gap-2">
+        <Button variant="outline" onClick={() => setDialog("add")}><Plus aria-hidden="true" />{t.stockCount.addItems}</Button>
+        {saveButton}
+      </div>
+      <History saves={count.saves} />
 
-      {dialog === "approve" && (
+      {dialog === "save" && (
         <ConfirmDialog
           open
           onOpenChange={(o) => !o && setDialog(null)}
-          title={t.stockCount.approveTitle(count.number)}
-          description={t.stockCount.approveBody(count.totals.differences, count.totals.notCounted)}
-          confirmLabel={t.stockCount.approve}
+          title={t.stockCount.saveTitle(count.name)}
+          description={t.stockCount.saveBody(count.totals.differences, count.totals.notCounted)}
+          confirmLabel={t.stockCount.saveConfirm}
           onConfirm={async () => {
-            const r = await api.counts.approve(count.id);
-            if (r.success) toast.success(t.stockCount.approved);
+            const r = await api.counts.save(count.id);
+            if (r.success) { drafts.reset(); toast.success(t.stockCount.saved); }
             return r;
           }}
-        />
+        >
+          <ul className="flex max-h-52 flex-col gap-1 overflow-y-auto">
+            {count.lines.filter((l) => l.difference).map((l) => (
+              <li key={l.itemId} className="flex justify-between gap-3"><span className="min-w-0 break-words">{l.name}</span><Difference value={l.difference} /></li>
+            ))}
+          </ul>
+        </ConfirmDialog>
       )}
-      {dialog === "cancel" && (
+      {dialog === "delete" && (
         <ConfirmDialog
           open
-          onOpenChange={(o) => !o && setDialog(null)}
-          title={t.stockCount.cancelTitle(count.number)}
-          description={t.stockCount.cancelBody}
-          confirmLabel={t.stockCount.cancel}
           destructive
+          onOpenChange={(o) => !o && setDialog(null)}
+          title={t.stockCount.deleteTitle(count.name)}
+          description={t.stockCount.deleteBody}
+          confirmLabel={t.stockCount.delete}
           onConfirm={async () => {
-            const r = await api.counts.cancel(count.id);
-            if (r.success) toast.success(t.stockCount.cancelled);
+            const r = await api.counts.remove(count.id);
+            if (r.success) { toast.success(t.stockCount.deleted); router.push("/stock-count"); }
             return r;
           }}
         />
       )}
+      {removing && (
+        <ConfirmDialog
+          open
+          destructive
+          onOpenChange={(o) => !o && setRemoving(null)}
+          title={t.stockCount.removeTitle(removing.name)}
+          description={t.stockCount.removeBody}
+          confirmLabel={t.stockCount.removeItem(removing.name)}
+          onConfirm={() => remove(removing)}
+        />
+      )}
+      {dialog === "rename" && <RenameDialog count={count} onClose={() => setDialog(null)} />}
+      {dialog === "add" && <AddDialog count={count} onClose={() => setDialog(null)} />}
     </>
+  );
+}
+
+function RenameDialog({ count, onClose }: { count: CountDto; onClose: () => void }) {
+  const [name, setName] = useState(count.name);
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [pending, setPending] = useState(false);
+  const submit = async () => {
+    setPending(true);
+    const r = await api.counts.rename(count.id, name);
+    setPending(false);
+    if (!r.success) return setErrors(serverErrors(r.error));
+    toast.success(t.stockCount.renamed);
+    onClose();
+  };
+  return (
+    <FormDialog open onOpenChange={(o) => !o && onClose()} title={t.stockCount.rename} submitLabel={t.common.save} pending={pending} onSubmit={submit} error={errors._form}>
+      <Field label={t.fields.countName} required error={errors.name}>
+        {(p) => <Input {...p} value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />}
+      </Field>
+    </FormDialog>
+  );
+}
+
+function AddDialog({ count, onClose }: { count: CountDto; onClose: () => void }) {
+  const [chosen, setChosen] = useState<ItemDto[]>([]);
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [pending, setPending] = useState(false);
+  const submit = async () => {
+    setPending(true);
+    const r = await api.counts.addItems(count.id, chosen.map((i) => i.id));
+    setPending(false);
+    if (!r.success) return setErrors(serverErrors(r.error));
+    toast.success(t.stockCount.added);
+    onClose();
+  };
+  return (
+    <FormDialog open onOpenChange={(o) => !o && onClose()} title={t.stockCount.addItems} description={t.stockCount.addDesc} submitLabel={t.stockCount.add} pending={pending} onSubmit={submit} error={errors._form}>
+      <ItemChooser chosen={chosen} onChange={(items) => { setChosen(items); setErrors({}); }} taken={count.lines.map((l) => l.itemId)} error={errors.itemIds} />
+    </FormDialog>
   );
 }
 
 const signed = (n: number) => (n > 0 ? `+${formatNumber(n)}` : formatNumber(n));
 
-function Difference({ line }: { line: CountLineDto }) {
-  const d = line.difference;
+function Difference({ value: d }: { value: number | null }) {
   if (d === null) return <span className="text-muted-foreground">{t.stockCount.notCounted}</span>;
   return <span className={cn("tabular font-(weight:--weight-heavy)", d < 0 ? "text-danger-icon" : d > 0 ? "text-success-icon" : "text-muted-foreground")}>{signed(d)}</span>;
 }
@@ -139,7 +198,7 @@ function useDrafts(count: CountDto) {
     put(line.itemId, { text: draft.text, state: "sent" });
     queue.current = queue.current.then(async () => {
       // Sent even when the figure is unchanged: counting again takes the stock of this moment.
-      const r = await api.counts.save(count.id, line.itemId, text === "" ? null : Number(text));
+      const r = await api.counts.type(count.id, line.itemId, text === "" ? null : Number(text));
       const latest = current.current[line.itemId];
       const error = r.success ? undefined : (r.error.fields?.counted ?? r.error.message);
       if (error) toast.error(`${line.name}: ${error}`);
@@ -148,6 +207,8 @@ function useDrafts(count: CountDto) {
   };
   return {
     drafts,
+    /** Forgets what is shown, after a save emptied the fields on the server. */
+    reset: () => { current.current = {}; setDrafts({}); },
     type: (id: number, text: string) => put(id, { text, state: "typed" }),
     save,
     /** Waits for the saves under way and returns the names of the items that are still not saved. */
@@ -161,7 +222,7 @@ type Drafts = ReturnType<typeof useDrafts>;
 
 type Show = "all" | "open" | "done";
 
-function Counting({ count, drafts }: { count: CountDto; drafts: Drafts }) {
+function Counting({ count, drafts, onRemove }: { count: CountDto; drafts: Drafts; onRemove: (line: CountLineDto) => void }) {
   const [search, setSearch] = useState("");
   const [show, setShow] = useState<Show>("all");
   const list = useRef<HTMLUListElement>(null);
@@ -209,9 +270,9 @@ function Counting({ count, drafts }: { count: CountDto; drafts: Drafts }) {
       </FilterBar>
       {/* One list for every width: a second copy for phones would duplicate the inputs. */}
       <Card size="sm" className="gap-0 overflow-hidden p-0">
-        {lines.length === 0 && <p className="px-5 py-7 text-muted-foreground sm:px-7">{t.stockCount.noMatch}</p>}
+        {lines.length === 0 && <p className="px-5 py-7 text-muted-foreground sm:px-7">{count.lines.length === 0 ? t.stockCount.noItems : t.stockCount.noMatch}</p>}
         <ul ref={list} className="flex flex-col divide-y">
-          {lines.map((l) => <CountRow key={l.itemId} line={l} drafts={drafts} next={next} />)}
+          {lines.map((l) => <CountRow key={l.itemId} line={l} drafts={drafts} next={next} onRemove={onRemove} />)}
         </ul>
       </Card>
     </>
@@ -219,14 +280,14 @@ function Counting({ count, drafts }: { count: CountDto; drafts: Drafts }) {
 }
 
 /** Saved when the field is left. An emptied field clears the count. */
-function CountRow({ line, drafts, next }: { line: CountLineDto; drafts: Drafts; next: (input: HTMLInputElement) => void }) {
+function CountRow({ line, drafts, next, onRemove }: { line: CountLineDto; drafts: Drafts; next: (input: HTMLInputElement) => void; onRemove: (line: CountLineDto) => void }) {
   const draft = drafts.drafts[line.itemId];
   const value = draft?.text ?? (line.counted === null ? "" : String(line.counted));
   const error = draft?.error;
   const errorId = `count-${line.itemId}-error`;
 
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-5 py-3 sm:grid-cols-[minmax(0,1fr)_8rem_7rem] sm:px-7">
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-5 py-3 sm:grid-cols-[minmax(0,1fr)_8rem_7rem_auto] sm:px-7">
       <span className="min-w-0">
         <span className="block font-(weight:--weight-bold) break-words text-heading">{line.name}</span>
         <span className="block text-(length:--text-meta) text-muted-foreground">
@@ -236,7 +297,7 @@ function CountRow({ line, drafts, next }: { line: CountLineDto; drafts: Drafts; 
           <span className="tabular"> · {line.systemStock === null ? line.unit : t.stockCount.systemWas(formatNumber(line.systemStock), line.unit)}</span>
         </span>
       </span>
-      <span className="justify-self-end sm:order-3"><Difference line={line} /></span>
+      <span className="justify-self-end sm:order-3"><Difference value={line.difference} /></span>
       <Input
         id={`count-${line.itemId}`}
         className="w-28"
@@ -256,90 +317,44 @@ function CountRow({ line, drafts, next }: { line: CountLineDto; drafts: Drafts; 
           next(e.currentTarget);
         }}
       />
-      {error && <span id={errorId} role="alert" className="col-span-2 text-(length:--text-meta) text-danger-icon sm:order-4 sm:col-start-2">{error}</span>}
+      <Button type="button" variant="ghost" size="icon" className="justify-self-end sm:order-4" aria-label={t.stockCount.removeItem(line.name)} onClick={() => onRemove(line)}>
+        <X className="size-4" aria-hidden="true" />
+      </Button>
+      {error && <span id={errorId} role="alert" className="col-span-2 text-(length:--text-meta) text-danger-icon sm:order-5 sm:col-start-2">{error}</span>}
     </li>
   );
 }
 
-type Group = "differences" | "matching" | "notCounted";
-
-function Results({ count }: { count: CountDto }) {
-  const [group, setGroup] = useState<Group>("differences");
-  const { totals } = count;
-  const lines = count.lines.filter((l) =>
-    group === "notCounted" ? l.counted === null : l.counted !== null && (group === "differences") === (l.difference !== 0));
-  const qty = (n: number | null, unit: string) => (n === null ? "-" : `${formatNumber(n)} ${unit}`);
-
+/** Every save, newest first; the newest is open. */
+function History({ saves }: { saves: CountSaveDto[] }) {
   return (
-    <>
-      <div className="mb-4">
-        <SegmentedControl label={t.stockCount.colStatus} value={group} onChange={(v) => setGroup(v as Group)}
-          chips={(["differences", "matching", "notCounted"] as const).map((g) => ({ value: g, label: t.stockCount[g], count: totals[g] }))} />
-      </div>
-      <Card size="sm" className="gap-0 overflow-hidden p-0">
-        {lines.length === 0 ? <p className="px-5 py-7 text-muted-foreground sm:px-7">{t.stockCount.empty[group]}</p> : (
-          <>
-            <div className="hidden sm:block">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{t.stockCount.colItem}</TableHead>
-                    <TableHead className="text-right">{t.stockCount.colSystem}</TableHead>
-                    <TableHead className="text-right">{t.stockCount.colCounted}</TableHead>
-                    <TableHead className="text-right">{t.stockCount.colDifference}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {lines.map((l) => (
-                    <TableRow key={l.itemId}>
-                      <TableCell className="font-(weight:--weight-bold) whitespace-normal text-heading">{l.name}</TableCell>
-                      <TableCell className="tabular text-right">{qty(l.systemStock, l.unit)}</TableCell>
-                      <TableCell className="tabular text-right">{qty(l.counted, l.unit)}</TableCell>
-                      <TableCell className="text-right"><Difference line={l} /></TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-            <ul className="flex flex-col divide-y sm:hidden">
-              {lines.map((l) => (
-                <li key={l.itemId} className="flex flex-col gap-1 px-5 py-3.5">
-                  <span className="flex items-baseline justify-between gap-3">
-                    <span className="font-(weight:--weight-bold) text-heading">{l.name}</span>
-                    <Difference line={l} />
+    <Card size="sm" className="mt-(--panel-gap) gap-0 overflow-hidden p-0">
+      <h2 className="px-5 py-4 text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading sm:px-7">{t.stockCount.history}</h2>
+      {saves.length === 0 && <p className="border-t px-5 py-5 text-muted-foreground sm:px-7">{t.stockCount.historyEmpty}</p>}
+      {saves.map((x, i) => (
+        <details key={x.id} open={i === 0} className="border-t px-5 py-3 sm:px-7">
+          <summary className="flex min-h-(--control-height) cursor-pointer flex-wrap items-center gap-x-3">
+            <span className="tabular font-(weight:--weight-bold) text-heading">{formatDateTime(x.savedAt)}</span>
+            <span className="text-(length:--text-meta) text-muted-foreground">{x.savedByName}</span>
+            {x.transactionId
+              ? <Link href={`/stock/view?id=${x.transactionId}`} className="font-mono text-(length:--text-meta) text-link hover:underline">{x.transactionNumber}</Link>
+              : <span className="text-(length:--text-meta) text-muted-foreground">{t.stockCount.noAdjustment}</span>}
+          </summary>
+          <ul className="flex flex-col divide-y">
+            {x.lines.map((l) => (
+              <li key={l.itemId} className="flex items-baseline justify-between gap-3 py-2">
+                <span className="min-w-0">
+                  <span className="break-words">{l.name}</span>
+                  <span className="tabular block text-(length:--text-meta) text-muted-foreground">
+                    {t.stockCount.colSystem}: {formatNumber(l.systemStock)} {l.unit} · {t.stockCount.colCounted}: {formatNumber(l.counted)} {l.unit}
                   </span>
-                  {l.counted !== null && <span className="tabular text-(length:--text-meta) text-muted-foreground">{t.stockCount.colSystem}: {qty(l.systemStock, l.unit)} · {t.stockCount.colCounted}: {qty(l.counted, l.unit)}</span>}
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </Card>
-    </>
-  );
-}
-
-function Details({ count }: { count: CountDto }) {
-  const approved = count.status === "Approved";
-  const rows: [string, React.ReactNode][] = [
-    [t.stockCount.colScope, scopeText(count)],
-    [t.stockCount.colStarted, `${formatDate(count.createdAt)} · ${count.createdByName}`],
-    [approved ? t.stockCount.statusName.Approved : t.stockCount.statusName.Cancelled, `${formatDate(count.closedAt)} · ${count.closedByName}`],
-    [t.stockCount.adjustment, count.transactionId
-      ? <Link key="tx" href={`/stock/view?id=${count.transactionId}`} className="font-mono text-link hover:underline">{count.transactionNumber}</Link>
-      : approved ? t.stockCount.noDifference : t.stockCount.stockUnchanged],
-  ];
-  return (
-    <Card size="sm" className="mb-(--panel-gap) gap-4">
-      <h2 className="px-(--card-spacing) text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{t.stockCount.detailTitle}</h2>
-      <dl className="grid gap-x-6 gap-y-4 px-(--card-spacing) sm:grid-cols-2">
-        {rows.map(([term, value]) => (
-          <div key={term} className="flex flex-col gap-0.5">
-            <dt className="text-(length:--text-meta) text-muted-foreground">{term}</dt>
-            <dd className="font-(weight:--weight-bold) text-heading">{value}</dd>
-          </div>
-        ))}
-      </dl>
+                </span>
+                <Difference value={l.difference} />
+              </li>
+            ))}
+          </ul>
+        </details>
+      ))}
     </Card>
   );
 }
