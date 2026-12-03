@@ -8,7 +8,7 @@ import type { ItemInput } from "../schemas";
 import { t, UNITS, type StockStatus, type StockTxType } from "../shared";
 import { createBackup } from "./backup";
 import { dropPhotoFile } from "./photos";
-import { counter, iso, isAdmin, lockItemNames, log, num, postTransaction, reservedByItem, write, ymd, type Ctx, type SessionUser } from "./core";
+import { counter, iso, isAdmin, lockItemNames, log, num, postTransaction, reservedByItem, write, ymd, type Ctx, type SessionUser, lockItems } from "./core";
 
 const e = t.errors;
 const STOCK_ORDER = { Out: 0, Low: 1, Safe: 2 };
@@ -304,6 +304,7 @@ export function setItemStatus(actor: SessionUser, id: number, status: "Active" |
 /** BR-14: an item with any history (ledger, loan, purchase request) is deactivated, never deleted. */
 export async function deleteItem(actor: SessionUser, id: number) {
   const photo = await write(actor, async (c) => {
+    await lockItems(c.tx, [id]); // a count being saved for this item waits, or is seen below
     const item = await c.tx.item.findUnique({ where: { id }, include: { _count: { select: { ledger: true, loanLines: true, purchaseLines: true, countLines: { where: { counted: { not: null } } } } } } });
     if (!item) throw notFound();
     if (item._count.ledger + item._count.loanLines + item._count.purchaseLines + item._count.countLines > 0) throw fail("CONFLICT", e.itemHasHistory);

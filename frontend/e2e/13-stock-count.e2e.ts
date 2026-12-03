@@ -23,11 +23,25 @@ test("count, review and approve adjusts only the counted differences", async ({ 
   await box.fill("2,5");
   await box.blur();
   await expect(admin.getByText("Enter a whole number.")).toBeVisible();
+  // An entry that cannot be saved is never dropped silently.
+  await admin.getByRole("button", { name: "Review differences" }).first().click();
+  await expect(admin.getByText(/Not saved yet: Kursi Lipat Uji/)).toBeVisible();
+  await expect(box).toHaveValue("2,5");
   await box.fill(String(chairs + 1));
-  await box.blur();
+  await box.press("Enter");
   await expect(admin.getByText("1 difference so far")).toBeVisible();
+  await expect(box).not.toBeFocused(); // Enter moves on to the next item
+  // Counting again with the same figure takes the stock of now.
+  const [chair] = await ok(api, "get", "/items?search=Kursi%20Lipat%20Uji");
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
+  await ok(api, "post", "/stock/adjustment", { date: today, itemId: chair.id, physical: chairs + 3, reason: "e2e" });
+  await box.press("Enter");
+  await expect(admin.getByText(`System had ${chairs + 3} `)).toBeVisible();
+  await ok(api, "post", "/stock/adjustment", { date: today, itemId: chair.id, physical: chairs, reason: "e2e" });
+  await box.press("Enter");
+  await expect(admin.getByText(`System had ${chairs} `)).toBeVisible();
 
-  await admin.getByRole("button", { name: "Review differences" }).click();
+  await admin.getByRole("button", { name: "Review differences" }).first().click();
   await expect(admin.getByRole("cell", { name: "Kursi Lipat Uji" })).toBeVisible();
   const download = admin.waitForEvent("download");
   await admin.getByRole("button", { name: "Export Excel" }).click();
@@ -46,7 +60,7 @@ test("a cancelled count changes nothing, and Staff cannot open the page", async 
   await admin.goto("/stock-count");
   await admin.getByRole("button", { name: "New count" }).first().click();
   const dialog = admin.getByRole("dialog");
-  await choose(admin, "Scope", "One area", dialog);
+  await choose(admin, "Scope", "One category", dialog);
   await dialog.getByRole("button", { name: "Start count" }).click();
   await expect(dialog.getByText("Select a category.").first()).toBeVisible();
   await choose(admin, "Scope", "All active items", dialog);
@@ -58,6 +72,7 @@ test("a cancelled count changes nothing, and Staff cannot open the page", async 
 
   const staff = await as(browser, STAFF_STATE);
   await staff.goto("/stock-count");
+  await expect(staff.getByText("You do not have access to this page")).toBeVisible();
   await expect(staff.getByRole("link", { name: "Stock count" })).toHaveCount(0);
   await expect(staff.getByRole("button", { name: "New count" })).toHaveCount(0);
 });

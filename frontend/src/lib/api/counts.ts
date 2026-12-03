@@ -11,6 +11,8 @@ export interface CountLineDto {
   code: string;
   unit: string;
   itemActive: boolean;
+  /** Storage location, may be empty. */
+  location: string;
   /** Stock at the moment the count was saved; null until counted. */
   systemStock: number | null;
   counted: number | null;

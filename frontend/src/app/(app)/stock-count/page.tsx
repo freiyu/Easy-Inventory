@@ -22,7 +22,7 @@ import { serverErrors, type FieldErrors } from "@/lib/schemas";
 import { t } from "@/lib/strings";
 
 const CountLink = ({ row }: { row: CountHead }) => (
-  <Link href={`/stock-count/view?id=${row.id}`} className="font-mono text-(length:--text-meta) font-medium text-link hover:underline">{row.number}</Link>
+  <Link href={`/stock-count/view?id=${row.id}`} className="inline-flex min-h-(--control-height) items-center font-mono text-(length:--text-meta) font-medium text-link hover:underline">{row.number}</Link>
 );
 const counted = (r: CountHead) => t.stockCount.progress(r.totals.counted, r.totals.items);
 
@@ -54,6 +54,7 @@ export default function StockCountPage() {
             <CountBadge status={open.status} />
           </p>
           <p>{scopeText(open)} · {formatDate(open.createdAt)} · {open.createdByName} · {counted(open)}</p>
+          <p className="text-(length:--text-label) text-muted-foreground">{t.stockCount.finishFirst}</p>
           <Link href={`/stock-count/view?id=${open.id}`} className={`${buttonVariants()} w-fit`}>{t.stockCount.continue}</Link>
         </Card>
       )}

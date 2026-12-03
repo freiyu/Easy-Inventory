@@ -109,7 +109,7 @@ export const id: Strings = {
     returnInFuture: "Tanggal pengembalian tidak boleh di masa depan.",
     returnTooMany: (n: number) => `Baik, rusak, dan hilang melebihi ${n} yang belum kembali.`,
     returnNothing: "Isi minimal satu jumlah yang kembali.",
-    selectLocation: "Pilih lokasi.",
+    selectLocation: "Pilih tempat simpan.",
     atLeastOneLine: "Tambahkan minimal satu barang.",
     differenceZero: "Stok fisik sama dengan stok di sistem. Tidak ada yang perlu disesuaikan.",
     tooLong: (label: string, max: number) => `${label} maksimal ${max} karakter.`,
@@ -263,7 +263,7 @@ export const id: Strings = {
     countEmpty: "Tidak ada barang aktif dalam cakupan ini.",
     countNothing: "Hitung minimal satu barang sebelum menyetujui.",
     countBlocked: (negative: string, inactive: string) =>
-      ["Tidak ada yang diubah.", negative && `Stok akan menjadi negatif: ${negative}.`, inactive && `Sudah nonaktif: ${inactive}.`, "Hitung ulang atau kosongkan, lalu setujui."].filter(Boolean).join(" "),
+      ["Tidak ada yang diubah.", negative && `Stok akan jadi minus: ${negative}.`, inactive && `Sudah nonaktif: ${inactive}.`, "Hitung ulang atau kosongkan, lalu setujui."].filter(Boolean).join(" "),
   },
 
   auth: {
@@ -664,9 +664,9 @@ export const id: Strings = {
     newTitle: "Stok opname baru",
     newDesc: "Pilih yang akan dihitung. Hanya satu opname yang bisa berjalan.",
     scope: "Cakupan",
-    scopeChoice: { all: "Semua barang aktif", category: "Satu area", subcategory: "Satu jenis", location: "Satu tempat" },
+    scopeChoice: { all: "Semua barang aktif", category: "Satu area", subcategory: "Satu jenis", location: "Satu tempat simpan" },
     scopeAll: "Semua barang aktif",
-    scopeKind: { category: "Area", subcategory: "Jenis", location: "Tempat" },
+    scopeKind: { category: "Area", subcategory: "Jenis", location: "Tempat simpan" },
     selectOne: "Pilih",
     start: "Mulai hitung",
     started: "Stok opname dimulai.",
@@ -690,7 +690,6 @@ export const id: Strings = {
     countPlaceholder: "Jumlah",
     wholeNumber: "Isi bilangan bulat.",
     systemWas: (n: string, unit: string) => `Di sistem ${n} ${unit}`,
-    noRows: "Tidak ada barang di sini.",
     review: "Periksa selisih",
     reviewTitle: (n: string) => `Periksa ${n}`,
     back: "Kembali menghitung",
@@ -699,7 +698,8 @@ export const id: Strings = {
     approve: "Setujui dan sesuaikan",
     approveTitle: (n: string) => `Setujui ${n}?`,
     approveBody: (differences: number, notCounted: number) =>
-      `Stok ${differences} barang yang selisih disesuaikan sekaligus. ${notCounted} barang yang belum dihitung tidak diubah. Tidak bisa dibatalkan.`,
+      [differences ? `Stok ${differences} barang yang berselisih disesuaikan sekaligus.` : "Semua yang dihitung cocok, jadi stok tidak berubah.",
+        notCounted && `${notCounted} barang yang belum dihitung tidak diubah.`, "Opname tidak bisa dibuka lagi. Penyesuaiannya bisa dibatalkan di Transaksi stok."].filter(Boolean).join(" "),
     approved: "Stok opname disetujui.",
     cancel: "Batalkan opname",
     cancelTitle: (n: string) => `Batalkan ${n}?`,
@@ -710,6 +710,12 @@ export const id: Strings = {
     stockUnchanged: "Stok tidak diubah.",
     noDifference: "Semua cocok, tidak perlu penyesuaian.",
     notFoundBack: "Kembali ke stok opname",
+    show: "Tampilkan",
+    showDone: "Sudah dihitung",
+    noMatch: "Tidak ada barang yang cocok.",
+    empty: { differences: "Belum ada selisih.", matching: "Belum ada yang cocok.", notCounted: "Semua barang sudah dihitung." },
+    unsaved: (names: string) => `Belum tersimpan: ${names}`,
+    finishFirst: "Selesaikan atau batalkan opname ini sebelum membuat yang baru.",
   },
 
   loans: {

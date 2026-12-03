@@ -11,14 +11,14 @@ const e = t.errors;
 const name = { select: { name: true } } as const;
 const include = {
   createdBy: name, closedBy: name, transaction: { select: { number: true } },
-  lines: { include: { item: { select: { name: true, code: true, unit: true, status: true } } } },
+  lines: { include: { item: { select: { name: true, code: true, unit: true, status: true, location: true } } } },
 } satisfies Prisma.StockCountInclude;
 type Row = Prisma.StockCountGetPayload<{ include: typeof include }>;
 
 function dto(s: Row) {
   const lines = s.lines
     .map((l) => ({
-      itemId: l.itemId, name: l.item.name, code: l.item.code, unit: l.item.unit, itemActive: l.item.status === "Active",
+      itemId: l.itemId, name: l.item.name, code: l.item.code, unit: l.item.unit, itemActive: l.item.status === "Active", location: l.item.location,
       systemStock: l.systemStock, counted: l.counted, difference: l.counted === null ? null : l.counted - l.systemStock!,
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -70,7 +70,7 @@ async function scopeOf(c: Ctx, input: CountInput): Promise<{ where: Prisma.ItemW
 export async function createCount(actor: SessionUser, input: CountInput) {
   const create = () => write(actor, async (c) => {
     const { where, label } = await scopeOf(c, input);
-    const items = await c.tx.item.findMany({ where: { ...where, status: "Active" }, select: { id: true } });
+    const items = await c.tx.item.findMany({ where: { ...where, status: "Active" }, select: { id: true }, orderBy: { id: "asc" } });
     if (items.length === 0) {
       const field = input.scope === "category" ? "categoryId" : input.scope === "subcategory" ? "subcategoryId" : input.scope === "location" ? "location" : "scope";
       throw fail("VALIDATION_ERROR", e.countEmpty, { [field]: e.countEmpty });
