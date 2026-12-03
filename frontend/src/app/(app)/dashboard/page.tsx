@@ -90,7 +90,7 @@ function AdminView({ data, purchases }: { data: AdminDashboard; /** Purchase req
         <Approvals total={data.pendingApprovals} purchases={purchases} />
       </div>
 
-      <LoansDue loans={[...data.overdueLoans, ...data.dueSoonLoans]} />
+      <LoansDue loans={[...data.overdueLoans, ...data.dueSoonLoans].slice(0, ATTENTION_ROWS)} />
 
       <Card className="gap-0 py-2">
         <CardHead title={t.dashboard.needsAttention} href="/items" link={t.dashboard.viewAllItems} />
@@ -259,7 +259,7 @@ function StaffView({ data }: { data: StaffDashboard }) {
         </div>
       )}
       {soon[0] && (
-        <InlineAlert tone="warning" role="alert" className="rounded-2xl px-5 py-4 text-(length:--text-body)">
+        <InlineAlert tone="warning" role="note" className="rounded-2xl px-5 py-4 text-(length:--text-body)">
           {t.dashboard.dueSoonAlert(soon[0].number, soon[0].summary, soon[0].dueInDays!, formatDate(soon[0].expectedReturnDate))}
         </InlineAlert>
       )}

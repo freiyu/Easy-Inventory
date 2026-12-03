@@ -262,6 +262,15 @@ function ReturnDialog({ loan, receiver, onClose }: { loan: LoanDto; receiver: st
   const [errors, setErrors] = useState<FieldErrors>({});
   const [pending, setPending] = useState(false);
 
+  /** Counting a unit as damaged or lost takes it off Good, so a line does not exceed what is still out. */
+  const setCount = (i: number, k: (typeof CONDITIONS)[number], value: string) =>
+    setLines((all) => all.map((x, j) => {
+      if (j !== i) return x;
+      const next = { ...x, [k]: value };
+      const room = open[i].outstanding - Number(next.damaged) - Number(next.lost);
+      return k !== "good" && Number(next.good) > room ? { ...next, good: String(Math.max(0, room)) } : next;
+    }));
+
   const submit = async () => {
     const v = validate(returnSchema, { returnDate, notes, lines });
     setErrors(v.ok ? {} : v.errors);
@@ -288,7 +297,7 @@ function ReturnDialog({ loan, receiver, onClose }: { loan: LoanDto; receiver: st
     >
       {open.map((line, i) => (
         <fieldset key={line.id} className="flex min-w-0 flex-col gap-2.5 rounded-2xl border bg-background p-3">
-          <legend className="sr-only">{line.itemName}</legend>
+          <legend className="sr-only">{line.itemName}, {t.loans.stillOutLine(line.outstanding)}</legend>
           <p className="flex items-baseline justify-between gap-3" aria-hidden="true">
             <span className="font-(weight:--weight-bold) text-heading">{line.itemName}</span>
             <span className="text-(length:--text-meta) text-muted-foreground">{t.loans.stillOutLine(line.outstanding)}</span>
@@ -296,7 +305,7 @@ function ReturnDialog({ loan, receiver, onClose }: { loan: LoanDto; receiver: st
           <div className="grid grid-cols-3 items-start gap-2">
             {CONDITIONS.map((k) => (
               <Field key={k} label={t.fields[k]} error={errors[`lines.${i}.${k}`]}>
-                {(p) => <Input {...p} inputMode="numeric" value={lines[i][k]} onChange={(e) => setLines((all) => all.map((x, j) => (j === i ? { ...x, [k]: e.target.value } : x)))} />}
+                {(p) => <Input {...p} inputMode="numeric" value={lines[i][k]} onFocus={(e) => e.target.select()} onChange={(e) => setCount(i, k, e.target.value)} />}
               </Field>
             ))}
           </div>

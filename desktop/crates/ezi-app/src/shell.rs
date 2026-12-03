@@ -70,7 +70,7 @@ impl AppShell {
         self
     }
 
-    /// Reads the numbers on the Admin sidebar again: low plus out items, overdue loans, requests waiting for approval.
+    /// Reads the numbers on the Admin sidebar again: low plus out items, overdue plus due soon loans, requests waiting for approval.
     pub fn refresh_badges(&mut self, cx: &mut Context<Self>) {
         let Some(client) = self.client.clone().filter(|_| state(cx).role == Role::Admin) else { return };
         cx.spawn(async move |this, cx| {

@@ -96,7 +96,7 @@ test("partial then final return, with the due-soon reminders", async ({ browser 
 
   // Due in 2 days: Staff alert and menu badge, Admin dashboard card, loan list wording.
   await staff.goto("/dashboard");
-  await expect(staff.getByRole("alert").filter({ hasText: "due in 2 days" })).toBeVisible();
+  await expect(staff.getByRole("note").filter({ hasText: "due in 2 days" })).toBeVisible();
   await expect(staff.getByRole("navigation").getByRole("link", { name: /Loans/ }).first()).toContainText(/\d/);
   await admin.goto("/dashboard");
   await expect(admin.getByRole("heading", { name: "Loans due" })).toBeVisible();
@@ -109,8 +109,13 @@ test("partial then final return, with the due-soon reminders", async ({ browser 
   await expect(dialog.getByLabel("Good")).toHaveValue("2");
   await dialog.getByLabel("Good").fill("3");
   await dialog.getByRole("button", { name: "Record return" }).click();
-  await expect(dialog.getByText("Only 2 still out.").first()).toBeVisible();
-  await dialog.getByLabel("Good").fill("1");
+  await expect(dialog.getByText("Good, damaged and lost together exceed the 2 still out.").first()).toBeVisible();
+  await dialog.getByLabel("Good").fill("2");
+  // Counting a unit as damaged takes it off Good, so the line never exceeds what is out.
+  await dialog.getByLabel("Damaged").fill("1");
+  await expect(dialog.getByLabel("Good")).toHaveValue("1");
+  await dialog.getByLabel("Damaged").fill("0");
+  await expect(dialog.getByRole("group", { name: /Kursi Lipat Uji, 2 still out/ })).toBeVisible();
   await dialog.getByRole("button", { name: "Record return" }).click();
   await expect(dialog).toBeHidden();
   await expect(admin.getByRole("heading", { name: "Return history" })).toBeVisible();

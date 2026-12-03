@@ -1,6 +1,6 @@
 //! The loan form (new, or edit a draft) and the return form. Same fields, rules and messages as the web: an Admin books for
 //! anyone active, a Staff member always borrows for themselves. Whether the stock is enough is the server's rule (BR-08):
-//! its message comes back at the quantity of the line. A loan is returned in full, so the return form has no quantities.
+//! its message comes back at the quantity of the line. This return form has no quantities yet: it returns everything still out (per-unit condition follows in Phase 7).
 
 use std::sync::Arc;
 
@@ -327,7 +327,7 @@ impl Render for ReturnForm {
             .gap(px(theme::SPACE_4))
             .max_w(px(theme::FORM_MAX_WIDTH))
             .child(div().text_size(px(theme::TEXT_TITLE)).font_weight(FontWeight::SEMIBOLD).child(i18n::loan_return_title(lang, &self.loan.number)))
-            .child(div().text_size(px(theme::TEXT_BODY)).text_color(color(cx, Token::MutedForeground)).child(s.loans_return_body))
+            .child(div().text_size(px(theme::TEXT_BODY)).text_color(color(cx, Token::MutedForeground)).child(s.ui_loans_return_body))
             .child(
                 div()
                     .flex()

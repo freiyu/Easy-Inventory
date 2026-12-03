@@ -92,7 +92,7 @@ pub struct StaffDashboard {
     pub active_items: i64,
 }
 
-/// The numbers on the Admin sidebar: Items = low plus out, Loans = overdue, Purchases = waiting for approval.
+/// The numbers on the Admin sidebar: Items = low plus out, Loans = overdue plus due soon, Purchases = waiting for approval.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
 pub struct Badges {
     pub items: i64,
