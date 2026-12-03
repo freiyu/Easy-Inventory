@@ -325,7 +325,10 @@ impl ReturnForm {
         self.form_error = None;
         cx.notify();
         let (client, id) = (self.client.clone(), self.loan.id);
+        // Held until the answer: leaving the page must not lose it, or the same units get recorded twice.
+        let held = cx.entity();
         cx.spawn_in(window, async move |this, cx| {
+            let _held = held;
             let result = cx.background_executor().spawn(async move { client.return_loan(id, &body) }).await;
             this.update_in(cx, |this, window, cx| {
                 this.busy = false;
@@ -356,12 +359,16 @@ impl Render for ReturnForm {
         let receiver = state(cx).user_name.clone();
         let id = self.loan.id;
         let title = i18n::loan_return_title(lang, &self.loan.number);
-        let (back, cancel) = (self.on_done.clone(), self.on_done.clone());
+        let (back, cancel, busy) = (self.on_done.clone(), self.on_done.clone(), self.busy);
         div()
             .flex()
             .flex_col()
             .gap(px(theme::PANEL_GAP))
-            .child(breadcrumb(cx, "return-back", s.loans_title, self.loan.number.clone(), move |w, cx| back(Some(id), w, cx)))
+            .child(breadcrumb(cx, "return-back", s.loans_title, self.loan.number.clone(), move |w, cx| {
+                if !busy {
+                    back(Some(id), w, cx)
+                }
+            }))
             .child(page_header(cx, title, s.loans_return_body, Vec::new()))
             .child(
                 section_card(cx)

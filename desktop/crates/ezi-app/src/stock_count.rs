@@ -369,7 +369,7 @@ enum Mode {
     Counting,
     /// The summary of a fresh read: exactly what the server will apply.
     Confirm(Box<StockCount>),
-    Rename(Entity<InputState>),
+    Rename(Entity<InputState>, #[allow(dead_code)] Subscription), // held to keep listening
     Add(Entity<ItemChooser>),
 }
 
@@ -393,6 +393,8 @@ struct CountDetail {
     scan: Option<(Entity<ScanPanel>, Subscription)>,
     /// History entries opened or closed by hand (the newest starts open).
     toggled: HashSet<i64>,
+    /// Number of the newest read of the count: older answers are ignored.
+    generation: u32,
     _search_subscription: Subscription,
 }
 
@@ -422,6 +424,7 @@ impl CountDetail {
             shown: None,
             scan: None,
             toggled: HashSet::new(),
+            generation: 0,
             _search_subscription: sub,
         };
         page.reload(window, cx);
@@ -429,10 +432,14 @@ impl CountDetail {
     }
 
     fn reload(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let (client, id) = (self.client.clone(), self.id);
+        self.generation += 1;
+        let (client, id, generation) = (self.client.clone(), self.id, self.generation);
         cx.spawn_in(window, async move |this, cx| {
             let result = cx.background_executor().spawn(async move { client.stock_count(id) }).await;
             this.update_in(cx, |this, window, cx| {
+                if this.generation != generation {
+                    return;
+                }
                 match result {
                     Ok(count) => this.apply(count, window, cx),
                     // A failed refresh keeps what is on screen.
@@ -618,10 +625,14 @@ impl CountDetail {
             self.reload(window, cx);
             return self.say_unsaved(&refused, window, cx);
         }
-        let (client, id) = (self.client.clone(), self.id);
+        self.generation += 1;
+        let (client, id, generation) = (self.client.clone(), self.id, self.generation);
         cx.spawn_in(window, async move |this, cx| {
             let result = cx.background_executor().spawn(async move { client.stock_count(id) }).await;
             this.update_in(cx, |this, window, cx| {
+                if this.generation != generation {
+                    return;
+                }
                 match result {
                     Ok(count) => {
                         this.apply(count.clone(), window, cx);
@@ -677,8 +688,6 @@ impl CountDetail {
         let body = if line.counted.is_none() { s.stock_count_remove_empty_body } else { s.stock_count_remove_body };
         confirm(window, cx, i18n::count_remove_title(lang, &line.name), body, i18n::count_remove_item(lang, &line.name), true, move |window, cx| {
             this.update(cx, |page, cx| {
-                page.queue.retain(|(q, _)| *q != item);
-                page.rows.remove(&item);
                 let client = page.client.clone();
                 cx.spawn_in(window, async move |this, cx| {
                     let result = cx.background_executor().spawn(async move { client.remove_count_item(id, item) }).await;
@@ -770,8 +779,19 @@ impl CountDetail {
             i.focus(window, cx);
             i.select_all(window, cx);
         });
-        (self.mode, self.error) = (Mode::Rename(input), None);
+        let sub = cx.subscribe_in(&input, window, |this, _, ev: &InputEvent, window, cx| {
+            if let InputEvent::PressEnter { .. } = ev {
+                this.rename(window, cx);
+            }
+        });
+        (self.mode, self.error) = (Mode::Rename(input, sub), None);
         cx.notify();
+    }
+
+    fn rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Mode::Rename(input, _) = &self.mode else { return };
+        let name = input.read(cx).value().trim().to_string();
+        self.send(t(cx).stock_count_renamed, move |c, id| c.rename_stock_count(id, &name), window, cx);
     }
 
     fn open_add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -790,6 +810,7 @@ impl CountDetail {
     /// The card of the save summary, the rename field or the item chooser, with Cancel and its own action.
     fn mode_card(&self, cx: &mut Context<Self>) -> Option<Div> {
         let (s, lang) = (t(cx), state(cx).lang);
+        let saving = |label: &'static str| if self.busy { s.common_saving } else { label };
         let (title, body, action): (SharedString, Div, Button) = match &self.mode {
             Mode::Counting => return None,
             Mode::Confirm(count) => {
@@ -799,23 +820,19 @@ impl CountDetail {
                     div().flex().justify_between().gap(px(theme::SPACE_3)).child(div().min_w_0().child(l.name.clone()).child(muted(cx).child(compare))).child(difference(cx, l.difference))
                 });
                 let body = div().flex().flex_col().gap(px(theme::SPACE_3)).child(div().child(i18n::count_save_body(lang, totals.differences, totals.not_counted))).children(list);
-                let action = action_button("count-save-confirm", s.stock_count_save_confirm, None, true)
+                let action = action_button("count-save-confirm", saving(s.stock_count_save_confirm), None, true)
                     .on_click(cx.listener(|this, _, w, cx| this.send(t(cx).stock_count_saved, |c, id| c.save_stock_count(id), w, cx)));
                 (i18n::count_save_title(lang, &count.head.name).into(), body, action)
             }
-            Mode::Rename(input) => {
+            Mode::Rename(input, _) => {
                 let body = div().child(FormField::new(s.fields_count_name.to_string(), Input::new(input).large()).required());
-                let input = input.clone();
-                let action = action_button("count-rename-save", s.common_save, None, true).on_click(cx.listener(move |this, _, w, cx| {
-                    let name = input.read(cx).value().trim().to_string();
-                    this.send(t(cx).stock_count_renamed, move |c, id| c.rename_stock_count(id, &name), w, cx)
-                }));
+                let action = action_button("count-rename-save", saving(s.common_save), None, true).on_click(cx.listener(|this, _, w, cx| this.rename(w, cx)));
                 (s.stock_count_rename.into(), body, action)
             }
             Mode::Add(chooser) => {
                 let body = div().flex().flex_col().gap(px(theme::SPACE_3)).child(muted(cx).child(s.stock_count_add_desc)).child(chooser.clone());
                 let chooser = chooser.clone();
-                let action = action_button("count-add-save", s.stock_count_add, None, true).on_click(cx.listener(move |this, _, w, cx| {
+                let action = action_button("count-add-save", saving(s.stock_count_add), None, true).on_click(cx.listener(move |this, _, w, cx| {
                     let ids = chooser.read(cx).ids();
                     this.send(t(cx).stock_count_added, move |c, id| c.add_count_items(id, &ids), w, cx)
                 }));
@@ -990,7 +1007,7 @@ impl Render for CountDetail {
         let (rename_name, delete_name) = (name.clone(), name.clone());
         let mut actions = vec![
             action_button("count-rename", s.stock_count_rename, Some(IconName::Pencil), false).on_click(cx.listener(move |this, _, w, cx| this.open_rename(rename_name.clone(), w, cx))).into_any_element(),
-            action_button("count-delete", s.stock_count_delete, Some(IconName::Trash), false).on_click(cx.listener(move |this, _, w, cx| this.confirm_delete(&delete_name, w, cx))).into_any_element(),
+            action_button("count-delete", s.stock_count_delete, Some(IconName::Trash), false).danger().on_click(cx.listener(move |this, _, w, cx| this.confirm_delete(&delete_name, w, cx))).into_any_element(),
         ];
         if count.head.save_count > 0 {
             actions.push(action_button("count-export", s.common_export_excel, Some(IconName::Download), false).on_click(cx.listener(|this, _, w, cx| this.export(w, cx))).into_any_element());
