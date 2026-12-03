@@ -1,5 +1,5 @@
-//! Checks a photo file before it is sent: type from the file's own bytes, size, not empty.
-//! The server checks the same rules again (`backend/src/services/photos.ts`); this gives the message without a round trip.
+//! Makes a chosen picture fit what the server accepts (JPEG, PNG or WebP up to 2 MB) before it is sent.
+//! The server checks the same rules again (`backend/src/services/photos.ts`).
 
 use crate::api::Lang;
 use crate::i18n::strings;
@@ -7,44 +7,93 @@ use crate::i18n::strings;
 /// 2 MB, as on the server and in the web app (`PHOTO_MAX_BYTES`).
 pub const PHOTO_MAX_BYTES: usize = 2 * 1024 * 1024;
 
-/// The content type to upload with, or the message to show.
-pub fn check(lang: Lang, bytes: &[u8]) -> Result<&'static str, String> {
+/// [longer side, JPEG quality], tried until the result fits (the web app's steps).
+const STEPS: [(u32, u8); 3] = [(1600, 85), (1600, 70), (1000, 70)];
+
+fn sniff(bytes: &[u8]) -> Option<&'static str> {
+    if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
+        Some("image/jpeg")
+    } else if bytes.starts_with(&[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]) {
+        Some("image/png")
+    } else if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        Some("image/webp")
+    } else {
+        None
+    }
+}
+
+/// The picture ready to upload with its content type, or the message to show. A picture that already fits is sent
+/// as it is; a larger one, or another format that can be opened, becomes a JPEG that fits.
+pub fn prepare(lang: Lang, bytes: Vec<u8>) -> Result<(Vec<u8>, &'static str), String> {
     let s = strings(lang);
     if bytes.is_empty() {
         return Err(s.errors_photo_empty.to_string());
     }
-    if bytes.len() > PHOTO_MAX_BYTES {
-        return Err(s.errors_photo_too_big.to_string());
+    if let Some(kind) = sniff(&bytes).filter(|_| bytes.len() <= PHOTO_MAX_BYTES) {
+        return Ok((bytes, kind));
     }
-    if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
-        Ok("image/jpeg")
-    } else if bytes.starts_with(&[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]) {
-        Ok("image/png")
-    } else if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
-        Ok("image/webp")
-    } else {
-        Err(s.errors_photo_type.to_string())
+    let img = open(&bytes).ok_or_else(|| s.errors_photo_type.to_string())?;
+    for (side, quality) in STEPS {
+        let small = if img.width() > side || img.height() > side { img.thumbnail(side, side) } else { img.clone() };
+        let mut out = Vec::new();
+        let jpeg = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, quality);
+        if small.to_rgb8().write_with_encoder(jpeg).is_ok() && out.len() <= PHOTO_MAX_BYTES {
+            return Ok((out, "image/jpeg"));
+        }
     }
+    Err(s.errors_photo_too_big.to_string())
+}
+
+/// Decodes the picture the way a camera meant it to be seen (phone photos carry their rotation as a tag).
+fn open(bytes: &[u8]) -> Option<image::DynamicImage> {
+    use image::ImageDecoder;
+    let mut decoder = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().ok()?.into_decoder().ok()?;
+    let turned = decoder.orientation().ok();
+    let mut img = image::DynamicImage::from_decoder(decoder).ok()?;
+    if let Some(o) = turned {
+        img.apply_orientation(o);
+    }
+    Some(img)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn picture(format: image::ImageFormat, width: u32, height: u32) -> Vec<u8> {
+        // Noise does not compress, so a large PNG really is over the limit.
+        let mut seed = 1u32;
+        let img = image::RgbImage::from_fn(width, height, |_, _| {
+            seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            image::Rgb([(seed >> 24) as u8, (seed >> 16) as u8, (seed >> 8) as u8])
+        });
+        let mut out = std::io::Cursor::new(Vec::new());
+        image::DynamicImage::ImageRgb8(img).write_to(&mut out, format).unwrap();
+        out.into_inner()
+    }
+
     #[test]
-    fn accepts_the_three_types_by_content_and_refuses_the_rest_with_the_web_messages() {
-        let mut webp = b"RIFF".to_vec();
-        webp.extend([0, 0, 0, 0]);
-        webp.extend(b"WEBPxxxx");
-        assert_eq!(check(Lang::En, &[0xff, 0xd8, 0xff, 0xe0, 1]), Ok("image/jpeg"));
-        assert_eq!(check(Lang::En, &[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 0]), Ok("image/png"));
-        assert_eq!(check(Lang::En, &webp), Ok("image/webp"));
-        assert_eq!(check(Lang::En, b"<script>.jpg"), Err("The photo must be a JPEG, PNG or WebP image.".into()));
-        assert_eq!(check(Lang::Id, b""), Err("Pilih file foto.".into()));
-        let mut big = vec![0xff, 0xd8, 0xff];
-        big.resize(PHOTO_MAX_BYTES, 0);
-        assert!(check(Lang::En, &big).is_ok(), "exactly the limit is fine");
-        big.push(0);
-        assert_eq!(check(Lang::En, &big), Err("The photo is too large. The limit is 2 MB.".into()));
+    fn keeps_a_picture_that_already_fits_naming_its_type_by_content() {
+        let png = picture(image::ImageFormat::Png, 8, 8);
+        assert_eq!(prepare(Lang::En, png.clone()), Ok((png, "image/png")));
+    }
+
+    #[test]
+    fn makes_a_large_photo_or_another_format_fit_as_jpeg() {
+        let big = picture(image::ImageFormat::Png, 2400, 1200);
+        assert!(big.len() > PHOTO_MAX_BYTES);
+        for input in [big, picture(image::ImageFormat::Gif, 8, 8)] {
+            let (out, kind) = prepare(Lang::En, input).unwrap();
+            assert_eq!(kind, "image/jpeg");
+            assert!(out.len() <= PHOTO_MAX_BYTES && out.starts_with(&[0xff, 0xd8, 0xff]));
+            let back = image::load_from_memory(&out).unwrap();
+            assert!(back.width() <= 1600 && back.height() <= 1600);
+        }
+    }
+
+    #[test]
+    fn refuses_what_is_not_a_picture_with_the_web_messages() {
+        assert_eq!(prepare(Lang::En, b"<script>.jpg".to_vec()), Err("The photo must be a JPEG, PNG or WebP image.".into()));
+        assert_eq!(prepare(Lang::Id, Vec::new()), Err("Pilih file foto.".into()));
     }
 }

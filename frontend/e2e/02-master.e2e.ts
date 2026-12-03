@@ -147,6 +147,35 @@ test("items: Admin adds a photo in the edit form, a bad file is refused inline, 
   await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
 });
 
+test("items: a large camera photo and a picture with the wrong extension are made to fit and saved", async ({ page }) => {
+  await page.goto("/items");
+  await page.getByRole("link", { name: "Proyektor Uji" }).click();
+  await page.waitForURL(/items\/view/);
+  const item = page.url();
+  // Noise at 2400 px square: several megabytes, like a phone photo.
+  const big = Buffer.from(await page.evaluate(async () => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 2400;
+    const g = c.getContext("2d")!;
+    const d = g.createImageData(2400, 2400);
+    for (let i = 0; i < d.data.length; i++) d.data[i] = i % 4 === 3 ? 255 : Math.random() * 255;
+    g.putImageData(d, 0, 0);
+    const blob = await new Promise<Blob>((r) => c.toBlob((b) => r(b!), "image/jpeg", 0.95));
+    return Array.from(new Uint8Array(await blob.arrayBuffer()));
+  }));
+  expect(big.length).toBeGreaterThan(2 * 1024 * 1024);
+  const gif = Buffer.from("R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==", "base64");
+  for (const file of [{ name: "kamera.jpg", mimeType: "image/jpeg", buffer: big }, { name: "dari-internet.jpg", mimeType: "image/jpeg", buffer: gif }]) {
+    await page.goto(item);
+    await page.getByRole("link", { name: "Edit" }).click();
+    await page.getByLabel("Photo", { exact: true }).setInputFiles(file);
+    await expect(page.getByText("New photo selected. It is saved with the item.")).toBeVisible();
+    await page.getByRole("button", { name: "Save item" }).click();
+    await expect(page).toHaveURL(/items\/view/);
+    await expect.poll(() => photoImg(page, "Proyektor Uji").evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
+  }
+});
+
 test("items: Admin removes a photo from the edit form", async ({ page }) => {
   await page.goto("/items");
   await page.getByRole("link", { name: "Kursi Lipat Uji" }).click();

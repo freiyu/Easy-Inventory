@@ -448,7 +448,7 @@ export const id: Strings = {
     createdAt: "Dibuat",
     updatedAt: "Diubah",
     fieldPhoto: "Foto",
-    photoHint: "JPEG, PNG atau WebP, maksimal 2 MB.",
+    photoHint: "Gambar apa pun yang bisa dibuka browser. Yang besar diperkecil.",
     photoNone: "Belum ada foto",
     photoRemove: "Hapus foto",
     photoSelected: "Foto baru dipilih. Foto disimpan bersama barang.",

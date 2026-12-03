@@ -1600,6 +1600,7 @@ dependencies = [
 name = "ezi-core"
 version = "1.2.1"
 dependencies = [
+ "image",
  "png 0.17.16",
  "qrcode",
  "rxing",

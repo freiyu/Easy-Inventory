@@ -11,7 +11,8 @@ import { ItemPhoto } from "@/components/items/item-photo";
 import { Field } from "@/components/shared/form-field";
 import { InlineAlert } from "@/components/shared/inline-alert";
 import { SelectField } from "@/components/shared/select-field";
-import { PHOTO_MAX_BYTES, PHOTO_TYPES, UNITS } from "@/lib/constants";
+import { UNITS } from "@/lib/constants";
+import { preparePhoto } from "@/lib/photo-prepare";
 import { api, useGet } from "@/lib/api";
 import type { CategoryDto, ItemDto, SupplierDto } from "@/lib/api/master";
 import { itemSchema, validate, type FieldErrors } from "@/lib/schemas";
@@ -39,17 +40,23 @@ export function ItemForm({ item }: { item?: ItemDto }) {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [pending, setPending] = useState(false);
   // The photo is staged here and sent after the item is saved (a new item has no id yet).
-  const [photo, setPhoto] = useState<File | null>(null);
+  const [photo, setPhoto] = useState<Blob | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  const chosen = useRef<File | null>(null);
   const [removePhoto, setRemovePhoto] = useState(false);
   const [preview, setPreview] = useState<string>();
   const previewRef = useRef<string>(undefined);
   useEffect(() => () => { if (previewRef.current) URL.revokeObjectURL(previewRef.current); }, []);
-  const choosePhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0] ?? null;
-    const bad = file && (!PHOTO_TYPES.includes(file.type) ? t.errors.photoType : file.size > PHOTO_MAX_BYTES ? t.errors.photoTooBig : "");
-    setErrors((s) => ({ ...s, photo: bad || "" }));
-    if (bad) e.target.value = "";
-    const next = bad ? null : file;
+  const choosePhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.target;
+    const file = input.files?.[0] ?? null;
+    chosen.current = file;
+    setPreparing(true);
+    const next = file ? await preparePhoto(file).catch(() => null) : null;
+    if (chosen.current !== file) return; // another file was chosen meanwhile
+    setPreparing(false);
+    setErrors((s) => ({ ...s, photo: file && !next ? t.errors.photoType : "" }));
+    if (file && !next) input.value = "";
     if (previewRef.current) URL.revokeObjectURL(previewRef.current);
     previewRef.current = next ? URL.createObjectURL(next) : undefined;
     setPreview(previewRef.current);
@@ -74,7 +81,7 @@ export function ItemForm({ item }: { item?: ItemDto }) {
     // The item is saved at this point; a photo that fails is reported and the edit page opens so it can be chosen again.
     const photoResult = photo ? await api.items.uploadPhoto(r.data.id, photo) : removePhoto && item?.photoVersion ? await api.items.removePhoto(r.data.id) : null;
     if (photoResult && !photoResult.success) {
-      toast.error(t.items.photoSaveFailed);
+      toast.error(`${t.items.photoSaveFailed} ${photoResult.error.message}`);
       router.push(`/items/edit?id=${r.data.id}`);
       return;
     }
@@ -155,7 +162,7 @@ export function ItemForm({ item }: { item?: ItemDto }) {
             <ItemPhoto name={values.name || t.items.fieldPhoto} src={preview} version={removePhoto ? null : item?.photoVersion} id={item?.id} emptyLabel={t.items.photoNone} />
             <div className="flex min-w-0 flex-1 flex-col gap-2">
               <Field label={t.items.fieldPhoto} hint={photo ? t.items.photoSelected : t.items.photoHint} error={errors.photo}>
-                {(p) => <Input {...p} type="file" accept={PHOTO_TYPES.join(",")} onChange={choosePhoto} />}
+                {(p) => <Input {...p} type="file" accept="image/*" onChange={choosePhoto} />}
               </Field>
               {item?.photoVersion && !photo && !removePhoto && (
                 <Button type="button" variant="outline" className="self-start" onClick={() => setRemovePhoto(true)}>{t.items.photoRemove}</Button>
@@ -167,7 +174,7 @@ export function ItemForm({ item }: { item?: ItemDto }) {
         {errors._form && <div className="px-(--card-spacing)"><InlineAlert>{errors._form}</InlineAlert></div>}
         <div className="flex justify-end gap-2 border-t px-(--card-spacing) pt-6">
           <Button type="button" variant="outline" disabled={pending} onClick={() => router.back()}>{t.common.cancel}</Button>
-          <Button type="submit" disabled={pending}>{pending ? t.common.saving : t.items.saveItem}</Button>
+          <Button type="submit" disabled={pending || preparing}>{pending ? t.common.saving : t.items.saveItem}</Button>
         </div>
       </Card>
     </form>

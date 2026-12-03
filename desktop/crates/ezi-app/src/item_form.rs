@@ -236,8 +236,8 @@ impl ItemForm {
                 Err(_) => {
                     errors.insert("photo", s.ui_file_unreadable.to_string());
                 }
-                Ok(bytes) => match photo::check(lang, &bytes) {
-                    Ok(content_type) => upload = Some((bytes, content_type)),
+                Ok(bytes) => match photo::prepare(lang, bytes) {
+                    Ok(ready) => upload = Some(ready),
                     Err(message) => {
                         errors.insert("photo", message);
                     }

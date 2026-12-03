@@ -447,7 +447,7 @@ export const en = {
     createdAt: "Created",
     updatedAt: "Updated",
     fieldPhoto: "Photo",
-    photoHint: "JPEG, PNG or WebP, up to 2 MB.",
+    photoHint: "Any picture your browser can open. A large one is made smaller.",
     photoNone: "No photo",
     photoRemove: "Remove photo",
     photoSelected: "New photo selected. It is saved with the item.",
