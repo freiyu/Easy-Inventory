@@ -166,13 +166,25 @@ export function saveStock(actor: SessionUser, id: number) {
     const s = await locked(c, id);
     const counted = s.lines.filter((l) => l.counted !== null);
     if (counted.length === 0) throw fail("BUSINESS_RULE_VIOLATION", e.countNothing);
-    const changes = counted.map((l) => ({ itemId: l.itemId, change: l.counted! - l.systemStock! })).filter((x) => x.change !== 0);
+    const differing = counted.filter((l) => l.counted !== l.systemStock);
+    const changes = differing.map((l) => ({ itemId: l.itemId, change: l.counted! - l.systemStock! }));
     let transactionId: number | null = null;
     if (changes.length > 0) {
       const items = await lockItems(c.tx, changes.map((x) => x.itemId));
       const negative = changes.filter((x) => items.get(x.itemId)!.currentStock + x.change < 0).map((x) => items.get(x.itemId)!.name);
       const inactive = changes.filter((x) => items.get(x.itemId)!.status !== "Active").map((x) => items.get(x.itemId)!.name);
       if (negative.length || inactive.length) throw fail("BUSINESS_RULE_VIOLATION", e.countBlocked(negative.join(", "), inactive.join(", ")));
+      // A correction posted after the count (another list, a manual adjustment, a void) may be this very difference:
+      // applying it again would count it twice, so the item has to be counted again (human decision 2026-12-03).
+      const corrected = [];
+      for (const l of differing) {
+        const later = await c.tx.stockTransactionItem.findFirst({
+          where: { itemId: l.itemId, transaction: { type: { in: ["ADJUSTMENT", "REVERSAL"] }, createdAt: { gt: l.countedAt! } } },
+          select: { id: true },
+        });
+        if (later) corrected.push(items.get(l.itemId)!.name);
+      }
+      if (corrected.length) throw fail("BUSINESS_RULE_VIOLATION", e.countCorrected(corrected.join(", ")));
       transactionId = await postTransaction(c, { type: "ADJUSTMENT", date: c.today, reason: t.stockCount.reason(s.name), lines: changes });
     }
     await c.tx.stockCountSave.create({

@@ -116,6 +116,32 @@ describe("stock counts", () => {
     await admin.ok("POST", `/items/${pen}/activate`);
   });
 
+  it("refuses to apply a difference twice: stock adjusted or voided after counting means count again", async () => {
+    const twice = await item("Twice", 10);
+    const [a, b] = [await make({ scope: "items", itemIds: [twice] }), await make({ scope: "items", itemIds: [twice] })];
+    await count(a.id, twice, 8);
+    await count(b.id, twice, 8);
+    await save(a.id);
+    const refused = await admin.post(`/stock-counts/${b.id}/save`);
+    expect(refused.status).toBe(422);
+    expect(refused.body.error.message).toContain("Twice");
+    expect(await stockOf(twice)).toBe(8);
+    await count(b.id, twice, 8); // counted again: it matches now
+    await save(b.id);
+    expect(await stockOf(twice)).toBe(8);
+
+    // A manual adjustment, and a void of it, are corrections too.
+    await count(a.id, twice, 6);
+    await adjust(twice, 7);
+    expect((await admin.post(`/stock-counts/${a.id}/save`)).status).toBe(422);
+    await count(a.id, twice, 6);
+    const manual = await prisma.stockTransaction.findFirstOrThrow({ where: { type: "ADJUSTMENT" }, orderBy: { id: "desc" } });
+    await admin.ok("POST", `/stock/transactions/${manual.id}/void`, { reason: "salah" });
+    expect((await admin.post(`/stock-counts/${a.id}/save`)).status).toBe(422);
+    expect(await stockOf(twice)).toBe(8);
+    expect(await ledgerMismatches()).toEqual([]);
+  });
+
   it("let items be added and removed, and the name changed", async () => {
     const c = await make({ scope: "items", itemIds: [paper] });
     const added = await admin.ok("POST", `/stock-counts/${c.id}/items`, { itemIds: [pen, paper] });

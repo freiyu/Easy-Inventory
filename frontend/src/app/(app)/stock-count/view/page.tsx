@@ -39,17 +39,22 @@ function Count({ count }: { count: CountDto }) {
   const router = useRouter();
   const [dialog, setDialog] = useState<Dialog>(null);
   const [removing, setRemoving] = useState<CountLineDto | null>(null);
+  const [summary, setSummary] = useState<CountDto | null>(null);
   const drafts = useDrafts(count);
 
   // Typed numbers must be on the server before the summary is shown and saved.
   const askSave = async () => {
     const unsaved = await drafts.flush();
-    if (unsaved.length) toast.error(t.stockCount.unsaved(unsaved.join(", ")));
-    else setDialog("save");
+    if (unsaved.length) return void toast.error(t.stockCount.unsaved(unsaved.join(", ")));
+    const fresh = await api.counts.one(count.id); // the summary shows exactly what the server will apply
+    if (!fresh.success) return void toast.error(fresh.error.message);
+    if (fresh.data.totals.counted === 0) return void toast.error(t.errors.countNothing);
+    setSummary(fresh.data);
+    setDialog("save");
   };
   const remove = async (line: CountLineDto) => {
     const r = await api.counts.removeItem(count.id, line.itemId);
-    if (!r.success) toast.error(r.error.message);
+    if (r.success) drafts.drop(line.itemId);
     return r;
   };
   const saveButton = <Button disabled={count.totals.items === 0} onClick={askSave}>{t.stockCount.save}</Button>;
@@ -63,35 +68,41 @@ function Count({ count }: { count: CountDto }) {
         actions={
           <>
             <Button variant="outline" onClick={() => setDialog("rename")}><Pencil aria-hidden="true" />{t.stockCount.rename}</Button>
-            <Button variant="outline" onClick={() => setDialog("delete")}><Trash2 aria-hidden="true" />{t.stockCount.delete}</Button>
+            <Button variant="destructive" onClick={() => setDialog("delete")}><Trash2 aria-hidden="true" />{t.stockCount.delete}</Button>
             {count.saveCount > 0 && <DownloadButton variant="outline" run={() => api.counts.export(count.id)} label={t.common.exportExcel} busyLabel={t.common.exporting} />}
             {saveButton}
           </>
         }
       />
-      <Counting count={count} drafts={drafts} onRemove={(line) => (line.counted === null ? void remove(line) : setRemoving(line))} />
+      <Counting count={count} drafts={drafts} onRemove={setRemoving} />
       <div className="mt-4 flex flex-wrap justify-between gap-2">
         <Button variant="outline" onClick={() => setDialog("add")}><Plus aria-hidden="true" />{t.stockCount.addItems}</Button>
         {saveButton}
       </div>
       <History saves={count.saves} />
 
-      {dialog === "save" && (
+      {dialog === "save" && summary && (
         <ConfirmDialog
           open
           onOpenChange={(o) => !o && setDialog(null)}
           title={t.stockCount.saveTitle(count.name)}
-          description={t.stockCount.saveBody(count.totals.differences, count.totals.notCounted)}
+          description={t.stockCount.saveBody(summary.totals.differences, summary.totals.notCounted)}
           confirmLabel={t.stockCount.saveConfirm}
           onConfirm={async () => {
             const r = await api.counts.save(count.id);
-            if (r.success) { drafts.reset(); toast.success(t.stockCount.saved); }
+            if (r.success) toast.success(t.stockCount.saved);
             return r;
           }}
         >
           <ul className="flex max-h-52 flex-col gap-1 overflow-y-auto">
-            {count.lines.filter((l) => l.difference).map((l) => (
-              <li key={l.itemId} className="flex justify-between gap-3"><span className="min-w-0 break-words">{l.name}</span><Difference value={l.difference} /></li>
+            {summary.lines.filter((l) => l.difference).map((l) => (
+              <li key={l.itemId} className="flex justify-between gap-3">
+                <span className="min-w-0 break-words">
+                  {l.name}
+                  <span className="tabular block text-(length:--text-meta) text-muted-foreground">{t.stockCount.compare(formatNumber(l.systemStock!), formatNumber(l.counted!), l.unit)}</span>
+                </span>
+                <Difference value={l.difference} />
+              </li>
             ))}
           </ul>
         </ConfirmDialog>
@@ -117,7 +128,7 @@ function Count({ count }: { count: CountDto }) {
           destructive
           onOpenChange={(o) => !o && setRemoving(null)}
           title={t.stockCount.removeTitle(removing.name)}
-          description={t.stockCount.removeBody}
+          description={removing.counted === null ? t.stockCount.removeEmptyBody : t.stockCount.removeBody}
           confirmLabel={t.stockCount.removeItem(removing.name)}
           onConfirm={() => remove(removing)}
         />
@@ -176,7 +187,7 @@ function Difference({ value: d }: { value: number | null }) {
 }
 
 /** `sent` is on its way, `saved` is on the server, `typed` still needs saving (or was refused). */
-interface Draft { text: string; state: "typed" | "sent" | "saved"; error?: string }
+interface Draft { text: string; state: "typed" | "sent" | "saved"; error?: string; seen?: CountDto }
 
 /**
  * Typed counts live above the list, so filtering or reviewing never drops one. Saves run one after another in the
@@ -202,13 +213,17 @@ function useDrafts(count: CountDto) {
       const latest = current.current[line.itemId];
       const error = r.success ? undefined : (r.error.fields?.counted ?? r.error.message);
       if (error) toast.error(`${line.name}: ${error}`);
-      if (latest.state === "sent" && latest.text === draft.text) put(line.itemId, { text: draft.text, state: error ? "typed" : "saved", error });
+      if (latest.state === "sent" && latest.text === draft.text) put(line.itemId, { text: draft.text, state: error ? "typed" : "saved", error, seen: count });
     });
   };
   return {
     drafts,
-    /** Forgets what is shown, after a save emptied the fields on the server. */
-    reset: () => { current.current = {}; setDrafts({}); },
+    /**
+     * What to show over the server's value. A saved entry only covers the gap until newer data arrives; after that
+     * the server decides (the item may have been removed, or the count saved elsewhere).
+     */
+    shown: (id: number) => { const d = drafts[id]; return d && (d.state !== "saved" || d.seen === count) ? d : undefined; },
+    drop: (id: number) => { const rest = { ...current.current }; delete rest[id]; current.current = rest; setDrafts(rest); },
     type: (id: number, text: string) => put(id, { text, state: "typed" }),
     save,
     /** Waits for the saves under way and returns the names of the items that are still not saved. */
@@ -224,7 +239,13 @@ type Show = "all" | "open" | "done";
 
 function Counting({ count, drafts, onRemove }: { count: CountDto; drafts: Drafts; onRemove: (line: CountLineDto) => void }) {
   const [search, setSearch] = useState("");
-  const [show, setShow] = useState<Show>("all");
+  const [show, setShowState] = useState<Show>("all");
+  // Membership is decided when the filter is chosen: a row must not leave from under the finger once counted.
+  const [ids, setIds] = useState<Set<number> | null>(null);
+  const setShow = (next: Show) => {
+    setShowState(next);
+    setIds(next === "all" ? null : new Set(count.lines.filter((l) => (next === "done") === (l.counted !== null)).map((l) => l.itemId)));
+  };
   const list = useRef<HTMLUListElement>(null);
   const [scanned, setScanned] = useState<number | null>(null);
   // After a scan the item's field gets the cursor, once the dialog has given the focus back.
@@ -236,7 +257,7 @@ function Counting({ count, drafts, onRemove }: { count: CountDto; drafts: Drafts
   const { totals } = count;
   const needle = search.trim().toLowerCase();
   const lines = count.lines.filter((l) =>
-    (show === "all" || (show === "done") === (l.counted !== null)) && (!needle || `${l.name} ${l.code}`.toLowerCase().includes(needle)));
+    (!ids || ids.has(l.itemId)) && (!needle || `${l.name} ${l.code}`.toLowerCase().includes(needle)));
   /** Enter goes to the next field; leaving a field saves it. */
   const next = (input: HTMLInputElement) => {
     const all = Array.from(list.current?.querySelectorAll("input") ?? []);
@@ -265,9 +286,11 @@ function Counting({ count, drafts, onRemove }: { count: CountDto; drafts: Drafts
           setShow("all");
           setScanned(line.itemId);
         }} />
+      </FilterBar>
+      <div className="mb-4">
         <SegmentedControl label={t.stockCount.show} value={show} onChange={(v) => setShow(v as Show)}
           chips={[{ value: "all", label: t.stockCount.showAll, count: totals.items }, { value: "open", label: t.stockCount.notCounted, count: totals.notCounted }, { value: "done", label: t.stockCount.showDone, count: totals.counted }]} />
-      </FilterBar>
+      </div>
       {/* One list for every width: a second copy for phones would duplicate the inputs. */}
       <Card size="sm" className="gap-0 overflow-hidden p-0">
         {lines.length === 0 && <p className="px-5 py-7 text-muted-foreground sm:px-7">{count.lines.length === 0 ? t.stockCount.noItems : t.stockCount.noMatch}</p>}
@@ -279,9 +302,9 @@ function Counting({ count, drafts, onRemove }: { count: CountDto; drafts: Drafts
   );
 }
 
-/** Saved when the field is left. An emptied field clears the count. */
+/** Kept when the field is left. An emptied field clears the count. */
 function CountRow({ line, drafts, next, onRemove }: { line: CountLineDto; drafts: Drafts; next: (input: HTMLInputElement) => void; onRemove: (line: CountLineDto) => void }) {
-  const draft = drafts.drafts[line.itemId];
+  const draft = drafts.shown(line.itemId);
   const value = draft?.text ?? (line.counted === null ? "" : String(line.counted));
   const error = draft?.error;
   const errorId = `count-${line.itemId}-error`;
@@ -308,14 +331,12 @@ function CountRow({ line, drafts, next, onRemove }: { line: CountLineDto; drafts
         placeholder={t.stockCount.countPlaceholder}
         value={value}
         onFocus={(e) => e.target.select()}
+        // Typing the same digits over a selection changes nothing for React, but it is a new count.
+        onBeforeInput={() => drafts.type(line.itemId, value)}
         onChange={(e) => drafts.type(line.itemId, e.target.value)}
         onBlur={() => drafts.save(line)}
-        onKeyDown={(e) => {
-          if (e.key !== "Enter") return;
-          // Enter confirms the figure shown, also when it was not retyped.
-          if (value.trim() !== "" && draft?.state !== "typed") drafts.type(line.itemId, value);
-          next(e.currentTarget);
-        }}
+        // Enter only moves on: re-sending a stored figure would take the stock of now and invent a difference.
+        onKeyDown={(e) => e.key === "Enter" && next(e.currentTarget)}
       />
       <Button type="button" variant="ghost" size="icon" className="justify-self-end sm:order-4" aria-label={t.stockCount.removeItem(line.name)} onClick={() => onRemove(line)}>
         <X className="size-4" aria-hidden="true" />
@@ -325,7 +346,7 @@ function CountRow({ line, drafts, next, onRemove }: { line: CountLineDto; drafts
   );
 }
 
-/** Every save, newest first; the newest is open. */
+/** Every save, newest first; the newest is open. Only differences are listed; the Excel export has every figure. */
 function History({ saves }: { saves: CountSaveDto[] }) {
   return (
     <Card size="sm" className="mt-(--panel-gap) gap-0 overflow-hidden p-0">
@@ -341,7 +362,7 @@ function History({ saves }: { saves: CountSaveDto[] }) {
               : <span className="text-(length:--text-meta) text-muted-foreground">{t.stockCount.noAdjustment}</span>}
           </summary>
           <ul className="flex flex-col divide-y">
-            {x.lines.map((l) => (
+            {x.lines.filter((l) => l.difference !== 0).map((l) => (
               <li key={l.itemId} className="flex items-baseline justify-between gap-3 py-2">
                 <span className="min-w-0">
                   <span className="break-words">{l.name}</span>
@@ -353,6 +374,7 @@ function History({ saves }: { saves: CountSaveDto[] }) {
               </li>
             ))}
           </ul>
+          <p className="py-2 text-(length:--text-meta) text-muted-foreground">{t.stockCount.matched(x.lines.filter((l) => l.difference === 0).length)}</p>
         </details>
       ))}
     </Card>

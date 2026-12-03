@@ -58,7 +58,7 @@ export default function StockCountPage() {
           mobileRow={(r) => (
             <div className="flex flex-col gap-0.5 px-5 py-3">
               <CountLink row={r} />
-              <span className="tabular text-(length:--text-meta) text-muted-foreground">{t.stockCount.colItems}: {r.totals.items} · {t.stockCount.colLast}: {last(r)}</span>
+              <span className="tabular text-(length:--text-meta) text-muted-foreground">{t.stockCount.colItems}: {r.totals.items} · {r.lastSavedAt ? `${t.stockCount.colLast}: ${last(r)}` : last(r)}</span>
               <Pending row={r} />
             </div>
           )}
