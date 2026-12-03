@@ -55,17 +55,19 @@ Jika restore gagal, jendela menyebut nama file backup "Before restore". Jalankan
 - Di **Cadangan data** ada kartu **Pembaruan program**: versi terpasang dan terbaru, kapan terakhir diperiksa, kotak **Pasang pembaruan otomatis** (matikan bila ingin memasang sendiri; Anda tetap diberi tahu ada versi baru), dan tombol **Perbarui sekarang**. Spanduk yang sama muncul di atas halaman untuk Admin (Staff tidak melihatnya). Perbarui sekarang berjalan paling lama 5 menit kemudian, tidak menunggu EZI sepi, dan EZI restart: semua pengguna terputus sebentar.
 - Bila pemasangan gagal, EZI dinyalakan lagi otomatis dan spanduk menampilkan pesan dengan tombol **Coba lagi**. Pemasangan otomatis yang gagal diulang setelah 24 jam, paling banyak 3 kali per versi. Tidak ada pemulihan otomatis file program; data aman di backup "Before update" (lihat Rollback di bawah).
 
-**PC yang masih versi 1.0 atau 1.1 tidak punya pemeriksa update.** Pasang versi 1.2 **satu kali secara manual** (lihat [INSTALLATION.md](INSTALLATION.md) bagian 7). Data, port, dan opsi lama dipertahankan; setelah itu PC tersebut ikut update otomatis.
+**PC yang masih versi 1.0 atau 1.1 tidak punya pemeriksa update.** Pasang versi terbaru **satu kali secara manual** (lihat [INSTALLATION.md](INSTALLATION.md) bagian 7). Data, port, dan opsi lama dipertahankan; setelah itu PC tersebut ikut update otomatis.
 
 **Update manual:** jalankan installer versi baru di PC host. Installer membuat backup "Before update" sebelum mengganti apa pun (lihat [INSTALLATION.md](INSTALLATION.md) bagian 7).
 
-**Rollback** (jika versi baru bermasalah). Perubahan database tidak bisa dibatalkan begitu saja, jadi rollback memakai backup sebelum update:
+**Rollback** (jika versi baru bermasalah). Perubahan database tidak bisa dibatalkan begitu saja, jadi rollback memakai backup yang dibuat tepat sebelum versi baru dipasang:
 
-1. **Stop EZI** (Start Menu).
-2. Jalankan installer **versi sebelumnya**.
+1. **Matikan pembaruan otomatis**, kalau tidak EZI akan memasang versi baru itu lagi: di **Cadangan data**, hilangkan centang **Pasang pembaruan otomatis**. Bila halaman EZI tidak bisa dibuka, jalankan di PowerShell Administrator: `New-Item -ItemType File -Force "C:\ProgramData\EZI\update\flags\auto-update.off"`.
+2. Di `C:\ProgramData\EZI\backups`, **catat nama file "before-update"** yang tanggalnya saat versi baru dipasang. Salin file itu ke tempat lain.
+3. **Stop EZI** (Start Menu).
+4. Jalankan installer **versi sebelumnya**. Installer ini juga membuat backup "before-update" baru dari data versi baru: **bukan** file itu yang dipulihkan.
    - Khusus kembali dari 1.3 ke 1.2: sesudah pemasangan, hapus folder yang namanya diawali `202612` di `C:\Program Files\EZI\app\prisma\migrations` (minta izin Administrator). Tanpa ini, langkah Restore menerapkan lagi perubahan database versi 1.3 pada data lama.
-3. **Restore dari backup**, lalu pilih file backup **"Before update"** terbaru.
-4. Periksa data. Jangan pernah memulihkan database tanpa backup "Before update".
+5. **Restore dari backup**, lalu pilih file yang Anda catat di langkah 2.
+6. Periksa data. Data yang dibuat sesudah versi baru dipasang tidak ikut. Jangan pernah memulihkan database tanpa backup "before-update". Nyalakan lagi pembaruan otomatis hanya sesudah ada rilis perbaikan.
 
 ### QR code dan foto barang
 

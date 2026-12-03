@@ -47,7 +47,7 @@ Di halaman detail barang, **Staff juga bisa melihat QR code** barang (untuk dipi
 
 **Perlu diketahui:** isi QR code adalah teks kode barang itu sendiri. Siapa pun yang memindainya dengan kamera HP akan membaca kodenya, jadi aturan "kode tidak terlihat" hanya berlaku untuk tulisan di layar, tidak untuk isi QR code. Kode barang tidak memberi akses apa pun ke data lain.
 
-**Scan.** Staff juga punya tombol **Scan** (halaman Barang dan form peminjaman): foto label QR atau ketik kodenya untuk melihat apakah barang bisa dipinjam, lalu ajukan pinjam. Angka stok dan harga tetap tidak ditampilkan.
+**Scan.** Staff juga punya tombol **Scan** (halaman Barang dan form peminjaman): foto label QR atau ketik kodenya untuk melihat apakah barang bisa dipinjam, lalu ajukan pinjam. Stok di gudang dan harga tetap tidak ditampilkan; Staff hanya melihat jumlah yang bisa dipinjam, di form peminjaman.
 
 ## 6. Keamanan
 

@@ -77,11 +77,12 @@ describe("permissions on every route", () => {
     for (const path of paths) {
       const r = await staff.get(path);
       expect(r.status, path).toBe(200);
-      expect(keys(r.body.data).filter((k) => /price|cost|supplier|^code$|itemCode|currentStock|minimumStock|systemStock|reserved/i.test(k)), path).toEqual([]);
+      expect(keys(r.body.data).filter((k) => /price|cost|supplier|^code$|itemCode|currentStock|minimumStock|systemStock|reserved|movements|balance|quantityChange|openingStock|^stock$/i.test(k)), path).toEqual([]);
       // The item detail alone may carry the code, in `barcode`, to draw the QR label (BR-35).
       const { barcode, ...rest } = r.body.data;
       expect(barcode, path).toBe(path === `/items/${item}` ? code : undefined);
       const text = JSON.stringify(Array.isArray(r.body.data) ? r.body.data : rest);
+      if (Array.isArray(r.body.data)) expect(r.body.data.length, `${path} is empty, so nothing was checked`).toBeGreaterThan(0);
       expect(text.includes(code), `${path} shows the item code`).toBe(false);
       expect(text.includes("Toko Test"), `${path} shows the supplier`).toBe(false);
     }
