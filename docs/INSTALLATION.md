@@ -62,7 +62,7 @@ Jika muncul pesan **"Instalasi EZI GAGAL"**, tidak ada data lama yang disentuh. 
 | Desktop | Shortcut **EZI Inventory** dan **EZI Desktop** |
 | Windows Services | `EZI` (aplikasi) dan `EZI-DB` (database pribadi, hanya `127.0.0.1:3307`) |
 
-## 6a. Aplikasi EZI Desktop (versi 1.2.1)
+## 6a. Aplikasi EZI Desktop
 
 Sejak 1.2.1 installer ikut memasang **EZI Desktop** (`{app}\desktop\ezi.exe`) di PC host, dengan shortcut **EZI Desktop** di Start Menu dan Desktop. Saat pertama dibuka, isi alamat server di layar masuk (alamat yang ditampilkan "Tampilkan alamat akses"). Akses lewat web dari PC dan HP lain di jaringan kantor **tidak berubah**: mereka tetap membuka alamat EZI di browser. EZI Desktop hanya terpasang di PC host; PC lain tidak mendapat salinannya.
 
@@ -80,10 +80,12 @@ Unduh installer versi baru, lalu jalankan seperti biasa. Installer mengenali EZI
 
 Data dan password tidak berubah. Halaman pilihan di installer menampilkan pilihan Anda yang sekarang; ubah hanya jika memang perlu. Jika update bermasalah, ikuti bagian "Rollback" di [ADMIN-GUIDE.md](ADMIN-GUIDE.md).
 
-**Dari versi 1.0 atau 1.1 ke 1.2 (satu kali, manual).** Versi sebelum 1.2 tidak bisa memperbarui dirinya sendiri, jadi pasang 1.2 sekali dengan installer seperti di atas (klik ganda dan tekan Berikutnya; pilihan lama sudah terisi). Setelah itu EZI memperbarui diri otomatis (lihat [ADMIN-GUIDE.md](ADMIN-GUIDE.md) bagian 4). Tanpa jendela, dari PowerShell **Administrator**:
+**Dari versi 1.2 ke 1.3.1.** PC versi 1.2 memperbarui diri otomatis (kecuali pembaruan otomatis dimatikan). Struktur database diperbarui otomatis, sesudah backup "Before update". Pinjaman lama yang sudah selesai dicatat sebagai dikembalikan dalam keadaan baik. Sesudah update, tekan Ctrl+F5 di browser.
+
+**Dari versi 1.0 atau 1.1 (satu kali, manual).** Versi sebelum 1.2 tidak bisa memperbarui dirinya sendiri, jadi pasang versi terbaru sekali dengan installer seperti di atas (klik ganda dan tekan Berikutnya; pilihan lama sudah terisi). Setelah itu EZI memperbarui diri otomatis (lihat [ADMIN-GUIDE.md](ADMIN-GUIDE.md) bagian 4). Tanpa jendela, dari PowerShell **Administrator**:
 
 ```powershell
-.\EZI-Setup-1.2.1.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /LOG="C:\Windows\Temp\ezi-upgrade.log"
+.\EZI-Setup-x.y.z.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /LOG="C:\Windows\Temp\ezi-upgrade.log"
 ```
 
 Hasilnya sama dengan cara biasa: backup "Before update", port, akses jaringan, dan data lama dipakai lagi. Periksa dengan membuka EZI dan melihat versi di **Cadangan data**.

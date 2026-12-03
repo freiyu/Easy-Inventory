@@ -29,7 +29,18 @@ Every download is pinned by version and SHA-256 in `installer/versions.json`. To
 
 ## 3. Build
 
-**In WSL (repo root):**
+The version is set in three places that must agree: `backend/package.json`, `installer/versions.json`, and `desktop/Cargo.toml`.
+
+**First, on Windows (PowerShell)**, in a copy of the repo on the Windows disk:
+
+```powershell
+cd desktop
+cargo build --release -p ezi-app
+```
+
+`stage.sh` takes `ezi.exe` from `/mnt/c/dev/easy-inventory/desktop/target/release/ezi.exe` (set `EZI_GUI_EXE` for another path) and refuses an exe of another version.
+
+**Then in WSL (repo root):**
 
 ```bash
 installer/stage.sh            # default output: /mnt/c/ezi-build (C:\ezi-build)

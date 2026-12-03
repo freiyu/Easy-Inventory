@@ -47,6 +47,8 @@ Di halaman detail barang, **Staff juga bisa melihat QR code** barang (untuk dipi
 
 **Perlu diketahui:** isi QR code adalah teks kode barang itu sendiri. Siapa pun yang memindainya dengan kamera HP akan membaca kodenya, jadi aturan "kode tidak terlihat" hanya berlaku untuk tulisan di layar, tidak untuk isi QR code. Kode barang tidak memberi akses apa pun ke data lain.
 
+**Scan.** Staff juga punya tombol **Scan** (halaman Barang dan form peminjaman): foto label QR atau ketik kodenya untuk melihat apakah barang bisa dipinjam, lalu ajukan pinjam. Angka stok dan harga tetap tidak ditampilkan.
+
 ## 6. Keamanan
 
 - EZI hanya bisa dibuka dari jaringan kantor, bukan dari internet.

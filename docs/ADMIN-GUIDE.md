@@ -92,3 +92,27 @@ Halaman Reports, Items, dan Dashboard punya tombol **Export Excel**. File Excel 
 ## 8. Log
 
 **Start Menu > EZI Inventory > Lihat log** membuka `C:\ProgramData\EZI\logs` (Windows bisa meminta izin Administrator). Isinya: log install/update/restore/uninstall, log service, dan `ezi-error.log`. Kirim file log terbaru ke pengelola IT saat melapor masalah.
+
+## 9. Baru di versi 1.3.1
+
+Tampilan web dan EZI Desktop diganti. Alur lama tetap sama; yang bertambah ada di bawah ini.
+
+### Pengembalian sebagian dan kondisi barang
+
+Saat **Catat pengembalian**, isi untuk tiap barang berapa yang **Baik**, **Rusak**, dan **Hilang**. Boleh sebagian dan boleh berkali-kali; pinjaman tetap "dipinjam" sampai semuanya tercatat. **Hanya yang Baik yang menambah stok.** Rusak dan hilang tercatat di pinjaman. Bila barang rusak sudah diperbaiki, masukkan lagi lewat penyesuaian stok.
+
+### Pengingat jatuh tempo
+
+Pinjaman yang harus kembali dalam 3 hari (atau sudah terlambat) tampil di Beranda, di daftar peminjaman, dan sebagai angka di menu **Peminjaman**. Pengingat hanya ada di dalam EZI; tidak ada email atau notifikasi Windows.
+
+### Hitung Stok (Admin)
+
+1. Buka **Hitung Stok > + Hitung baru**, beri nama, lalu pilih barang awalnya: semua barang aktif, satu area, satu jenis, satu tempat simpan, atau barang pilihan.
+2. Isi jumlah yang ada di rak (atau pakai **Scan**). Angka tersimpan sementara dan **stok belum berubah**.
+3. Tekan **Simpan**. Semua selisih disesuaikan sekaligus, lalu kolom dikosongkan untuk hitungan berikutnya. Tiap simpan masuk riwayat dan bisa diekspor ke Excel.
+
+Simpan **ditolak** bila ada barang yang akan menjadi negatif atau sudah nonaktif, atau bila sesudah dihitung ada penyesuaian atau pembatalan transaksi untuk barang yang selisih. Hitung ulang barang yang disebut di pesan. Menghapus hitung stok menghapus daftar dan riwayatnya; penyesuaian stok yang sudah dibuat tetap ada.
+
+### Scan QR lewat foto
+
+Tombol **Scan** ada di halaman Barang, barang keluar, form peminjaman, dan Hitung Stok. Di HP, tombol itu membuka kamera: foto label QR-nya, atau ketik kodenya bila tidak terbaca. Foto tidak dikirim ke server. Di EZI Desktop, pilih file foto atau ketik kodenya. Kamera langsung (tanpa memotret) belum tersedia.

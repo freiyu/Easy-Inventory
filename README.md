@@ -1,6 +1,6 @@
 # EZI Inventory (Easy Inventory)
 
-EZI is a small office inventory system for one Windows host PC on a local network. Other PCs and phones open it in a browser. It tracks items, stock in and out, loans, purchase requests, and expenses. It also produces reports and Excel exports and takes database backups. There are two roles, Admin and Staff. The UI is in Bahasa Indonesia, with English available in the user menu.
+EZI is a small office inventory system for one Windows host PC on a local network. Other PCs and phones open it in a browser. It tracks items, stock in and out, loans (with partial returns and due reminders), purchase requests, and expenses. Admins can keep stock count lists, and items can be found by scanning their QR label from a photo. It also produces reports and Excel exports and takes database backups. There are two roles, Admin and Staff. The UI is in Bahasa Indonesia, with English available in the user menu.
 
 - **Using EZI:** [docs/INSTALLATION.md](docs/INSTALLATION.md), [docs/USER-ACCESS.md](docs/USER-ACCESS.md), [docs/ADMIN-GUIDE.md](docs/ADMIN-GUIDE.md), [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) (Bahasa Indonesia).
 - **Building the installer:** [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).

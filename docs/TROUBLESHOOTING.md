@@ -33,7 +33,14 @@ Jika install gagal, installer membatalkan perubahannya sendiri (service, firewal
 |---|---|
 | Spanduk "Pembaruan gagal dipasang" | EZI sudah dinyalakan lagi. Tekan **Coba lagi**. Bila gagal lagi, kirim `C:\ProgramData\EZI\logs\update-setup.log` dan log `auto-update-*.log` ke pengelola IT; data aman di backup "Before update" |
 | Versi baru tidak kunjung terpasang | Ada yang memakai EZI terus-menerus (pemasangan menunggu 10 menit sepi), saklar otomatis dimatikan di Cadangan data, atau PC tidak punya internet. Tombol **Perbarui sekarang** memasang tanpa menunggu |
-| Tidak ada kartu atau spanduk update | Hanya Admin yang melihatnya. PC versi 1.0 atau 1.1 perlu dipasang 1.2 sekali secara manual |
+| Tidak ada kartu atau spanduk update | Hanya Admin yang melihatnya. PC versi 1.0 atau 1.1 perlu dipasang versi terbaru sekali secara manual |
+
+### Scan QR dan Hitung Stok
+
+| Gejala | Cara mengatasi |
+|---|---|
+| "Kode QR tidak terbaca" | Foto ulang: seluruh kotak QR masuk, cukup terang, tangan tidak goyang. Atau ketik kode di label |
+| Simpan Hitung Stok ditolak | Baca nama barang di pesan. Hitung ulang barang itu; bila stoknya akan negatif atau barangnya nonaktif, perbaiki dulu |
 
 ## 3. Saat restore
 

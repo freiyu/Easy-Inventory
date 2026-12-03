@@ -154,5 +154,5 @@ name and version below. The installer build appends this list automatically (ins
 ## Rust crates (EZI Desktop)
 
 `desktop\ezi.exe`, the EZI Desktop application, is built from Rust crates that are linked into the program (the GPUI user
-interface library and its components, the QR code encoder `qrcode`, the `png` writer, `ureq` and others). Their names,
+interface library and its components, the QR code encoder `qrcode`, the QR reader `rxing`, the `image` and `png` libraries, `ureq` and others). Their names,
 versions and licenses, read from each crate's manifest, are listed below by the installer build (installer/stage.sh).
