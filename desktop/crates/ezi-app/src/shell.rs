@@ -40,6 +40,7 @@ pub fn page_label(s: &Strings, page: Page) -> &'static str {
         Page::Categories => s.nav_categories,
         Page::Suppliers => s.nav_suppliers,
         Page::Stock => s.nav_stock,
+        Page::StockCount => s.nav_stock_count,
         Page::Loans => s.nav_loans,
         Page::Purchases => s.nav_purchases,
         Page::Expenses => s.nav_expenses,

@@ -321,6 +321,11 @@ impl AuthGate {
                 Page::Categories => master.as_ref().map_or_else(|| div().into_any_element(), |a| a.categories.clone().into_any_element()),
                 Page::Suppliers => master.as_ref().map_or_else(|| div().into_any_element(), |a| a.suppliers.clone().into_any_element()),
                 Page::Stock => master.as_ref().map_or_else(|| div().into_any_element(), |a| a.stock.clone().into_any_element()),
+                // The desktop screen follows in Phase 7.
+                Page::StockCount => {
+                    let s = ezi_core::i18n::strings(state(cx).lang);
+                    StatePanel::message(cx, s.nav_stock_count, s.ui_stock_count_web).into_any_element()
+                }
                 Page::Expenses => master.as_ref().map_or_else(|| div().into_any_element(), |a| a.expenses.clone().into_any_element()),
                 Page::Reports => master.as_ref().map_or_else(|| div().into_any_element(), |a| a.reports.clone().into_any_element()),
                 Page::Backup => master.as_ref().map_or_else(|| div().into_any_element(), |a| a.backup.clone().into_any_element()),
@@ -342,6 +347,7 @@ impl AuthGate {
                     Page::Loans => loans.update(cx, |p, cx| p.show_list(window, cx)),
                     Page::Purchases => purchases.update(cx, |p, cx| p.show_list(window, cx)),
                     Page::Profile => profile.update(cx, |p, cx| p.refresh(cx)),
+                    Page::StockCount => {}
                     // The Admin screens fetch their rows again each time they are opened.
                     Page::Categories | Page::Suppliers | Page::Stock | Page::Expenses | Page::Reports | Page::Backup | Page::Users | Page::ActivityLog => {
                         if let Some(admin) = &master {

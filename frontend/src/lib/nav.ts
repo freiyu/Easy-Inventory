@@ -1,6 +1,6 @@
 import {
   DatabaseBackup, FileBarChart, HandHelping, LayoutDashboard, Package, ScrollText,
-  ShoppingCart, Tags, Truck, UserRound, Users, ArrowLeftRight, Wallet, type LucideIcon,
+  ShoppingCart, Tags, Truck, UserRound, Users, ArrowLeftRight, Wallet, ClipboardList, type LucideIcon,
 } from "lucide-react";
 import { t } from "./strings";
 import type { Role } from "./types";
@@ -32,6 +32,7 @@ export const navGroups: NavGroup[] = [
       { href: "/categories", label: t.nav.categories, icon: Tags, roles: admin },
       { href: "/suppliers", label: t.nav.suppliers, icon: Truck, roles: admin },
       { href: "/stock", label: t.nav.stock, icon: ArrowLeftRight, roles: admin },
+      { href: "/stock-count", label: t.nav.stockCount, icon: ClipboardList, roles: admin },
     ],
   },
   {

@@ -19,6 +19,7 @@ macro_rules! strings {
 }
 
 strings! {
+    nav_stock_count, ui_stock_count_web,
     loans_partly, loans_col_returned, loans_col_still_out, loans_history, dashboard_loans_due, dashboard_no_loans_due, dashboard_view_all_loans, dashboard_col_borrower, dashboard_col_due_state, fields_good, fields_damaged, fields_lost, reports_col_good, reports_col_damaged, reports_col_lost, validation_return_nothing,
     app_name, app_product, app_tagline,
     nav_dashboard, nav_group_inventory, nav_items, nav_categories, nav_suppliers, nav_stock, nav_group_operations, nav_loans,
@@ -49,6 +50,8 @@ pub const EN: Strings = Strings {
     app_name: "EZI", app_product: "Inventory", app_tagline: "Office inventory and loans",
     nav_dashboard: "Dashboard", nav_group_inventory: "Inventory", nav_items: "Items", nav_categories: "Categories", nav_suppliers: "Suppliers",
     nav_stock: "Stock transactions", nav_group_operations: "Operations", nav_loans: "Loans", nav_purchases: "Purchase requests",
+    nav_stock_count: "Stock count",
+    ui_stock_count_web: "Stock count is available in the web app for now.",
     nav_expenses: "Expenses", nav_reports: "Reports", nav_group_admin: "Administration", nav_backup: "Backup", nav_users: "User management",
     nav_activity: "Activity log", nav_profile: "My profile", nav_open_menu: "Open menu", nav_main_nav: "Main navigation",
     common_save: "Save", common_saving: "Saving...", common_cancel: "Cancel", common_close: "Close", common_confirm: "Confirm", common_back: "Back",
@@ -754,6 +757,8 @@ pub const ID: Strings = Strings {
     app_name: "EZI", app_product: "Inventaris", app_tagline: "Inventaris dan peminjaman barang kantor",
     nav_dashboard: "Beranda", nav_group_inventory: "Inventaris", nav_items: "Barang", nav_categories: "Area dan jenis", nav_suppliers: "Supplier",
     nav_stock: "Transaksi stok", nav_group_operations: "Operasional", nav_loans: "Peminjaman", nav_purchases: "Pengajuan beli",
+    nav_stock_count: "Stok opname",
+    ui_stock_count_web: "Stok opname untuk sementara ada di aplikasi web.",
     nav_expenses: "Pengeluaran", nav_reports: "Laporan", nav_group_admin: "Administrasi", nav_backup: "Cadangan data", nav_users: "Kelola pengguna",
     nav_activity: "Riwayat aktivitas", nav_profile: "Profil saya", nav_open_menu: "Buka menu", nav_main_nav: "Navigasi utama",
     common_save: "Simpan", common_saving: "Menyimpan...", common_cancel: "Tidak jadi", common_close: "Tutup", common_confirm: "Konfirmasi",

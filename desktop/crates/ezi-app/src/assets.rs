@@ -8,7 +8,7 @@ use gpui_kit::*;
 
 gpui_kit::assets::icon_assets!(
     ExtraIcons,
-    [LayoutDashboard, Package, Tags, Truck, ArrowLeftRight, HandHelping, ShoppingCart, Wallet, FileChartColumn, DatabaseBackup, Users, ScrollText, UserRound, ChevronsUpDown, Download]
+    [LayoutDashboard, Package, Tags, Truck, ArrowLeftRight, HandHelping, ShoppingCart, Wallet, FileChartColumn, DatabaseBackup, Users, ScrollText, UserRound, ChevronsUpDown, Download, ClipboardList]
 );
 
 /// The path the logo is loaded from (a single-colour shape: the colour is set by the text colour of the element that draws it).
@@ -57,6 +57,7 @@ pub fn page_icon(name: &str) -> SharedString {
         "Tags" => I::Tags,
         "Truck" => I::Truck,
         "ArrowLeftRight" => I::ArrowLeftRight,
+        "ClipboardList" => I::ClipboardList,
         "HandHelping" => I::HandHelping,
         "ShoppingCart" => I::ShoppingCart,
         "Wallet" => I::Wallet,

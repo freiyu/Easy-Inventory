@@ -10,6 +10,7 @@ pub enum Page {
     Categories,
     Suppliers,
     Stock,
+    StockCount,
     Loans,
     Purchases,
     Expenses,
@@ -37,6 +38,7 @@ impl Page {
             Page::Categories => "/categories",
             Page::Suppliers => "/suppliers",
             Page::Stock => "/stock",
+            Page::StockCount => "/stock-count",
             Page::Loans => "/loans",
             Page::Purchases => "/purchases",
             Page::Expenses => "/expenses",
@@ -56,6 +58,7 @@ impl Page {
             Page::Categories => "Tags",
             Page::Suppliers => "Truck",
             Page::Stock => "ArrowLeftRight",
+            Page::StockCount => "ClipboardList",
             Page::Loans => "HandHelping",
             Page::Purchases => "ShoppingCart",
             Page::Expenses => "Wallet",
@@ -75,7 +78,7 @@ impl Page {
     fn admin_only(self) -> bool {
         matches!(
             self,
-            Page::Categories | Page::Suppliers | Page::Stock | Page::Expenses | Page::Reports | Page::Backup | Page::Users | Page::ActivityLog
+            Page::Categories | Page::Suppliers | Page::Stock | Page::StockCount | Page::Expenses | Page::Reports | Page::Backup | Page::Users | Page::ActivityLog
         )
     }
 }
@@ -91,7 +94,7 @@ pub fn can_access(role: Role, page: Page) -> bool {
 
 const GROUPS: &[(Option<Group>, &[Page])] = &[
     (None, &[Page::Dashboard]),
-    (Some(Group::Inventory), &[Page::Items, Page::Categories, Page::Suppliers, Page::Stock]),
+    (Some(Group::Inventory), &[Page::Items, Page::Categories, Page::Suppliers, Page::Stock, Page::StockCount]),
     (Some(Group::Operations), &[Page::Loans, Page::Purchases, Page::Expenses, Page::Reports]),
     (Some(Group::Admin), &[Page::Backup, Page::Users, Page::ActivityLog, Page::Profile]),
 ];
@@ -121,7 +124,7 @@ mod tests {
     #[test]
     fn admin_sees_every_page_once() {
         let pages = flat(Role::Admin);
-        assert_eq!(pages.len(), 13);
+        assert_eq!(pages.len(), 14);
         let mut seen = std::collections::HashSet::new();
         assert!(pages.iter().all(|p| seen.insert(*p)));
     }
