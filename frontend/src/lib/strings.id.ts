@@ -108,6 +108,7 @@ export const id: Strings = {
     returnInFuture: "Tanggal pengembalian tidak boleh di masa depan.",
     returnTooMany: (n: number) => `Baik, rusak, dan hilang melebihi ${n} yang belum kembali.`,
     returnNothing: "Isi minimal satu jumlah yang kembali.",
+    selectLocation: "Pilih lokasi.",
     atLeastOneLine: "Tambahkan minimal satu barang.",
     differenceZero: "Stok fisik sama dengan stok di sistem. Tidak ada yang perlu disesuaikan.",
     tooLong: (label: string, max: number) => `${label} maksimal ${max} karakter.`,
@@ -189,6 +190,7 @@ export const id: Strings = {
     good: "Baik",
     damaged: "Rusak",
     lost: "Hilang",
+    counted: "Hitungan",
     purpose: "Keperluan",
     returnNote: "Catatan pengembalian",
     requester: "Diajukan untuk",
@@ -255,6 +257,12 @@ export const id: Strings = {
     voidLoanMovement: "Pergerakan stok dari peminjaman tidak bisa dibatalkan. Koreksi lewat alur peminjaman.",
     voidAlready: "Transaksi ini sudah dibatalkan.",
     voidNegative: "Transaksi ini tidak bisa dibatalkan karena stok akan jadi minus.",
+    countOpen: "Masih ada stok opname yang berjalan. Selesaikan atau batalkan dulu.",
+    countClosed: "Stok opname ini sudah ditutup.",
+    countEmpty: "Tidak ada barang aktif dalam cakupan ini.",
+    countNothing: "Hitung minimal satu barang sebelum menyetujui.",
+    countBlocked: (negative: string, inactive: string) =>
+      ["Tidak ada yang diubah.", negative && `Stok akan menjadi negatif: ${negative}.`, inactive && `Sudah nonaktif: ${inactive}.`, "Hitung ulang atau kosongkan, lalu setujui."].filter(Boolean).join(" "),
   },
 
   auth: {
@@ -639,6 +647,16 @@ export const id: Strings = {
     voidConfirm: "Batalkan transaksi",
     voided: "Transaksi dibatalkan.",
     notFoundBack: "Kembali ke transaksi",
+  },
+
+  stockCount: {
+    reason: (number: string) => `Stok opname ${number}`,
+    colCode: "Kode",
+    colItem: "Barang",
+    colUnit: "Satuan",
+    colSystem: "Sistem saat dihitung",
+    colCounted: "Hitungan",
+    colDifference: "Selisih",
   },
 
   loans: {

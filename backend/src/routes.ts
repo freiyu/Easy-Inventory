@@ -11,6 +11,7 @@ import { VERSION } from "./version";
 import { backupPath, createBackup, listBackups } from "./services/backup";
 import { idleReading, installRequested, requestInstall, setAutoEnabled, summary, updateDirOf } from "./services/update";
 import { reader } from "./services/core";
+import * as counts from "./services/counts";
 import * as loans from "./services/loans";
 import * as m from "./services/master";
 import * as photos from "./services/photos";
@@ -112,6 +113,19 @@ api.post("/stock/out", admin, async (req, res) => send(res, await stock.stockOut
 api.post("/stock/adjustment", admin, async (req, res) => send(res, await stock.stockAdjustment(me(req), parse(s.adjustmentSchema, req.body)), 201));
 api.post("/stock/transactions/:id/void", admin, async (req, res) =>
   send(res, await stock.voidTransaction(me(req), id(req), parse(s.reasonSchema, req.body).reason)));
+
+// Stock count (Admin)
+api.get("/stock-counts", admin, async (req, res) => sendList(res, await counts.listCounts(ctx(req), q(req))));
+api.get("/stock-counts/:id", admin, async (req, res) => send(res, await counts.oneCount(ctx(req), id(req))));
+api.post("/stock-counts", admin, async (req, res) => send(res, await counts.createCount(me(req), parse(s.countSchema, req.body)), 201));
+api.put("/stock-counts/:id/items/:itemId", admin, async (req, res) => {
+  const itemId = Number(req.params.itemId);
+  if (!Number.isInteger(itemId) || itemId <= 0) throw notFound();
+  send(res, await counts.saveCount(me(req), id(req), itemId, parse(s.countedSchema, req.body).counted));
+});
+api.post("/stock-counts/:id/approve", admin, async (req, res) => send(res, await counts.approveCount(me(req), id(req))));
+api.post("/stock-counts/:id/cancel", admin, async (req, res) => send(res, await counts.cancelCount(me(req), id(req))));
+api.get("/stock-counts/:id/export", admin, async (req, res) => xlsx(res, "stock-count", await rep.exportCount(ctx(req), id(req))));
 
 // Loans (Staff: own only)
 api.get("/loans", async (req, res) => sendList(res, await loans.listLoans(ctx(req), q(req))));

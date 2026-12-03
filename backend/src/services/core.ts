@@ -84,7 +84,7 @@ export async function lockItemNames(tx: Tx): Promise<void> {
   await tx.$executeRaw`INSERT INTO number_sequences (\`key\`, value) VALUES ('lock:item-names', 0) ON DUPLICATE KEY UPDATE value = value`;
 }
 
-type Lockable = "loans" | "purchase_requests" | "stock_transactions" | "users";
+type Lockable = "loans" | "purchase_requests" | "stock_transactions" | "stock_counts" | "users";
 
 /** Locks one document row until commit, so two Admins cannot move the same loan or request at once. */
 export async function lockRow(tx: Tx, table: Lockable, id: number): Promise<void> {

@@ -304,9 +304,9 @@ export function setItemStatus(actor: SessionUser, id: number, status: "Active" |
 /** BR-14: an item with any history (ledger, loan, purchase request) is deactivated, never deleted. */
 export async function deleteItem(actor: SessionUser, id: number) {
   const photo = await write(actor, async (c) => {
-    const item = await c.tx.item.findUnique({ where: { id }, include: { _count: { select: { ledger: true, loanLines: true, purchaseLines: true } } } });
+    const item = await c.tx.item.findUnique({ where: { id }, include: { _count: { select: { ledger: true, loanLines: true, purchaseLines: true, countLines: { where: { counted: { not: null } } } } } } });
     if (!item) throw notFound();
-    if (item._count.ledger + item._count.loanLines + item._count.purchaseLines > 0) throw fail("CONFLICT", e.itemHasHistory);
+    if (item._count.ledger + item._count.loanLines + item._count.purchaseLines + item._count.countLines > 0) throw fail("CONFLICT", e.itemHasHistory);
     await c.tx.item.delete({ where: { id } });
     await log(c, "Item deleted", "Items", item.code);
     return item.photoPath;

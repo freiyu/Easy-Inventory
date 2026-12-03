@@ -108,6 +108,7 @@ export const en = {
     returnInFuture: "Return date cannot be in the future.",
     returnTooMany: (n: number) => `Good, damaged and lost together exceed the ${n} still out.`,
     returnNothing: "Enter at least one returned unit.",
+    selectLocation: "Select a location.",
     atLeastOneLine: "Add at least one item.",
     differenceZero: "Physical stock equals system stock. There is nothing to adjust.",
     tooLong: (label: string, max: number) => `${label} must be ${max} characters or fewer.`,
@@ -189,6 +190,7 @@ export const en = {
     good: "Good",
     damaged: "Damaged",
     lost: "Lost",
+    counted: "Counted",
     purpose: "Purpose",
     returnNote: "Return note",
     requester: "Requested for",
@@ -254,6 +256,12 @@ export const en = {
     voidLoanMovement: "Loan movements cannot be voided. Correct them through the loan workflow.",
     voidAlready: "This transaction is already voided.",
     voidNegative: "This transaction cannot be voided because stock would become negative.",
+    countOpen: "Another stock count is still open. Finish or cancel it first.",
+    countClosed: "This stock count is already closed.",
+    countEmpty: "No active items match this scope.",
+    countNothing: "Count at least one item before approving.",
+    countBlocked: (negative: string, inactive: string) =>
+      ["Nothing was changed.", negative && `Stock would drop below zero: ${negative}.`, inactive && `No longer active: ${inactive}.`, "Count them again or clear them, then approve."].filter(Boolean).join(" "),
   },
 
   auth: {
@@ -638,6 +646,16 @@ export const en = {
     voidConfirm: "Void transaction",
     voided: "Transaction voided.",
     notFoundBack: "Back to transactions",
+  },
+
+  stockCount: {
+    reason: (number: string) => `Stock count ${number}`,
+    colCode: "Code",
+    colItem: "Item",
+    colUnit: "Unit",
+    colSystem: "System at count",
+    colCounted: "Counted",
+    colDifference: "Difference",
   },
 
   loans: {

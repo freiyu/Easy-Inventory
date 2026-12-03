@@ -39,6 +39,8 @@ model User {
   issuedLoans       Loan[]             @relation("loanIssuer")
   receivedLoans     Loan[]             @relation("loanReceiver")
   loanReturns       LoanReturn[]       @relation("loanReturnReceiver")
+  startedCounts     StockCount[]       @relation("countStarter")
+  closedCounts      StockCount[]       @relation("countCloser")
   purchaseRequests  PurchaseRequest[]  @relation("requester")
   approvedPurchases PurchaseRequest[]  @relation("purchaseApprover")
   receivedPurchases PurchaseRequest[]  @relation("purchaseReceiver")
@@ -143,6 +145,7 @@ model Item {
   ledger        StockTransactionItem[]
   loanLines     LoanItem[]
   purchaseLines PurchaseRequestItem[]
+  countLines    StockCountItem[]
 
   @@index([name])
   @@index([categoryId])
@@ -177,6 +180,7 @@ model StockTransaction {
   loan            Loan?                  @relation(fields: [loanId], references: [id], onDelete: Restrict)
   lines           StockTransactionItem[]
   purchaseRequest PurchaseRequest?
+  stockCount      StockCount?
 
   @@index([date])
   @@index([type, status])
@@ -258,14 +262,14 @@ model LoanItem {
 
 /// One recorded return of a loan; a loan can have several (BR-10, v1.3).
 model LoanReturn {
-  id           Int      @id @default(autoincrement())
-  loanId       Int      @map("loan_id")
-  returnDate   DateTime @map("return_date") @db.Date
-  receivedById Int?     @map("received_by")
-  notes        String   @db.Text
+  id              Int      @id @default(autoincrement())
+  loanId          Int      @map("loan_id")
+  returnDate      DateTime @map("return_date") @db.Date
+  receivedById    Int?     @map("received_by")
+  notes           String   @db.Text
   /// Unique per loan, so a repeated request records one return (BR-19).
-  clientRequestId String? @map("client_request_id") @db.VarChar(64)
-  createdAt    DateTime @default(now()) @map("created_at")
+  clientRequestId String?  @map("client_request_id") @db.VarChar(64)
+  createdAt       DateTime @default(now()) @map("created_at")
 
   loan       Loan             @relation(fields: [loanId], references: [id], onDelete: Cascade)
   receivedBy User?            @relation("loanReturnReceiver", fields: [receivedById], references: [id])
@@ -291,6 +295,49 @@ model LoanReturnItem {
   @@index([returnId])
   @@index([loanItemId])
   @@map("loan_return_items")
+}
+
+/// One stock count session (v1.3). `openGuard` is true only while Open, so the database allows a single open one.
+model StockCount {
+  id            Int       @id @default(autoincrement())
+  number        String    @unique @map("count_number") @db.VarChar(30)
+  status        String    @db.VarChar(20)
+  openGuard     Boolean?  @unique @map("open_guard")
+  scope         String    @db.VarChar(20)
+  scopeLabel    String    @map("scope_label") @db.VarChar(200)
+  createdById   Int       @map("created_by")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  closedById    Int?      @map("closed_by")
+  closedAt      DateTime? @map("closed_at")
+  /// The ADJUSTMENT posted at approval; empty when everything matched.
+  transactionId Int?      @unique @map("transaction_id")
+
+  createdBy   User              @relation("countStarter", fields: [createdById], references: [id])
+  closedBy    User?             @relation("countCloser", fields: [closedById], references: [id])
+  transaction StockTransaction? @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+  lines       StockCountItem[]
+
+  @@index([createdById])
+  @@index([closedById])
+  @@map("stock_counts")
+}
+
+/// One item of a session. `systemStock` is the stock at the moment `counted` was saved.
+model StockCountItem {
+  id          Int       @id @default(autoincrement())
+  countId     Int       @map("count_id")
+  itemId      Int       @map("item_id")
+  systemStock Int?      @map("system_stock")
+  counted     Int?
+  countedAt   DateTime? @map("counted_at")
+
+  count StockCount @relation(fields: [countId], references: [id], onDelete: Cascade)
+  /// Cascade only ever removes uncounted lines: a counted item cannot be deleted (BR-14).
+  item  Item       @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@unique([countId, itemId])
+  @@index([itemId])
+  @@map("stock_count_items")
 }
 
 model PurchaseRequest {

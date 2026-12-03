@@ -96,6 +96,13 @@ function build(t: Strings) {
     clientRequestId,
   });
   const reasonSchema = z.object({ reason: text(f.reason, 2000) });
+  const countSchema = z.object({
+    scope: z.enum(["all", "category", "subcategory", "location"]),
+    categoryId: id(v.selectCategory).optional(),
+    subcategoryId: id(v.selectSubcategory).optional(),
+    location: optText(f.location, 100),
+  });
+  const countedSchema = z.object({ counted: whole(f.counted, 0).nullable() });
 
   const loanSchema = z
     .object({
@@ -139,7 +146,7 @@ function build(t: Strings) {
 
   return {
     loginSchema, firstAdminSchema, changePasswordSchema, categorySchema, supplierSchema, itemSchema, userSchema, incomingSchema,
-    outgoingSchema, adjustmentSchema, reasonSchema, loanSchema, returnSchema, purchaseSchema, receiveSchema, csvSchema,
+    outgoingSchema, adjustmentSchema, reasonSchema, loanSchema, returnSchema, countSchema, countedSchema, purchaseSchema, receiveSchema, csvSchema,
   };
 }
 
@@ -149,7 +156,7 @@ export const s = new Proxy(sets.en, { get: (_, key) => sets[currentLang()][key a
 // English-only named exports for unit tests; services and routes use `s` so messages follow the request.
 export const {
   loginSchema, firstAdminSchema, changePasswordSchema, categorySchema, supplierSchema, itemSchema, userSchema, incomingSchema,
-  outgoingSchema, adjustmentSchema, reasonSchema, loanSchema, returnSchema, purchaseSchema, receiveSchema, csvSchema,
+  outgoingSchema, adjustmentSchema, reasonSchema, loanSchema, returnSchema, countSchema, countedSchema, purchaseSchema, receiveSchema, csvSchema,
 } = sets.en;
 
 export const isUnit = (u: string) => UNITS.includes(u);
@@ -157,4 +164,5 @@ export const isUnit = (u: string) => UNITS.includes(u);
 export type ItemInput = z.output<typeof itemSchema>;
 export type LoanInput = z.output<typeof loanSchema>;
 export type ReturnInput = z.output<typeof returnSchema>;
+export type CountInput = z.output<typeof countSchema>;
 export type PurchaseInput = z.output<typeof purchaseSchema>;
