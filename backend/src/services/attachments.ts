@@ -1,7 +1,7 @@
 // Attachments (requirement 6.3): up to 3 photos or PDF receipts on a purchase request or an incoming stock, Admin only.
 // Same rules as item photos: the server makes the file name, the type comes from the file's own bytes.
 import { randomBytes } from "node:crypto";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { env } from "../env";
 import { fail, notFound } from "../http";
@@ -48,9 +48,9 @@ export async function addAttachment(actor: SessionUser, parent: AttachmentParent
 
   const fileName = `${randomBytes(16).toString("hex")}.${type}`;
   await mkdir(attachmentDir(), { recursive: true });
-  await writeFile(path.join(attachmentDir(), fileName), bytes, { flag: "wx" });
   try {
-    // The file is written outside the transaction (it can be retried); a refusal removes it again.
+    await writeFile(path.join(attachmentDir(), fileName), bytes, { flag: "wx" });
+    // The file is written outside the transaction (it can be retried); any failure removes it again.
     return await write(actor, async (c) => {
       const p = await lockedParent(c, parent, parentId);
       if ((await c.tx.attachment.count({ where: p.where })) >= MAX_PER_RECORD) throw fail("BUSINESS_RULE_VIOLATION", t.errors.attachmentLimit);
@@ -68,7 +68,7 @@ export async function removeAttachment(actor: SessionUser, id: number) {
   const fileName = await write(actor, async (c) => {
     const a = await c.tx.attachment.findUnique({ where: { id }, include: { purchaseRequest: { select: { number: true } }, transaction: { select: { number: true } } } });
     if (!a) throw notFound();
-    await c.tx.attachment.delete({ where: { id } });
+    if ((await c.tx.attachment.deleteMany({ where: { id } })).count === 0) throw notFound(); // removed by another Admin just now
     await log(c, "Attachment removed", a.purchaseRequest ? "Purchases" : "Stock", (a.purchaseRequest ?? a.transaction)!.number);
     return a.fileName;
   });
@@ -82,6 +82,7 @@ export async function attachmentFile(c: Ctx, id: number) {
   const a = await c.tx.attachment.findUnique({ where: { id } });
   const file = a && attachmentPath(a.fileName);
   if (!file) throw notFound();
+  await access(file).catch(() => { throw notFound(); });
   const { type } = attachmentDto(a);
   return { file, mime: MIME[type], downloadName: `lampiran-${id}.${type}` };
 }

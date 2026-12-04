@@ -101,7 +101,10 @@ const PHOTOS: Store = { mark: "-- EZI-PHOTO ", dir: photoDir, file: photoFile, v
 export async function* storedLines(store: Store): AsyncGenerator<string> {
   for (const name of await readdir(store.dir()).catch(() => [] as string[])) {
     const file = store.file(name);
-    if (file) yield `${store.mark}${name} ${(await readFile(file)).toString("base64")}\n`;
+    if (!file) continue;
+    // Removed between the folder listing and this read: leave it out instead of failing the whole backup.
+    const bytes = await readFile(file).catch((err) => { if (err.code === "ENOENT") return null; throw err; });
+    if (bytes) yield `${store.mark}${name} ${bytes.toString("base64")}\n`;
   }
 }
 

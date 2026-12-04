@@ -249,7 +249,7 @@ export const id: Strings = {
     attachmentEmpty: "Pilih sebuah file.",
     attachmentType: "File harus berupa gambar JPEG, PNG atau WebP, atau PDF.",
     attachmentTooBig: "File terlalu besar. Batasnya 5 MB.",
-    attachmentLimit: "Satu catatan maksimal 3 lampiran. Hapus salah satu dulu.",
+    attachmentLimit: "Maksimal 3 lampiran. Hapus salah satu dulu.",
     attachmentOnlyIncoming: "Hanya barang masuk yang bisa diberi lampiran.",
     lastAdmin: "Admin aktif terakhir tidak bisa dinonaktifkan atau diturunkan perannya.",
     selfApprove: "Anda tidak bisa menyetujui atau menolak peminjaman Anda sendiri.",
@@ -993,7 +993,7 @@ export const id: Strings = {
 
   attachments: {
     title: "Lampiran",
-    hint: "Nota atau foto: JPEG, PNG, WebP atau PDF, maksimal 5 MB per file, 3 per catatan.",
+    hint: "Nota atau foto: JPEG, PNG, WebP atau PDF, maksimal 3 file, masing-masing 5 MB. Foto yang lebih besar otomatis diperkecil.",
     add: "Tambah file",
     uploading: "Mengunggah...",
     item: "Lampiran",
@@ -1004,7 +1004,7 @@ export const id: Strings = {
     added: "Lampiran ditambahkan.",
     removed: "Lampiran dihapus.",
     empty: "Belum ada lampiran.",
-    full: "Catatan ini sudah punya 3 lampiran. Hapus satu untuk menambah lagi.",
+    full: "Sudah ada 3 lampiran. Hapus satu untuk menambah lagi.",
   },
   trends: {
     title: "Tren",

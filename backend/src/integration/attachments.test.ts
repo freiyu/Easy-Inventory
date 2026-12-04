@@ -98,6 +98,16 @@ test("a path in place of an id finds nothing", async () => {
   for (const id of ["..%2F..%2F.env", "%2Fetc%2Fpasswd", "0", "999999"]) expect((await download(admin, id)).status).toBe(404);
 });
 
+test("two removals at once give one success and one not found, and a lost file is not found", async () => {
+  const [a, b] = await listOf(incoming);
+  const results = await Promise.all([admin.del(`/attachments/${a.id}`), admin.del(`/attachments/${a.id}`)]);
+  expect(results.map((r) => r.status).sort()).toEqual([200, 404]);
+
+  const row = await prisma.attachment.findUniqueOrThrow({ where: { id: b.id } });
+  await rm(`${attachmentDir()}/${row.fileName}`);
+  expect((await download(admin, b.id)).status).toBe(404);
+});
+
 test("removing deletes the file and both actions are in the activity log", async () => {
   const [a] = await listOf(purchase);
   const before = await files();

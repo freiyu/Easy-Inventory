@@ -992,7 +992,7 @@ export const en = {
 
   attachments: {
     title: "Attachments",
-    hint: "Receipts or photos: JPEG, PNG, WebP or PDF, up to 5 MB each, 3 per record.",
+    hint: "Receipts or photos: JPEG, PNG, WebP or PDF, 3 per record, up to 5 MB each. Larger photos are made smaller automatically.",
     add: "Add file",
     uploading: "Uploading...",
     item: "Attachment",
