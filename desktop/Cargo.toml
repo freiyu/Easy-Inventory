@@ -11,6 +11,14 @@ edition = "2024"
 license = "UNLICENSED"
 publish = false
 
+# The build cache once reached 22 GB: debug info was most of it. Panics still show file and line.
+[profile.dev]
+debug = "line-tables-only"
+incremental = false
+
+[profile.dev.package."*"]
+debug = false
+
 [profile.release]
 lto = "thin"
 codegen-units = 1
