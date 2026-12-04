@@ -139,6 +139,8 @@ model Item {
   photoPath         String?  @map("photo_path") @db.VarChar(64)
   /// v1.3 (6.4): tracked per unit; then currentStock equals the number of Available assets.
   serialized        Boolean  @default(false)
+  /// Last ledger line id when it was marked: any newer line means the mark stays (rule 8), also after a void.
+  serializedAfter   Int?     @map("serialized_after")
   createdAt         DateTime @default(now()) @map("created_at")
   updatedAt         DateTime @updatedAt @map("updated_at")
 

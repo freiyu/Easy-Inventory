@@ -40,7 +40,8 @@ export function serializeItem(actor: SessionUser, itemId: number, serials: strin
       throw fail("BUSINESS_RULE_VIOLATION", e.assetLoansOpen);
     }
     const ops = newUnits(item.currentStock, serials, "serials", {});
-    await c.tx.item.update({ where: { id: itemId }, data: { serialized: true } });
+    const last = await c.tx.stockTransactionItem.aggregate({ where: { itemId }, _max: { id: true } });
+    await c.tx.item.update({ where: { id: itemId }, data: { serialized: true, serializedAfter: last._max.id ?? 0 } });
     await moveAssets(c, itemId, ops, {});
     // Numbers typed on stock-count lists no longer apply.
     await c.tx.stockCountItem.updateMany({ where: { itemId }, data: { counted: null, systemStock: null, countedAt: null } });
@@ -54,9 +55,11 @@ export function unserializeItem(actor: SessionUser, itemId: number) {
   return write(actor, async (c) => {
     const item = (await lockItems(c.tx, [itemId])).get(itemId)!;
     if (!item.serialized) throw fail("BUSINESS_RULE_VIOLATION", e.notSerialized(item.name));
-    if ((await listAssets(c, itemId)).some((a) => a.moved)) throw fail("BUSINESS_RULE_VIOLATION", e.assetHistory);
+    // The ledger is checked too: voiding a receipt deletes its units and their moves.
+    const ledger = await c.tx.stockTransactionItem.findFirst({ where: { itemId, id: { gt: item.serializedAfter ?? 0 } }, select: { id: true } });
+    if (ledger || (await listAssets(c, itemId)).some((a) => a.moved)) throw fail("BUSINESS_RULE_VIOLATION", e.assetHistory);
     await c.tx.asset.deleteMany({ where: { itemId } });
-    await c.tx.item.update({ where: { id: itemId }, data: { serialized: false } });
+    await c.tx.item.update({ where: { id: itemId }, data: { serialized: false, serializedAfter: null } });
     await log(c, "Item serial tracking removed", "Items", item.code);
     return null;
   });

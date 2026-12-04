@@ -1,5 +1,6 @@
 -- AlterTable
-ALTER TABLE `items` ADD COLUMN `serialized` BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE `items` ADD COLUMN `serialized` BOOLEAN NOT NULL DEFAULT false,
+    ADD COLUMN `serialized_after` INTEGER NULL;
 
 -- CreateTable
 CREATE TABLE `assets` (

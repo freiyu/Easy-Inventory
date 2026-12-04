@@ -232,3 +232,36 @@ test("an old list shows a newly marked item and skips it on Save; a movement fro
   expect(r.body.error.message).toContain("after this transaction");
   expect((await admin.del(`/items/${paper}/serialize`)).body.error.code).toBe("BUSINESS_RULE_VIOLATION"); // never marked
 });
+
+test("a lost unit stays out of stock, borrowed units block marking, a received new item is ordinary, and a voided receipt keeps the mark", async () => {
+  const add = async (name: string, openingStock: number) =>
+    (await admin.ok("POST", "/items", { name, categoryId: data.categoryId, subcategoryId: data.subcategoryId, unit: "pcs", openingStock, minimumStock: 0, lastPurchasePrice: 0, supplierId: null })).id as number;
+  const radio = await add("Radio", 1);
+  const loan = await staff.ok("POST", "/loans", { ...request(1), lines: [{ itemId: radio, quantity: 1 }] });
+  await admin.ok("POST", `/loans/${loan.id}/approve`);
+  await admin.ok("POST", `/loans/${loan.id}/issue`);
+  expect(await code(admin.post(`/items/${radio}/serialize`, { serials: [] }))).toBe("BUSINESS_RULE_VIOLATION"); // borrowed
+
+  const camera = await add("Kamera", 0);
+  await admin.ok("POST", `/items/${camera}/serialize`, { serials: [] });
+  const tx = await admin.ok("POST", "/stock/in", incoming([{ itemId: camera, quantity: 1, unitPrice: 1, serials: ["CAM-1"] }]));
+  await admin.ok("POST", `/stock/transactions/${tx.id}/void`, { reason: "salah" });
+  expect(await units(camera)).toEqual([]);
+  expect(await code(admin.del(`/items/${camera}/serialize`))).toBe("BUSINESS_RULE_VIOLATION"); // stock has moved (rule 8)
+
+  await admin.ok("POST", "/stock/in", incoming([{ itemId: camera, quantity: 1, unitPrice: 1, serials: ["CAM-1"] }]));
+  const out = await staff.ok("POST", "/loans", { ...request(1), lines: [{ itemId: camera, quantity: 1 }] });
+  await admin.ok("POST", `/loans/${out.id}/approve`);
+  const [unitOut] = await units(camera);
+  const lineId = (await admin.ok("GET", `/loans/${out.id}`)).lines[0].id;
+  await admin.ok("POST", `/loans/${out.id}/issue`, { assets: [{ lineId, assetIds: [unitOut.id] }] });
+  await admin.ok("POST", `/loans/${out.id}/return`, { returnDate: TODAY, notes: "", lines: [{ lineId, assets: [{ assetId: unitOut.id, condition: "lost" }] }] });
+  expect((await units(camera))[0].status).toBe("Lost");
+  expect(await stock(camera)).toBe(0);
+
+  const pr = await staff.ok("POST", "/purchase-requests", { requesterId: staffId, lines: [{ itemId: null, quantity: 2, newItem: { name: "Tripod", categoryId: data.categoryId, subcategoryId: data.subcategoryId, unit: "pcs" } }], reason: "x", neededBy: TODAY, notes: "", submit: true });
+  await admin.ok("POST", `/purchase-requests/${pr.id}/approve`);
+  await admin.ok("POST", `/purchase-requests/${pr.id}/receive`, { date: TODAY, supplierId: data.supplierId, notes: "", lines: [{ unitPrice: 1, minimumStock: 0 }] });
+  expect((await admin.ok("GET", "/items?search=Tripod"))[0].serialized).toBe(false);
+  expect(await ledgerMismatches()).toEqual([]);
+});
