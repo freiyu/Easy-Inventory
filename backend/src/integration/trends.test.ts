@@ -23,6 +23,7 @@ beforeAll(async () => {
   await out(TODAY, [[paper, 4], [ink, 30]]);
   await out(TODAY, [[paper, 5]]);
   await out(ago(200), [[paper, 20]]); // in the 12 months, outside the 90 days
+  await out(ago(-40), [[ink, 1]]); // dated in the future (stock out allows it): not part of any trend yet
   const mistake = await out(TODAY, [[paper, 7], [idle, 1]]);
   await admin.ok("POST", `/stock/transactions/${mistake.id}/void`, { reason: "salah" });
   const loan = await staff.ok("POST", "/loans", { borrowerId: staffId, lines: [{ itemId: idle, quantity: 2 }], loanDate: TODAY, expectedReturnDate: TODAY, purpose: "x", notes: "", submit: true });

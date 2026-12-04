@@ -29,6 +29,7 @@ test("an Admin turns low stock into drafts with an edited quantity, for a Staff 
   await choose(admin, "Requested for", new RegExp(STAFF.name));
   await admin.getByRole("button", { name: "Create drafts" }).click();
   await expect(admin).toHaveURL(/\/purchases\?status=Draft/);
+  await expect(admin.getByRole("button", { name: "Draft", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(admin.getByText(`${NAME} x12`).first()).toBeVisible();
 
   await admin.goto("/purchases/reorder");

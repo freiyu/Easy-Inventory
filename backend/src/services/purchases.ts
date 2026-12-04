@@ -177,12 +177,16 @@ export function updatePurchaseDraft(actor: SessionUser, id: number, input: Purch
   return write(actor, async (c) => {
     const p = await load(c, id, "edit");
     await checkRequest(c, input);
+    // The suggested supplier (6.1) stands only while every line is still one of its items.
+    const ids = input.lines.flatMap((l) => (l.itemId === null ? [] : [l.itemId]));
+    const keeps = p.supplierId !== null && ids.length === input.lines.length
+      && (await c.tx.item.count({ where: { id: { in: ids }, supplierId: p.supplierId } })) === ids.length;
     await c.tx.purchaseRequestItem.deleteMany({ where: { purchaseRequestId: id } });
     await c.tx.purchaseRequest.update({
       where: { id },
       data: {
         requesterId: input.requesterId, neededBy: toDate(input.neededBy), reason: input.reason, notes: input.notes,
-        status: input.submit ? "Pending Approval" : "Draft", lines: { create: lineData(input.lines) },
+        status: input.submit ? "Pending Approval" : "Draft", supplierId: keeps ? p.supplierId : null, lines: { create: lineData(input.lines) },
       },
     });
     await log(c, input.submit ? "Purchase request submitted" : "Purchase request draft saved", "Purchases", p.number);

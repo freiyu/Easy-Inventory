@@ -74,6 +74,8 @@ export default function PurchasesPage() {
           chips={[
             { value: ALL, label: t.purchases.tabAll, count: counts[ALL] },
             ...TABS.map((s) => ({ value: s, label: t.status.purchase[s], count: counts[s] })),
+            // Drafts have no chip of their own; show one while the list is filtered to them (after reorder drafts).
+            ...(lp.filters.status === "Draft" ? [{ value: "Draft", label: t.status.purchase.Draft }] : []),
           ]}
         />
       )}

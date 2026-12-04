@@ -74,6 +74,13 @@ test("one draft per supplier, once, with the supplier hidden from Staff", async 
   expect((await admin.ok("GET", "/purchase-requests/reorder"))).toEqual([]);
 });
 
+test("editing a draft drops the suggested supplier once the items no longer match it", async () => {
+  const [p] = (await admin.ok("GET", "/purchase-requests?status=Draft&sort=number:asc")).filter((r: { supplierId: number | null }) => r.supplierId === second);
+  const edit = (itemId: number) => staff.ok("PUT", `/purchase-requests/${p.id}`, { requesterId: staffId, lines: [{ itemId, quantity: 2 }], reason: "x", neededBy: TODAY, notes: "", submit: false });
+  expect((await edit(id.Out), (await admin.ok("GET", `/purchase-requests/${p.id}`)).supplierId)).toBe(second);
+  expect((await edit(id.Safe), (await admin.ok("GET", `/purchase-requests/${p.id}`)).supplierId)).toBeNull();
+});
+
 test("an Admin still cannot approve a draft made in their own name (BR-29)", async () => {
   await admin.ok("POST", "/items", { name: "Mine", categoryId: base.categoryId, subcategoryId: base.subcategoryId, unit: "pcs", openingStock: 0, minimumStock: 1, lastPurchasePrice: 0, supplierId: null });
   const [line] = (await admin.ok("GET", "/purchase-requests/reorder"))[0].lines;

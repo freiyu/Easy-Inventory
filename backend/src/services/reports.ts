@@ -32,7 +32,7 @@ export async function trends(c: Ctx, q: Query) {
   const [year, month] = c.today.split("-").map(Number);
   const first = new Date(Date.UTC(year, month - 12, 1)); // eleven months before this one
   const months = monthsBetween(monthKey(ymd(first)), monthKey(c.today));
-  const out = { transaction: { type: "OUT", status: "Posted", date: { gte: first } } };
+  const out = { transaction: { type: "OUT", status: "Posted", date: { gte: first, lte: toDate(c.today) } } };
   const itemId = filterId(q, "itemId");
   const [lines, one] = await Promise.all([
     c.tx.stockTransactionItem.findMany({

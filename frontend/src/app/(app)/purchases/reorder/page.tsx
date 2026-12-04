@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -35,12 +35,20 @@ export default function ReorderPage() {
   );
 }
 
-function ReorderForm({ groups, userId }: { groups: ReorderGroup[]; userId: number }) {
+/** One draft holds at most 200 lines; the rest show up again after these drafts exist. */
+const MAX_LINES = 200;
+
+function ReorderForm({ groups: all, userId }: { groups: ReorderGroup[]; userId: number }) {
   const router = useRouter();
   const users = useGet<{ id: number; name: string; role: string }[]>("/users", { status: "Active", pageSize: 500, sort: "name:asc" });
   const requestId = useRequestId();
   // The order of `lines` is the order sent, so server messages ("lines.3.quantity") point at the right input.
+  const everything = all.flatMap((g) => g.lines);
+  const shown = new Set(everything.slice(0, MAX_LINES));
+  const groups = all.map((g) => ({ ...g, lines: g.lines.filter((l) => shown.has(l)) })).filter((g) => g.lines.length);
+  const capped = everything.length > MAX_LINES;
   const lines = groups.flatMap((g) => g.lines);
+  const form = useRef<HTMLFormElement>(null);
   const [quantities, setQuantities] = useState<Record<number, string>>(() => Object.fromEntries(lines.map((l) => [l.itemId, String(l.quantity)])));
   const [requesterId, setRequesterId] = useState(String(userId));
   const [neededBy, setNeededBy] = useState(daysFromToday(7));
@@ -51,7 +59,8 @@ function ReorderForm({ groups, userId }: { groups: ReorderGroup[]; userId: numbe
   const save = async () => {
     const v = validate(reorderSchema, { requesterId, neededBy, reason, lines: lines.map((l) => ({ itemId: l.itemId, quantity: quantities[l.itemId] ?? String(l.quantity) })) });
     setErrors(v.ok ? {} : v.errors);
-    if (!v.ok) return;
+    // A wrong quantity can be far above the button: take the keyboard there.
+    if (!v.ok) return void setTimeout(() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
     setPending(true);
     const r = await api.purchases.reorder(v.data, requestId.id);
     setPending(false);
@@ -62,7 +71,8 @@ function ReorderForm({ groups, userId }: { groups: ReorderGroup[]; userId: numbe
   };
 
   return (
-    <form onSubmit={(e) => { e.preventDefault(); void save(); }} noValidate className="flex flex-col gap-(--panel-gap)">
+    <form ref={form} onSubmit={(e) => { e.preventDefault(); void save(); }} noValidate className="flex flex-col gap-(--panel-gap)">
+      {capped && <InlineAlert tone="warning" role="note">{t.purchases.reorderCapped}</InlineAlert>}
       {groups.map((g) => (
         <Card key={g.supplierId ?? 0} size="sm" className="gap-0 overflow-hidden p-0">
           <h2 className="px-5 py-4 sm:px-7 text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{g.supplierId === null ? t.purchases.reorderNone : g.supplierName}</h2>
@@ -76,10 +86,17 @@ function ReorderForm({ groups, userId }: { groups: ReorderGroup[]; userId: numbe
                     <p className="tabular text-(length:--text-table) text-muted-foreground">
                       {t.purchases.colStockNow}: {formatNumber(l.currentStock)} {l.unit} · {t.purchases.colMinimum}: {formatNumber(l.minimumStock)}
                     </p>
-                    {error && <p role="alert" className="text-(length:--text-table) text-destructive">{error}</p>}
+                    {error && <p id={`qty-${l.itemId}-error`} role="alert" className="ezi-field-error text-(length:--text-meta) font-(weight:--weight-strong) text-danger-icon">{error}</p>}
                   </div>
-                  <Input className="tabular w-24 shrink-0 text-right" inputMode="numeric" aria-label={t.purchases.reorderQuantityOf(l.itemName)} aria-invalid={!!error}
-                    value={quantities[l.itemId] ?? String(l.quantity)} onChange={(e) => setQuantities({ ...quantities, [l.itemId]: e.target.value })} />
+                  <label className="flex shrink-0 flex-col items-end gap-1 text-(length:--text-table) text-muted-foreground">
+                    {t.fields.quantity}
+                    <span className="flex items-center gap-2">
+                      <Input className="tabular w-24 text-right" inputMode="numeric" aria-label={t.purchases.reorderQuantityOf(l.itemName)}
+                        aria-invalid={!!error} aria-describedby={error ? `qty-${l.itemId}-error` : undefined}
+                        value={quantities[l.itemId] ?? String(l.quantity)} onChange={(e) => setQuantities({ ...quantities, [l.itemId]: e.target.value })} />
+                      {l.unit}
+                    </span>
+                  </label>
                 </li>
               );
             })}
