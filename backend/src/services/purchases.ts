@@ -20,7 +20,7 @@ const prInclude = {
   lines: {
     orderBy: { id: "asc" },
     include: {
-      item: { select: { name: true, unit: true, currentStock: true, minimumStock: true, lastPurchasePrice: true, supplierId: true } },
+      item: { select: { name: true, unit: true, currentStock: true, minimumStock: true, lastPurchasePrice: true, supplierId: true, serialized: true } },
       newItemCategory: name,
       newItemSubcategory: name,
     },
@@ -40,7 +40,7 @@ function purchaseDto(c: Ctx, p: PrRow) {
     };
     // Staff never get stock numbers, prices or suppliers (BR-16, PRD 6.6).
     if (!admin || !l.item) return base;
-    return { ...base, currentStock: l.item.currentStock, minimumStock: l.item.minimumStock, lastPurchasePrice: num(l.item.lastPurchasePrice) ?? 0, preferredSupplierId: l.item.supplierId };
+    return { ...base, currentStock: l.item.currentStock, minimumStock: l.item.minimumStock, lastPurchasePrice: num(l.item.lastPurchasePrice) ?? 0, preferredSupplierId: l.item.supplierId, serialized: l.item.serialized };
   });
   const status = p.status as PurchaseStatus;
   const dto = {

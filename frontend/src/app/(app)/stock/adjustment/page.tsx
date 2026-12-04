@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -79,10 +80,15 @@ export default function AdjustmentPage() {
               {(p) => <Textarea {...p} rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />}
             </Field>
           </div>
+          {item?.serialized && (
+            <div className="px-(--card-spacing)">
+              <InlineAlert tone="info">{t.assets.noAdjust} <Link className="underline" href={`/items/view?id=${item.id}`}>{t.assets.openItem}</Link></InlineAlert>
+            </div>
+          )}
           {errors._form && <div className="px-(--card-spacing)"><InlineAlert>{errors._form}</InlineAlert></div>}
           <div className="flex justify-end gap-2 border-t px-(--card-spacing) pt-6">
             <Button type="button" variant="outline" disabled={pending} onClick={() => router.back()}>{t.common.cancel}</Button>
-            <Button type="submit" disabled={pending}>{pending ? t.common.saving : t.stock.saveAdj}</Button>
+            <Button type="submit" disabled={pending || item?.serialized}>{pending ? t.common.saving : t.stock.saveAdj}</Button>
           </div>
         </Card>
       </form>

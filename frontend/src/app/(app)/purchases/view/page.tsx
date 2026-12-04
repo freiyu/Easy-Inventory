@@ -14,6 +14,7 @@ import { Field } from "@/components/shared/form-field";
 import { InlineAlert } from "@/components/shared/inline-alert";
 import { ProgressCard } from "@/components/shared/progress-card";
 import { PageHeader } from "@/components/shared/page-header";
+import { SerialsField } from "@/components/shared/unit-fields";
 import { SelectField } from "@/components/shared/select-field";
 import { LoadGate, RecordNotFound, TableSkeleton } from "@/components/shared/states";
 import { PurchaseBadge } from "@/components/shared/status-badge";
@@ -207,6 +208,8 @@ function ReceiveDialog({ request, onClose }: { request: PurchaseDto; onClose: ()
   // One entry per request line, in the same order. New items start without a price.
   const [prices, setPrices] = useState<string[]>(() => request.lines.map((l) => (l.newItem ? "" : String(l.lastPurchasePrice ?? 0))));
   const [minimums, setMinimums] = useState<string[]>(() => request.lines.map(() => ""));
+  const [serials, setSerials] = useState<string[]>(() => request.lines.map(() => ""));
+  const [warranties, setWarranties] = useState<string[]>(() => request.lines.map(() => ""));
   const [notes, setNotes] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
   const [pending, setPending] = useState(false);
@@ -217,7 +220,7 @@ function ReceiveDialog({ request, onClose }: { request: PurchaseDto; onClose: ()
   const submit = async () => {
     const v = validate(receiveSchema, {
       date, supplierId, notes,
-      lines: request.lines.map((l, i) => ({ isNew: !!l.newItem, unitPrice: prices[i], minimumStock: minimums[i] })),
+      lines: request.lines.map((l, i) => ({ isNew: !!l.newItem, unitPrice: prices[i], minimumStock: minimums[i], serials: serials[i], warrantyEnd: warranties[i] })),
     });
     setErrors(v.ok ? {} : v.errors);
     if (!v.ok) return;
@@ -264,6 +267,14 @@ function ReceiveDialog({ request, onClose }: { request: PurchaseDto; onClose: ()
             <Field label={t.fields.unitPrice} required error={errors[`lines.${i}.unitPrice`]} className="col-span-2 sm:col-span-1">
               {(p) => <Input {...p} inputMode="numeric" value={prices[i]} onChange={(e) => setAt(prices, setPrices, i, e.target.value)} />}
             </Field>
+            {l.serialized && (
+              <>
+                <Field label={t.fields.warrantyEnd} className="col-span-2" error={errors[`lines.${i}.warrantyEnd`]}>
+                  {(p) => <Input {...p} type="date" value={warranties[i]} onChange={(e) => setAt(warranties, setWarranties, i, e.target.value)} />}
+                </Field>
+                <SerialsField className="col-span-2 sm:col-span-3" value={serials[i]} onChange={(v) => setAt(serials, setSerials, i, v)} quantity={l.quantity} error={errors[`lines.${i}.serials`]} />
+              </>
+            )}
           </div>
         </fieldset>
       ))}

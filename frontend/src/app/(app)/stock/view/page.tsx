@@ -86,7 +86,7 @@ function TransactionDetail({ tx }: { tx: StockTxDto }) {
           <TableBody>
             {tx.lines.map((l) => (
               <TableRow key={l.itemId}>
-                <TableCell className="whitespace-normal"><ItemName line={l} /></TableCell>
+                <TableCell className="whitespace-normal"><ItemName line={l} /><Serials list={l.serials} /></TableCell>
                 <TableCell className="text-right"><Change value={l.quantityChange} type={tx.type} /></TableCell>
                 <TableCell className="tabular text-right">{formatNumber(l.balanceAfter)}</TableCell>
                 {isIn && <TableCell className="tabular text-right">{formatIDR(l.unitPrice ?? 0)}</TableCell>}
@@ -105,6 +105,7 @@ function TransactionDetail({ tx }: { tx: StockTxDto }) {
               </span>
               <span className="tabular text-(length:--text-meta) text-muted-foreground">{t.stock.colBalance}: {formatNumber(l.balanceAfter)}</span>
               {isIn && <span className="tabular text-(length:--text-meta) text-muted-foreground">{formatIDR(l.unitPrice ?? 0)} · {t.stock.colLineTotal} {formatIDR(l.total ?? 0)}</span>}
+              <Serials list={l.serials} />
             </li>
           ))}
         </ul>
@@ -128,6 +129,11 @@ function TransactionDetail({ tx }: { tx: StockTxDto }) {
       )}
     </>
   );
+}
+
+function Serials({ list }: { list?: string[] }) {
+  if (!list?.length) return null;
+  return <span className="block font-mono text-(length:--text-meta) break-all text-muted-foreground">{list.join(", ")}</span>;
 }
 
 export default function TransactionViewPage() {

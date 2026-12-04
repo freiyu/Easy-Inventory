@@ -19,6 +19,7 @@ export interface PurchaseLineDto {
   // Admin only (the server leaves these out for Staff, BR-16):
   currentStock?: number;
   minimumStock?: number;
+  serialized?: boolean;
   lastPurchasePrice?: number;
   preferredSupplierId?: number | null;
 }

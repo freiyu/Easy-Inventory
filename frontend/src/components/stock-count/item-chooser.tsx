@@ -1,6 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/shared/form-field";
 import { ItemPicker } from "@/components/shared/item-picker";
@@ -16,7 +17,7 @@ export function ItemChooser({
       <Field label={t.stockCount.addItem} required error={error} hint={chosen.length ? t.stockCount.chosen(chosen.length) : undefined}>
         {/* The key empties the search box after each pick. */}
         {(p) => <ItemPicker key={chosen.length} {...p} value="" exclude={new Set([...taken, ...chosen.map((i) => i.id)].map(String))}
-          onChange={(x) => x && onChange([...chosen, x])} />}
+          onChange={(x) => x && (x.serialized ? toast.error(t.errors.countSerialized) : onChange([...chosen, x]))} />}
       </Field>
       {chosen.length > 0 && (
         <ul className="flex max-h-52 flex-col divide-y overflow-y-auto rounded-xl border">

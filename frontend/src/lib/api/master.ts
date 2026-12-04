@@ -55,6 +55,8 @@ export interface ItemDto {
   notes?: string;
   createdAt?: string;
   updatedAt?: string;
+  /** Admin only: tracked per unit by serial number (requirement 6.4). */
+  serialized?: boolean;
   /** Detail only: units held back by approved loans, and the last 10 stock movements (Admin). */
   reserved?: number;
   movements?: Movement[];

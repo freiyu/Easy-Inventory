@@ -9,6 +9,7 @@ import { ScanButton } from "@/components/scan/scan";
 import { Field } from "@/components/shared/form-field";
 import { ItemPicker } from "@/components/shared/item-picker";
 import { SelectField } from "@/components/shared/select-field";
+import { SerialsField, UnitPicker } from "@/components/shared/unit-fields";
 import { UNITS } from "@/lib/constants";
 import { formatIDR } from "@/lib/format";
 import type { FieldErrors } from "@/lib/schemas";
@@ -31,6 +32,10 @@ export interface LineDraft {
   categoryId: string;
   subcategoryId: string;
   unit: string;
+  /** Serialized items only (requirement 6.4): typed serials and warranty (in), picked units (out). */
+  serials?: string;
+  warrantyEnd?: string;
+  assetIds?: number[];
 }
 
 let counter = 0;
@@ -157,6 +162,7 @@ export function LinesEditor({
                 <ItemPicker {...p} value={line.itemId} item={item} savedName={line.itemName} exclude={taken(line.key)}
                   onChange={(x) => update(line.key, {
                     itemId: x ? String(x.id) : "", item: x ?? undefined,
+                    ...(x && String(x.id) === line.itemId ? {} : { serials: "", assetIds: [] }),
                     ...(mode === "in" && x && !line.unitPrice ? { unitPrice: String(x.lastPurchasePrice ?? 0) } : {}),
                   })} />
               )}
@@ -179,6 +185,19 @@ export function LinesEditor({
               </>
             )}
             {remove}
+            {item?.serialized && mode === "in" && (
+              <>
+                <SerialsField className="sm:col-span-7" value={line.serials ?? ""} onChange={(v) => update(line.key, { serials: v })} quantity={parseInt0(line.quantity)} error={errors[`lines.${i}.serials`]} />
+                <Field label={t.fields.warrantyEnd} className="sm:col-span-4" error={errors[`lines.${i}.warrantyEnd`]}>
+                  {(p) => <Input {...p} type="date" value={line.warrantyEnd ?? ""} onChange={(e) => update(line.key, { warrantyEnd: e.target.value })} />}
+                </Field>
+              </>
+            )}
+            {item?.serialized && mode === "out" && (
+              <div className="sm:col-span-11">
+                <UnitPicker itemId={item.id} label={t.assets.pickFor(item.name)} quantity={parseInt0(line.quantity)} value={line.assetIds ?? []} onChange={(ids) => update(line.key, { assetIds: ids })} error={errors[`lines.${i}.assetIds`]} />
+              </div>
+            )}
           </div>
         );
       })}

@@ -13,6 +13,8 @@ export interface StockLineDto {
   balanceAfter: number;
   unitPrice: number | null;
   total: number | null;
+  /** One-record read only: serial numbers this line moved. */
+  serials?: string[];
 }
 
 /** Joined names and server-computed fields: the client only displays them. */

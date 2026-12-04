@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { QrCode } from "@/components/shared/qr-code";
+import { AssetCard } from "@/components/items/asset-card";
 import { ItemPhoto } from "@/components/items/item-photo";
 import { ConfirmDialog } from "@/components/shared/dialogs";
 import { PageHeader } from "@/components/shared/page-header";
@@ -127,6 +128,8 @@ function ItemDetail({ item, role }: { item: ItemDto; role: Role }) {
           </dl>
         </Card>
       </div>
+
+      {isAdmin && <AssetCard item={item} className="mt-(--panel-gap)" />}
 
       {isAdmin && (
         <Card size="sm" className="mt-(--panel-gap) gap-3">

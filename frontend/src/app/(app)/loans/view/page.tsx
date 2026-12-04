@@ -10,6 +10,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ConfirmDialog, FormDialog, ReasonDialog } from "@/components/shared/dialogs";
 import { Field } from "@/components/shared/form-field";
+import { SelectField } from "@/components/shared/select-field";
+import { UnitPicker } from "@/components/shared/unit-fields";
 import { InlineAlert } from "@/components/shared/inline-alert";
 import { ProgressCard } from "@/components/shared/progress-card";
 import { PageHeader } from "@/components/shared/page-header";
@@ -30,6 +32,12 @@ function Detail({ label, children }: { label: string; children: React.ReactNode 
       <dd className="text-(length:--text-body) font-(weight:--weight-bold) text-heading">{children}</dd>
     </div>
   );
+}
+
+/** The serial numbers still out on a line. */
+function Serials({ units }: { units: LoanDto["lines"][number]["units"] }) {
+  if (units.length === 0) return null;
+  return <span className="block font-mono text-(length:--text-meta) font-(weight:--weight-regular) whitespace-normal text-muted-foreground">{units.map((u) => u.serial).join(", ")}</span>;
 }
 
 type Dialog = "reject" | "issue" | "return" | "cancel" | null;
@@ -133,7 +141,7 @@ function LoanDetail({ loan, userName, isAdmin }: { loan: LoanDto; userName: stri
                 <TableBody>
                   {loan.lines.map((l) => (
                     <TableRow key={l.itemId}>
-                      <TableCell className="font-(weight:--weight-bold) text-heading">{l.itemName}</TableCell>
+                      <TableCell className="font-(weight:--weight-bold) text-heading">{l.itemName}<Serials units={l.units} /></TableCell>
                       <TableCell className="tabular text-right">{formatNumber(l.quantity)} {l.unit}</TableCell>
                       {issued && <TableCell className="tabular text-right whitespace-normal">{t.loans.returnedCounts(l.good, l.damaged, l.lost)}</TableCell>}
                       {issued && <TableCell className="tabular text-right">{formatNumber(l.outstanding)}</TableCell>}
@@ -148,7 +156,7 @@ function LoanDetail({ loan, userName, isAdmin }: { loan: LoanDto; userName: stri
               {loan.lines.map((l) => (
                 <li key={l.itemId} className="flex flex-col gap-1 px-5 py-3.5">
                   <span className="flex items-baseline justify-between gap-3">
-                    <span className="font-(weight:--weight-bold) text-heading">{l.itemName}</span>
+                    <span className="font-(weight:--weight-bold) text-heading">{l.itemName}<Serials units={l.units} /></span>
                     <span className="tabular">{formatNumber(l.quantity)} {l.unit}</span>
                   </span>
                   {issued && <span className="tabular text-(length:--text-meta) text-muted-foreground">{t.loans.colReturned}: {t.loans.returnedCounts(l.good, l.damaged, l.lost)} · {t.loans.colStillOut}: {formatNumber(l.outstanding)}</span>}
@@ -184,22 +192,7 @@ function LoanDetail({ loan, userName, isAdmin }: { loan: LoanDto; userName: stri
         />
       )}
       {dialog === "issue" && (
-        <ConfirmDialog
-          open
-          onOpenChange={(o) => !o && setDialog(null)}
-          title={t.loans.issueTitle(loan.number)}
-          description={t.loans.issueBody}
-          confirmLabel={t.loans.issueConfirm}
-          onConfirm={async () => {
-            const r = await api.loans.issue(loan.id);
-            if (r.success) toast.success(t.loans.issued);
-            return r;
-          }}
-        >
-          <ul className="rounded-xl bg-muted p-3.5 text-(length:--text-body)">
-            {loan.lines.map((l) => <li key={l.itemId}>{l.itemName} × {l.quantity}</li>)}
-          </ul>
-        </ConfirmDialog>
+        <IssueDialog loan={loan} onClose={() => setDialog(null)} />
       )}
       {dialog === "cancel" && (
         <ConfirmDialog
@@ -218,6 +211,33 @@ function LoanDetail({ loan, userName, isAdmin }: { loan: LoanDto; userName: stri
       )}
       {dialog === "return" && <ReturnDialog loan={loan} receiver={userName} onClose={() => setDialog(null)} />}
     </>
+  );
+}
+
+/** Serialized lines (requirement 6.4): the Admin picks which units leave. */
+function IssueDialog({ loan, onClose }: { loan: LoanDto; onClose: () => void }) {
+  const [picks, setPicks] = useState<Record<number, number[]>>({});
+  const serialized = loan.lines.filter((l) => l.serialized);
+  return (
+    <ConfirmDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={t.loans.issueTitle(loan.number)}
+      description={t.loans.issueBody}
+      confirmLabel={t.loans.issueConfirm}
+      onConfirm={async () => {
+        const r = await api.loans.issue(loan.id, serialized.length ? serialized.map((l) => ({ lineId: l.id, assetIds: picks[l.id] ?? [] })) : undefined);
+        if (r.success) toast.success(t.loans.issued);
+        return r;
+      }}
+    >
+      <ul className="rounded-xl bg-muted p-3.5 text-(length:--text-body)">
+        {loan.lines.map((l) => <li key={l.itemId}>{l.itemName} × {l.quantity}</li>)}
+      </ul>
+      {serialized.map((l) => (
+        <UnitPicker key={l.id} itemId={l.itemId} label={t.assets.pickFor(l.itemName)} quantity={l.quantity} value={picks[l.id] ?? []} onChange={(ids) => setPicks({ ...picks, [l.id]: ids })} />
+      ))}
+    </ConfirmDialog>
   );
 }
 
@@ -253,6 +273,10 @@ function ReturnDialog({ loan, receiver, onClose }: { loan: LoanDto; receiver: st
   const [lines, setLines] = useState(() => open.map((l) => ({ lineId: l.id, good: String(l.outstanding), damaged: "0", lost: "0" })));
   const [errors, setErrors] = useState<FieldErrors>({});
   const [pending, setPending] = useState(false);
+  /** Per unit of a serialized line: its condition, or "out" when it does not come back yet. */
+  const [conditions, setConditions] = useState<Record<number, string>>({});
+  const returning = (line: LoanDto["lines"][number]) =>
+    line.units.map((u) => ({ assetId: u.id, condition: conditions[u.id] ?? "good" })).filter((u) => u.condition !== "out");
 
   /** Counting a unit as damaged or lost takes it off Good, so a line does not exceed what is still out. */
   const setCount = (i: number, k: (typeof CONDITIONS)[number], value: string) =>
@@ -264,7 +288,15 @@ function ReturnDialog({ loan, receiver, onClose }: { loan: LoanDto; receiver: st
     }));
 
   const submit = async () => {
-    const v = validate(returnSchema, { returnDate, notes, lines });
+    const v = validate(returnSchema, {
+      returnDate, notes,
+      lines: lines.map((x, i) => {
+        if (!open[i].serialized) return x;
+        const assets = returning(open[i]);
+        const count = (k: string) => String(assets.filter((a) => a.condition === k).length);
+        return { lineId: x.lineId, good: count("good"), damaged: count("damaged"), lost: count("lost"), assets };
+      }),
+    });
     setErrors(v.ok ? {} : v.errors);
     if (!v.ok) return;
     setPending(true);
@@ -294,13 +326,25 @@ function ReturnDialog({ loan, receiver, onClose }: { loan: LoanDto; receiver: st
             <span className="font-(weight:--weight-bold) text-heading">{line.itemName}</span>
             <span className="text-(length:--text-meta) text-muted-foreground">{t.loans.stillOutLine(line.outstanding)}</span>
           </p>
-          <div className="grid grid-cols-3 items-start gap-2">
-            {CONDITIONS.map((k) => (
-              <Field key={k} label={t.fields[k]} error={errors[`lines.${i}.${k}`]}>
-                {(p) => <Input {...p} inputMode="numeric" value={lines[i][k]} onFocus={(e) => e.target.select()} onChange={(e) => setCount(i, k, e.target.value)} />}
-              </Field>
-            ))}
-          </div>
+          {line.serialized ? (
+            <div className="grid gap-2 sm:grid-cols-2">
+              {line.units.map((u) => (
+                <Field key={u.id} label={u.serial}>
+                  {(p) => <SelectField {...p} value={conditions[u.id] ?? "good"} onChange={(v) => setConditions((c) => ({ ...c, [u.id]: v }))}
+                    options={[...CONDITIONS.map((k) => ({ value: k as string, label: t.fields[k] })), { value: "out", label: t.assets.stillOut }]} />}
+                </Field>
+              ))}
+              {errors[`lines.${i}.assets`] && <p role="alert" className="ezi-field-error text-(length:--text-meta) text-danger-icon">{errors[`lines.${i}.assets`]}</p>}
+            </div>
+          ) : (
+            <div className="grid grid-cols-3 items-start gap-2">
+              {CONDITIONS.map((k) => (
+                <Field key={k} label={t.fields[k]} error={errors[`lines.${i}.${k}`]}>
+                  {(p) => <Input {...p} inputMode="numeric" value={lines[i][k]} onFocus={(e) => e.target.select()} onChange={(e) => setCount(i, k, e.target.value)} />}
+                </Field>
+              ))}
+            </div>
+          )}
         </fieldset>
       ))}
       <div className="grid gap-4 sm:grid-cols-2">

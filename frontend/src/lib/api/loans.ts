@@ -18,6 +18,9 @@ export interface LoanLineDto {
   itemName: string;
   unit: string;
   quantity: number;
+  /** Tracked by serial: the units out on this line (requirement 6.4). */
+  serialized: boolean;
+  units: { id: number; serial: string }[];
   /** Admin only: stock on hand and what can still be lent (BR-07). */
   currentStock?: number;
   availableForLoan?: number;
@@ -59,6 +62,6 @@ export const loans = {
   cancel: (id: number) => post<LoanDto>(`/loans/${id}/cancel`),
   approve: (id: number) => post<LoanDto>(`/loans/${id}/approve`),
   reject: (id: number, reason: string) => post<LoanDto>(`/loans/${id}/reject`, { reason }),
-  issue: (id: number) => post<LoanDto>(`/loans/${id}/issue`),
+  issue: (id: number, assets?: { lineId: number; assetIds: number[] }[]) => post<LoanDto>(`/loans/${id}/issue`, assets && { assets }),
   return: (id: number, v: ReturnInput, clientRequestId: string) => post<LoanDto>(`/loans/${id}/return`, { ...v, clientRequestId }),
 };

@@ -85,7 +85,14 @@ export const userSchema = z.object({
   password: z.string().optional(),
 });
 
+/** Serial numbers typed one per line (requirement 6.4); the server checks how many and that they differ. */
+export const splitSerials = (v: string) => v.split("\n").map((x) => x.trim()).filter(Boolean);
+const serialFields = {
+  serials: z.string().optional().transform((v) => (v ? splitSerials(v) : undefined)),
+  warrantyEnd: z.string().optional().transform((v) => v || undefined),
+};
 const incomingLine = z.object({
+  ...serialFields,
   itemId: idField(v.selectItem),
   quantity: wholeNumber(f.quantity, 1),
   unitPrice: wholeNumber(f.unitPrice, 0),
@@ -98,6 +105,7 @@ export const incomingSchema = z.object({
 });
 
 const outgoingLine = z.object({
+  assetIds: z.array(z.number()).optional(),
   itemId: idField(v.selectItem),
   quantity: wholeNumber(f.quantity, 1),
 });
@@ -180,12 +188,13 @@ const receiveLine = z
     isNew: z.boolean(),
     unitPrice: wholeNumber(f.unitPrice, 0),
     minimumStock: z.string().trim(),
+    ...serialFields,
   })
   .superRefine((l, ctx) => {
     if (!l.isNew) return;
     if (!/^\d+$/.test(l.minimumStock)) ctx.addIssue({ code: "custom", path: ["minimumStock"], message: l.minimumStock ? v.whole(f.minimumStock) : v.required(f.minimumStock) });
   })
-  .transform((l) => ({ unitPrice: l.unitPrice, minimumStock: l.isNew ? Number(l.minimumStock) : 0 }));
+  .transform((l) => ({ unitPrice: l.unitPrice, minimumStock: l.isNew ? Number(l.minimumStock) : 0, serials: l.serials, warrantyEnd: l.warrantyEnd }));
 export const receiveSchema = z.object({
   date: dateField(f.receivedDate),
   supplierId: idField(v.selectSupplier),
@@ -196,7 +205,9 @@ export const receiveSchema = z.object({
 export const returnSchema = z.object({
   returnDate: dateField(f.returnDate),
   notes: optText,
-  lines: z.array(z.object({ lineId: z.number(), good: wholeNumber(f.good, 0), damaged: wholeNumber(f.damaged, 0), lost: wholeNumber(f.lost, 0) })),
+  lines: z.array(z.object({ lineId: z.number(), good: wholeNumber(f.good, 0), damaged: wholeNumber(f.damaged, 0), lost: wholeNumber(f.lost, 0),
+    assets: z.array(z.object({ assetId: z.number(), condition: z.enum(["good", "damaged", "lost"]) })).optional(),
+  })),
 });
 
 export type LoginInput = z.output<typeof loginSchema>;
