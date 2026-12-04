@@ -24,6 +24,7 @@ export const post = <T>(path: string, body?: unknown) => call<T>({ method: "POST
 export const put = <T>(path: string, body?: unknown) => call<T>({ method: "PUT", path, body });
 /** Uploads a file as the raw request body (item photo). */
 export const putFile = <T>(path: string, file: Blob) => call<T>({ method: "PUT", path, file });
+export const postFile = <T>(path: string, file: Blob) => call<T>({ method: "POST", path, file });
 export const del = <T>(path: string) => call<T>({ method: "DELETE", path });
 
 /** Drops empty values so "all" filters are not sent. */

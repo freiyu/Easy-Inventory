@@ -1,4 +1,5 @@
 // Purchase requests (PRD 4.6A, 6.6: /purchase-requests).
+import type { AttachmentDto } from "./stock";
 import type { PurchaseInput, ReceiveInput, ReorderInput } from "../schemas";
 import type { PurchaseStatus } from "../types";
 import { clean, get, post, put } from "./client";
@@ -23,6 +24,8 @@ export interface PurchaseLineDto {
 }
 
 export interface PurchaseDto {
+  /** Admin only. */
+  attachments?: AttachmentDto[];
   id: number;
   number: string;
   requesterId: number;

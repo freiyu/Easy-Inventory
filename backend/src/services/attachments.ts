@@ -7,7 +7,7 @@ import { env } from "../env";
 import { fail, notFound } from "../http";
 import { t } from "../shared";
 import { iso, lockRow, log, write, type Ctx, type SessionUser } from "./core";
-import { sniffImage } from "./photos";
+import { restoreStored, sniffImage, storedLines, type Store } from "./photos";
 
 export const ATTACHMENT_MAX_BYTES = 5 * 1024 * 1024;
 const MAX_PER_RECORD = 3;
@@ -85,3 +85,8 @@ export async function attachmentFile(c: Ctx, id: number) {
   const { type } = attachmentDto(a);
   return { file, mime: MIME[type], downloadName: `lampiran-${id}.${type}` };
 }
+
+// Backup and restore: attachments travel inside the backup file the same way item photos do.
+const STORE: Store = { mark: "-- EZI-ATTACHMENT ", dir: attachmentDir, file: attachmentPath, valid: sniffAttachment };
+export const attachmentLines = () => storedLines(STORE);
+export const restoreAttachmentsFrom = (backup: string) => restoreStored(backup, STORE);

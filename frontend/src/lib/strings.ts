@@ -990,6 +990,21 @@ export const en = {
     notFoundBack: "Back to purchase requests",
   },
 
+  attachments: {
+    title: "Attachments",
+    hint: "Receipts or photos: JPEG, PNG, WebP or PDF, up to 5 MB each, 3 per record.",
+    add: "Add file",
+    uploading: "Uploading...",
+    item: "Attachment",
+    download: "Download",
+    remove: "Remove",
+    removeTitle: "Remove this attachment?",
+    removeBody: "The file is deleted. This cannot be undone.",
+    added: "Attachment added.",
+    removed: "Attachment removed.",
+    empty: "No attachments yet.",
+    full: "This record has 3 attachments. Remove one to add another.",
+  },
   trends: {
     title: "Trends",
     description: "Outgoing stock over the last 12 months. Voided transactions and loans are not counted.",

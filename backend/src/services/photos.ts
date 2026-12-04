@@ -92,32 +92,38 @@ export async function itemPhotoFile(c: Ctx, itemId: number): Promise<string> {
 }
 
 // ------------------------------------------------------------------ backup and restore
-// A backup stays ONE file (.sql.gz): after the dump, every photo is appended as a line "-- EZI-PHOTO <name> <base64>".
-// For MySQL those lines are comments, so the file still restores with any client and a plain download still has the photos.
-const MARK = "-- EZI-PHOTO ";
+// A backup stays ONE file (.sql.gz): after the dump, every stored file is appended as a comment line "<mark><name> <base64>".
+// For MySQL those lines are comments, so the file still restores with any client and a plain download still has the files.
+export type Store = { mark: string; dir: () => string; file: (name: string) => string | null; valid: (bytes: Buffer) => unknown };
+const PHOTOS: Store = { mark: "-- EZI-PHOTO ", dir: photoDir, file: photoFile, valid: sniffImage };
 
-/** The dump's trailing lines: one comment line per stored photo. shortcut: photos are read after the dump, so a photo replaced during the backup can be missing from it. */
-export async function* photoLines(): AsyncGenerator<string> {
-  yield "\n";
-  for (const name of await readdir(photoDir()).catch(() => [] as string[])) {
-    const file = photoFile(name);
-    if (file) yield `${MARK}${name} ${(await readFile(file)).toString("base64")}\n`;
+/** One comment line per stored file. shortcut: files are read after the dump, so one replaced during the backup can be missing from it. */
+export async function* storedLines(store: Store): AsyncGenerator<string> {
+  for (const name of await readdir(store.dir()).catch(() => [] as string[])) {
+    const file = store.file(name);
+    if (file) yield `${store.mark}${name} ${(await readFile(file)).toString("base64")}\n`;
   }
 }
 
-/** Writes the photos found in a backup file back into the photo folder. Existing files with other names are left alone. Returns how many were restored. */
-export async function restorePhotosFrom(backup: string): Promise<number> {
+/** Writes the store's files found in a backup back into its folder. Existing files with other names are left alone. Returns how many were restored. */
+export async function restoreStored(backup: string, store: Store): Promise<number> {
   const lines = createInterface({ input: createReadStream(backup).pipe(createGunzip()), crlfDelay: Infinity });
   let restored = 0;
   for await (const line of lines) {
-    if (!line.startsWith(MARK)) continue;
-    const [name, data] = line.slice(MARK.length).split(" ");
-    const file = name && data ? photoFile(name) : null;
+    if (!line.startsWith(store.mark)) continue;
+    const [name, data] = line.slice(store.mark.length).split(" ");
+    const file = name && data ? store.file(name) : null;
     const bytes = file ? Buffer.from(data, "base64") : null;
-    if (!file || !bytes || !sniffImage(bytes)) continue; // a name or content this service would never have made is skipped
-    await mkdir(photoDir(), { recursive: true });
+    if (!file || !bytes || !store.valid(bytes)) continue; // a name or content this service would never have made is skipped
+    await mkdir(store.dir(), { recursive: true });
     await writeFile(file, bytes);
     restored++;
   }
   return restored;
 }
+
+export async function* photoLines(): AsyncGenerator<string> {
+  yield "\n"; // the first file line must not stick to the dump's last line
+  yield* storedLines(PHOTOS);
+}
+export const restorePhotosFrom = (backup: string) => restoreStored(backup, PHOTOS);

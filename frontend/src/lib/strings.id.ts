@@ -991,6 +991,21 @@ export const id: Strings = {
     notFoundBack: "Kembali ke pengajuan beli",
   },
 
+  attachments: {
+    title: "Lampiran",
+    hint: "Nota atau foto: JPEG, PNG, WebP atau PDF, maksimal 5 MB per file, 3 per catatan.",
+    add: "Tambah file",
+    uploading: "Mengunggah...",
+    item: "Lampiran",
+    download: "Unduh",
+    remove: "Hapus",
+    removeTitle: "Hapus lampiran ini?",
+    removeBody: "File akan dihapus. Tidak bisa dibatalkan.",
+    added: "Lampiran ditambahkan.",
+    removed: "Lampiran dihapus.",
+    empty: "Belum ada lampiran.",
+    full: "Catatan ini sudah punya 3 lampiran. Hapus satu untuk menambah lagi.",
+  },
   trends: {
     title: "Tren",
     description: "Barang keluar selama 12 bulan terakhir. Transaksi batal dan peminjaman tidak dihitung.",

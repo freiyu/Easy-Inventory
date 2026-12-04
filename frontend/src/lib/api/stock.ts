@@ -16,7 +16,16 @@ export interface StockLineDto {
 }
 
 /** Joined names and server-computed fields: the client only displays them. */
+export interface AttachmentDto {
+  id: number;
+  type: "jpg" | "png" | "webp" | "pdf";
+  size: number;
+  createdAt: string;
+}
+
 export interface StockTxDto {
+  /** Only on the one-record read (GET /stock/transactions/:id). */
+  attachments?: AttachmentDto[];
   id: number;
   number: string;
   type: StockTxType;

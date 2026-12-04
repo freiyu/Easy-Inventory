@@ -7,6 +7,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { AttachmentsCard } from "@/components/shared/attachments-card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ConfirmDialog, FormDialog, ReasonDialog } from "@/components/shared/dialogs";
 import { Field } from "@/components/shared/form-field";
@@ -155,6 +156,8 @@ function PurchaseDetail({ request, userId, isAdmin }: { request: PurchaseDto; us
               ))}
             </ul>
           </Card>
+
+          {isAdmin && <AttachmentsCard parent={`/purchase-requests/${request.id}`} items={request.attachments ?? []} />}
         </div>
 
         <div className="flex flex-col gap-(--panel-gap)">

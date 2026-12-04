@@ -14,6 +14,7 @@ import { fail, logError, notFound } from "../http";
 import { paged, type Query } from "../list";
 import { BACKUP_RETENTION, t, type BackupFile } from "../shared";
 import type { SessionUser } from "./core";
+import { attachmentLines, restoreAttachmentsFrom } from "./attachments";
 import { photoLines, restorePhotosFrom } from "./photos";
 
 type Kind = BackupFile["kind"];
@@ -93,6 +94,7 @@ const dump = (target: string, optionsFile: string) =>
 async function* withPhotos(dumpOutput: Readable) {
   yield* dumpOutput;
   yield* photoLines(); // v1.2: item photos travel inside the same file
+  yield* attachmentLines(); // v1.3: and so do attachments
 }
 
 let queue: Promise<unknown> = Promise.resolve();
@@ -128,7 +130,7 @@ export function createBackup(actor: SessionUser | null, kind: Kind = "Manual"): 
 
 /**
  * Replaces the database behind `databaseUrl` with a backup file (.sql.gz): drops and re-creates the database, then
- * loads the dump with the command-line client, then puts the photos stored in the file back (v1.2). The host restore tool takes a "Before restore" backup first (PRD 2.6).
+ * loads the dump with the command-line client, then puts the photos and attachments stored in the file back. The host restore tool takes a "Before restore" backup first (PRD 2.6).
  */
 export async function restoreDump(file: string, databaseUrl: string) {
   const u = new URL(databaseUrl);
@@ -142,7 +144,8 @@ export async function restoreDump(file: string, databaseUrl: string) {
   await mkdir(backupDir(), { recursive: true, mode: 0o700 });
   await withOptions(backupDir(), c, (options) =>
     client(env.mysql, [`--defaults-extra-file=${options}`, "--default-character-set=utf8mb4"], Readable.from(sql())));
-  await restorePhotosFrom(file); // after the database: a failed restore leaves the photo folder untouched
+  await restorePhotosFrom(file); // after the database: a failed restore leaves the file folders untouched
+  await restoreAttachmentsFrom(file);
 }
 
 /** One automatic backup per day while EZI runs: checked at start and every hour. */

@@ -5,11 +5,12 @@ import path from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "../db";
+import { ATTACHMENT_MAX_BYTES, addAttachment, attachmentDir, restoreAttachmentsFrom } from "../services/attachments";
 import { backupDir, restoreDump } from "../services/backup";
 import { PHOTO_MAX_BYTES, photoDir, replaceItemPhoto, removeItemPhoto, restorePhotosFrom } from "../services/photos";
 import type { SessionUser } from "../services/core";
 import { clientFor, dropAllTables } from "./global-setup";
-import { Client, masterData, resetData, setupAccounts, startServer, type Body } from "./helpers";
+import { Client, masterData, resetData, setupAccounts, startServer, TODAY, type Body } from "./helpers";
 
 let server: Awaited<ReturnType<typeof startServer>>;
 let admin: Client;
@@ -68,6 +69,30 @@ describe("photos in the backup file", () => {
     } finally {
       await restored.$disconnect();
     }
+  });
+
+  it("attachments travel in the same file and come back, also a 5 MB PDF", async () => {
+    await rm(attachmentDir(), { recursive: true, force: true });
+    const pdf = Buffer.concat([Buffer.from("%PDF-1.7\n"), Buffer.alloc(ATTACHMENT_MAX_BYTES - 9, 0x20)]); // the biggest allowed file
+    const tx: Body = await admin.ok("POST", "/stock/in", { date: TODAY, supplierId: data.supplierId, notes: "", lines: [{ itemId: data.itemIds[0], quantity: 1, unitPrice: 1 }] });
+    await addAttachment(actor, "transaction", tx.id, pdf);
+    const [row] = await prisma.attachment.findMany();
+
+    const made: Body = await admin.ok("POST", "/backup/database");
+    const file = path.join(backupDir(), made.fileName);
+    await rm(attachmentDir(), { recursive: true, force: true });
+    const restored = await restoreInto(file);
+    try {
+      expect(readFileSync(path.join(attachmentDir(), row.fileName)).equals(pdf)).toBe(true);
+      expect((await restored.attachment.findMany()).map((a) => [a.fileName, a.size])).toEqual([[row.fileName, pdf.length]]);
+    } finally {
+      await restored.$disconnect();
+    }
+
+    const hostile = path.join(backupDir(), "ezi-backup-20000101000001-manual.sql.gz");
+    await writeFile(hostile, gzipSync(`-- dump\n-- EZI-ATTACHMENT ../evil.pdf ${pdf.subarray(0, 9).toString("base64")}\n-- EZI-ATTACHMENT ${"a".repeat(32)}.pdf ${Buffer.from("<html>").toString("base64")}\n`));
+    expect(await restoreAttachmentsFrom(hostile)).toBe(0);
+    await rm(hostile, { force: true });
   });
 
   it("a plain download of the backup is the same single file, so it carries the photos too", async () => {

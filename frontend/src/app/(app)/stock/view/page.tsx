@@ -6,6 +6,7 @@ import { Ban } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { AttachmentsCard } from "@/components/shared/attachments-card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ReasonDialog } from "@/components/shared/dialogs";
 import { PageHeader } from "@/components/shared/page-header";
@@ -108,6 +109,8 @@ function TransactionDetail({ tx }: { tx: StockTxDto }) {
           ))}
         </ul>
       </Card>
+
+      {isIn && <AttachmentsCard parent={`/stock/transactions/${tx.id}`} items={tx.attachments ?? []} className="mt-(--panel-gap)" />}
 
       {voiding && (
         <ReasonDialog
