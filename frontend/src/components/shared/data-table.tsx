@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useSyncExternalStore } from "react";
-import { ArrowDown, ArrowUp, ChevronsUpDown, Columns3, EllipsisVertical, type LucideIcon } from "lucide-react";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import { toast } from "sonner";
+import { ArrowDown, ArrowUp, ChevronsUpDown, Columns3, Download, EllipsisVertical, Settings, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -9,7 +10,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SelectField } from "@/components/shared/select-field";
-import type { ListMeta } from "@/lib/api";
+import type { Envelope, ListMeta } from "@/lib/api";
 import { t } from "@/lib/strings";
 import { cn } from "@/lib/utils";
 
@@ -41,7 +42,7 @@ export interface RowAction {
   separated?: boolean;
 }
 
-const PAGE_SIZES = [10, 25, 50, 100];
+const PAGE_SIZES = [5, 10, 25, 50, 100];
 
 /**
  * Shows one page of rows that the API already searched, filtered, sorted and paged (PRD 6.6).
@@ -49,7 +50,7 @@ const PAGE_SIZES = [10, 25, 50, 100];
  * buttons, the pager and the mobile card layout, and reports clicks through the on* callbacks.
  */
 export function DataTable<T>({
-  rows, meta, sort, onSortChange, onPageChange, onPageSizeChange, columns: allColumns, rowKey, rowLabel, actions, empty, caption, minWidth, busy, columnsKey, toolbar, summary, mobileRow, rowClassName,
+  rows, meta, sort, onSortChange, onPageChange, onPageSizeChange, columns: allColumns, rowKey, rowLabel, actions, empty, caption, minWidth, busy, columnsKey, exportExcel, mobileRow, rowClassName,
 }: {
   rows: T[];
   meta: ListMeta;
@@ -69,10 +70,8 @@ export function DataTable<T>({
   busy?: boolean;
   /** Turns on the column picker; the viewer's choice is remembered in this browser under this key. */
   columnsKey?: string;
-  /** Extra controls (for example Export) shown next to the column picker above the table. */
-  toolbar?: React.ReactNode;
-  /** A short line at the left of the toolbar, for example the number of results. */
-  summary?: string;
+  /** Excel export of this list. With `columnsKey` both sit behind one settings button. */
+  exportExcel?: () => Promise<Envelope<null>>;
   /** Draws one row on phones instead of the label and value pairs. `menu` holds the row actions. */
   /** `shows` says whether the column picker has a column turned on. */
   mobileRow?: (row: T, menu: React.ReactNode, shows: (id: string) => boolean) => React.ReactNode;
@@ -82,6 +81,8 @@ export function DataTable<T>({
   const [hidden, setHidden] = useHiddenColumns(columnsKey, allColumns.filter((c) => c.defaultHidden).map((c) => c.id));
   if (meta.total === 0) return <>{empty}</>;
   const columns = allColumns.filter((c) => c.required || !hidden.includes(c.id));
+  // One icon button at the right end of the column names (above the cards on phones).
+  const tools = (columnsKey || exportExcel) && <TableTools columns={columnsKey ? allColumns : undefined} hidden={hidden} onChange={setHidden} exportExcel={exportExcel} />;
 
   const [sortField, sortDir] = sort.split(":");
   const { pageSize, total } = meta;
@@ -98,13 +99,7 @@ export function DataTable<T>({
   return (
     <div className={cn("flex flex-col gap-3", busy && "opacity-60 transition-opacity duration-(--duration-hover) ease-(--ease-out)")} aria-busy={busy}>
       <Card className="gap-0 pt-2 pb-1">
-        {(columnsKey || toolbar || summary) && (
-          <div className="flex flex-wrap items-center justify-end gap-2 px-3 py-2 sm:px-5">
-            {summary && <p className="mr-auto px-2 text-(length:--text-label) text-muted-foreground">{summary}</p>}
-            {columnsKey && <ColumnPicker columns={allColumns} hidden={hidden} onChange={setHidden} />}
-            {toolbar}
-          </div>
-        )}
+        {tools && <div className="flex justify-end px-3 py-1 md:hidden">{tools}</div>}
         <div className="hidden md:block">
           <Table style={minWidth ? { minWidth } : undefined}>
             <caption className="sr-only">{caption}</caption>
@@ -129,7 +124,12 @@ export function DataTable<T>({
                     ) : c.header}
                   </TableHead>
                 ))}
-                {actions && <TableHead className="w-12"><span className="sr-only">{t.common.actions}</span></TableHead>}
+                {(actions || tools) && (
+                  <TableHead className="w-12 text-right">
+                    {actions && <span className="sr-only">{t.common.actions}</span>}
+                    {tools}
+                  </TableHead>
+                )}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -138,8 +138,8 @@ export function DataTable<T>({
                   {columns.map((c) => (
                     <TableCell key={c.id} className={cn(c.numeric && "tabular text-right", c.className)}>{c.cell(row)}</TableCell>
                   ))}
-                  {actions && (
-                    <TableCell className="w-12 py-1"><RowMenu label={rowLabel(row)} actions={actions(row)} /></TableCell>
+                  {(actions || tools) && (
+                    <TableCell className="w-12 py-1 text-right">{actions && <RowMenu label={rowLabel(row)} actions={actions(row)} />}</TableCell>
                   )}
                 </TableRow>
               ))}
@@ -147,7 +147,7 @@ export function DataTable<T>({
           </Table>
         </div>
 
-        <ul className={cn("flex flex-col divide-y md:hidden", (columnsKey || toolbar || summary) && "border-t")} aria-label={caption}>
+        <ul className={cn("flex flex-col divide-y md:hidden", tools && "border-t")} aria-label={caption}>
           {rows.map((row) => {
             const first = columns.find((c) => c.primary) ?? columns[0];
             const rest = columns.filter((c) => c !== first);
@@ -257,12 +257,32 @@ function useHiddenColumns(key: string | undefined, defaults: string[]): [string[
   return [hidden, save];
 }
 
-function ColumnPicker<T>({ columns, hidden, onChange }: { columns: Column<T>[]; hidden: string[]; onChange: (ids: string[]) => void }) {
+/** Column choice and Excel export: one icon for one of them, a settings button for both. */
+function TableTools<T>({ columns, hidden, onChange, exportExcel }: {
+  columns?: Column<T>[]; hidden: string[]; onChange: (ids: string[]) => void; exportExcel?: () => Promise<Envelope<null>>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const download = async () => {
+    if (!exportExcel) return;
+    setBusy(true);
+    const r = await exportExcel();
+    setBusy(false);
+    if (!r.success) toast.error(r.error.message);
+  };
+  if (!columns) {
+    const label = busy ? t.common.exporting : t.common.exportExcel;
+    return (
+      <Button variant="ghost" size="icon-sm" aria-label={label} title={label} disabled={busy} onClick={download}>
+        <Download className="size-4" aria-hidden="true" />
+      </Button>
+    );
+  }
+  const label = exportExcel ? t.common.tableSettings : t.common.columns;
+  const Icon = exportExcel ? Settings : Columns3;
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
-        <Columns3 className="size-4" aria-hidden="true" />
-        {t.common.columns}
+      <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={label} title={label} />}>
+        <Icon className="size-4" aria-hidden="true" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-52">
         {columns.map((c) => (
@@ -280,6 +300,15 @@ function ColumnPicker<T>({ columns, hidden, onChange }: { columns: Column<T>[]; 
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => onChange([])}>{t.common.showAllColumns}</DropdownMenuItem>
+          </>
+        )}
+        {exportExcel && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem disabled={busy} onClick={download}>
+              <Download className="size-4" aria-hidden="true" />
+              {busy ? t.common.exporting : t.common.exportExcel}
+            </DropdownMenuItem>
           </>
         )}
       </DropdownMenuContent>

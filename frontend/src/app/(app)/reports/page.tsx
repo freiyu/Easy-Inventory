@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { DownloadButton } from "@/components/shared/download-button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/shared/form-field";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -33,16 +32,6 @@ const clearTab = (lp: ListState, filterKeys: string[]) => {
 const NoRows = ({ onClear }: { onClear: () => void }) => (
   <EmptyState title={t.reports.emptyTitle} body={t.reports.emptyBody} action={<Button variant="outline" onClick={onClear}>{t.common.clear}</Button>} />
 );
-
-/** Row count and the Excel export of the report with the filters and sort on screen (PRD 4.9). */
-function ReportHeader({ count, type, lp }: { count: number; type: "stock" | "movements" | "loans"; lp: ListState }) {
-  return (
-    <div className="mb-3 flex items-center justify-between gap-3">
-      <p className="text-(length:--text-body) text-muted-foreground" aria-live="polite">{t.reports.rows(count)}</p>
-      <DownloadButton variant="outline" run={() => api.reports.export(type, lp.params)} label={t.common.exportExcel} busyLabel={t.common.exporting} />
-    </div>
-  );
-}
 
 /** From / To dates for the movement and loan reports. */
 function DateRange({ lp }: { lp: ListState }) {
@@ -79,8 +68,7 @@ function StockReport() {
         <SelectField className="w-52" aria-label={t.reports.colStatus} value={lp.filters.stockStatus} onChange={(v) => lp.set({ stockStatus: v })} options={[{ value: ALL, label: t.items.allStockStatus }, ...(["Safe", "Low", "Out"] as const).map((s) => ({ value: s, label: t.status.stockAdmin[s] }))]} />
       </FilterBar>
       <LoadGate load={list}>
-        <ReportHeader count={list.meta?.total ?? 0} type="stock" lp={lp} />
-        <DataTable columnsKey="report-stock" caption={t.reports.stockCaption} {...tableProps(list, lp)} columns={columns.map((c) => ({ ...c, className: "px-2" }))} rowKey={(i) => i.id} rowLabel={(i) => i.name} empty={<NoRows onClear={clear} />} />
+        <DataTable columnsKey="report-stock" caption={t.reports.stockCaption} exportExcel={() => api.reports.export("stock", lp.params)} {...tableProps(list, lp)} columns={columns.map((c) => ({ ...c, className: "px-2" }))} rowKey={(i) => i.id} rowLabel={(i) => i.name} empty={<NoRows onClear={clear} />} />
       </LoadGate>
     </>
   );
@@ -108,8 +96,7 @@ function MovementsReport() {
         <DateRange lp={lp} />
       </FilterBar>
       <LoadGate load={list}>
-        <ReportHeader count={list.meta?.total ?? 0} type="movements" lp={lp} />
-        <DataTable caption={t.reports.movementsCaption} {...tableProps(list, lp)} columns={columns} rowKey={(m) => m.key} rowLabel={(m) => `${m.number} ${m.itemName}`} empty={<NoRows onClear={clear} />} />
+        <DataTable caption={t.reports.movementsCaption} exportExcel={() => api.reports.export("movements", lp.params)} {...tableProps(list, lp)} columns={columns} rowKey={(m) => m.key} rowLabel={(m) => `${m.number} ${m.itemName}`} empty={<NoRows onClear={clear} />} />
       </LoadGate>
     </>
   );
@@ -141,9 +128,8 @@ function LoansReport() {
         <DateRange lp={lp} />
       </FilterBar>
       <LoadGate load={list}>
-        <ReportHeader count={list.meta?.total ?? 0} type="loans" lp={lp} />
         <p className="mb-3 text-(length:--text-table) text-muted-foreground">{t.reports.overdueHighlight}</p>
-        <DataTable caption={t.reports.loansCaption} {...tableProps(list, lp)} columns={columns} rowKey={(l) => l.id} rowLabel={(l) => l.number} empty={<NoRows onClear={clear} />} />
+        <DataTable caption={t.reports.loansCaption} exportExcel={() => api.reports.export("loans", lp.params)} {...tableProps(list, lp)} columns={columns} rowKey={(l) => l.id} rowLabel={(l) => l.number} empty={<NoRows onClear={clear} />} />
       </LoadGate>
     </>
   );

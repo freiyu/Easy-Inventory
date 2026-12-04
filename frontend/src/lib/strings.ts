@@ -30,6 +30,7 @@ export const en = {
     required: "Required",
     actions: "Actions",
     columns: "Columns",
+    tableSettings: "Table settings",
     showAllColumns: "Show all columns",
     retry: "Try again",
     loading: "Loading...",

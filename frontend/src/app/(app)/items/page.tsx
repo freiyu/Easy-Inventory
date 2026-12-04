@@ -7,7 +7,6 @@ import { CircleX, Eye, Pencil, Power, PowerOff, SlidersHorizontal, Trash2, Uploa
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { DownloadButton } from "@/components/shared/download-button";
 import { DataTable, type Column, type RowAction } from "@/components/shared/data-table";
 import { ConfirmDialog } from "@/components/shared/dialogs";
 import { FilterBar, SearchBox } from "@/components/shared/filter-bar";
@@ -192,9 +191,8 @@ export default function ItemsPage() {
           rowKey={(i) => i.id}
           rowLabel={(i) => i.name}
           actions={isAdmin ? actions : undefined}
-          summary={t.items.count(list.meta?.total ?? 0)}
           mobileRow={mobileRow}
-          toolbar={isAdmin ? <DownloadButton variant="outline" size="sm" run={() => api.items.export(lp.params)} label={t.common.exportExcel} busyLabel={t.common.exporting} /> : undefined}
+          exportExcel={isAdmin ? () => api.items.export(lp.params) : undefined}
           empty={empty}
           minWidth="880px"
         />

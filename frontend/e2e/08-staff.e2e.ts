@@ -22,7 +22,7 @@ for (const path of ADMIN_PAGES) {
 }
 
 test("item pages show availability only: no code, price, supplier or stock numbers", async ({ page }) => {
-  await page.goto("/items");
+  await page.goto("/items?pageSize=100");
   const table = page.getByRole("table", { name: "Items" });
   await expect(table.getByRole("row").nth(1)).toBeVisible();
   await expect(table).not.toContainText(/GDU-|Rp|Toko Contoh/);
@@ -39,7 +39,7 @@ test("item pages show availability only: no code, price, supplier or stock numbe
 });
 
 test("Staff see an item's photo but have no control to change it", async ({ page }) => {
-  await page.goto("/items");
+  await page.goto("/items?pageSize=100");
   await page.getByRole("link", { name: "Proyektor Uji" }).click();
   const main = page.getByRole("main");
   const img = main.getByRole("img", { name: "Proyektor Uji", exact: true });

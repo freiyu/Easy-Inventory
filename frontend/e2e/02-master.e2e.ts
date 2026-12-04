@@ -91,7 +91,10 @@ test("items: Code, Supplier and Location start hidden; the column picker shows t
   const table = page.getByRole("table", { name: "Items" });
   const header = (name: RegExp) => table.getByRole("columnheader", { name });
   for (const name of [/Code/, /supplier/i, /Location/]) await expect(header(name)).toHaveCount(0);
-  await page.getByRole("button", { name: "Columns" }).click();
+  // One settings button at the end of the column names; no row count above the table.
+  await expect(table.getByRole("columnheader").getByRole("button", { name: "Table settings" })).toBeVisible();
+  await expect(page.getByText(/^\d+ items?$/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Table settings" }).click();
   await expect(page.getByRole("menuitemcheckbox", { name: "Name" })).toBeDisabled();
   await page.getByRole("menuitemcheckbox", { name: "Location" }).click();
   await page.keyboard.press("Escape");
@@ -99,7 +102,7 @@ test("items: Code, Supplier and Location start hidden; the column picker shows t
   await page.reload();
   await expect(header(/Location/)).toHaveCount(1);
   await expect(header(/Code/)).toHaveCount(0);
-  await page.getByRole("button", { name: "Columns" }).click();
+  await page.getByRole("button", { name: "Table settings" }).click();
   await page.getByRole("menuitem", { name: "Show all columns" }).click();
   await expect(header(/Code/)).toHaveCount(1);
   await expect(header(/supplier/i)).toHaveCount(1);

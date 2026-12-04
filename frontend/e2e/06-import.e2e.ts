@@ -56,8 +56,8 @@ test("a long preview is paged like the Items list", async ({ page }) => {
   await page.locator('input[type="file"]').setInputFiles({ name: "long.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
   const main = page.getByRole("main");
   await expect(main.getByText(/30 ready/i).first()).toBeVisible();
-  await expect(main.getByRole("row", { name: /Barang Halaman 25 / })).toBeVisible();
-  await expect(main.getByRole("row", { name: /Barang Halaman 26 / })).toHaveCount(0);
+  await expect(main.getByRole("row", { name: /Barang Halaman 5 / })).toBeVisible(); // 5 rows by default
+  await expect(main.getByRole("row", { name: /Barang Halaman 6 / })).toHaveCount(0);
   await main.getByRole("button", { name: "Page 2" }).click();
-  await expect(main.getByRole("row", { name: /Barang Halaman 30 / })).toBeVisible();
+  await expect(main.getByRole("row", { name: /Barang Halaman 10 / })).toBeVisible();
 });

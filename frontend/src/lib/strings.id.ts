@@ -30,6 +30,7 @@ export const id: Strings = {
     required: "Wajib",
     actions: "Aksi",
     columns: "Kolom",
+    tableSettings: "Pengaturan tabel",
     showAllColumns: "Tampilkan semua kolom",
     retry: "Coba lagi",
     loading: "Memuat...",

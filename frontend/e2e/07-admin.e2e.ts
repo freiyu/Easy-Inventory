@@ -46,7 +46,8 @@ test("each report loads and the Excel export downloads an .xlsx", async ({ page 
 
 test("items export downloads an .xlsx", async ({ page }) => {
   await page.goto("/items");
-  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export Excel" }).click()]);
+  await page.getByRole("button", { name: "Table settings" }).click();
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: "Export Excel" }).click()]);
   expect(download.suggestedFilename()).toMatch(/\.xlsx$/);
 });
 
@@ -90,7 +91,7 @@ test("users: add shows a one-time temporary password; deactivate blocks sign-in"
 });
 
 test("activity log records the import summary and filters by module", async ({ page }) => {
-  await page.goto("/activity-log");
+  await page.goto("/activity-log?pageSize=100");
   await expect(page.getByRole("row", { name: /Items imported .*2 created, 1 skipped, 1 rejected, 1 category and 0 subcategories added/ })).toBeVisible();
   await page.getByRole("combobox", { name: "Module" }).click();
   await page.getByRole("option", { name: "Loans" }).click();
