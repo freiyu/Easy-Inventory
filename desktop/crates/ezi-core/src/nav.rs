@@ -15,6 +15,7 @@ pub enum Page {
     Purchases,
     Expenses,
     Reports,
+    Trends,
     Backup,
     Users,
     ActivityLog,
@@ -43,6 +44,7 @@ impl Page {
             Page::Purchases => "/purchases",
             Page::Expenses => "/expenses",
             Page::Reports => "/reports",
+            Page::Trends => "/trends",
             Page::Backup => "/backup",
             Page::Users => "/users",
             Page::ActivityLog => "/activity-log",
@@ -63,6 +65,7 @@ impl Page {
             Page::Purchases => "ShoppingCart",
             Page::Expenses => "Wallet",
             Page::Reports => "FileBarChart",
+            Page::Trends => "TrendingUp",
             Page::Backup => "DatabaseBackup",
             Page::Users => "Users",
             Page::ActivityLog => "ScrollText",
@@ -78,7 +81,7 @@ impl Page {
     fn admin_only(self) -> bool {
         matches!(
             self,
-            Page::Categories | Page::Suppliers | Page::Stock | Page::StockCount | Page::Expenses | Page::Reports | Page::Backup | Page::Users | Page::ActivityLog
+            Page::Categories | Page::Suppliers | Page::Stock | Page::StockCount | Page::Expenses | Page::Reports | Page::Trends | Page::Backup | Page::Users | Page::ActivityLog
         )
     }
 }
@@ -95,7 +98,7 @@ pub fn can_access(role: Role, page: Page) -> bool {
 const GROUPS: &[(Option<Group>, &[Page])] = &[
     (None, &[Page::Dashboard]),
     (Some(Group::Inventory), &[Page::Items, Page::Categories, Page::Suppliers, Page::Stock, Page::StockCount]),
-    (Some(Group::Operations), &[Page::Loans, Page::Purchases, Page::Expenses, Page::Reports]),
+    (Some(Group::Operations), &[Page::Loans, Page::Purchases, Page::Expenses, Page::Reports, Page::Trends]),
     (Some(Group::Admin), &[Page::Backup, Page::Users, Page::ActivityLog, Page::Profile]),
 ];
 
@@ -124,7 +127,7 @@ mod tests {
     #[test]
     fn admin_sees_every_page_once() {
         let pages = flat(Role::Admin);
-        assert_eq!(pages.len(), 14);
+        assert_eq!(pages.len(), 15);
         let mut seen = std::collections::HashSet::new();
         assert!(pages.iter().all(|p| seen.insert(*p)));
     }

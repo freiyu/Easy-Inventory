@@ -168,3 +168,15 @@ export const backup = {
   create: () => post<BackupFile>("/backup/database"),
   download: (id: number) => getFile(`/backup/database/${id}/download`),
 };
+
+/** Requirement 6.2 (Admin): posted OUT only. */
+export interface TrendItem {
+  itemId: number; itemName: string; unit: string; currentStock: number;
+  monthly: { month: string; quantity: number }[];
+  outLast90: number; daysLeft: number | null;
+}
+export interface Trends {
+  months: string[];
+  top: { itemId: number; itemName: string; unit: string; transactions: number }[];
+  item: TrendItem | null;
+}

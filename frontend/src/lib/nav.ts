@@ -1,6 +1,6 @@
 import {
   DatabaseBackup, FileBarChart, HandHelping, LayoutDashboard, Package, ScrollText,
-  ShoppingCart, Tags, Truck, UserRound, Users, ArrowLeftRight, Wallet, ClipboardList, type LucideIcon,
+  ShoppingCart, Tags, Truck, UserRound, Users, ArrowLeftRight, Wallet, ClipboardList, TrendingUp, type LucideIcon,
 } from "lucide-react";
 import { t } from "./strings";
 import type { Role } from "./types";
@@ -42,6 +42,7 @@ export const navGroups: NavGroup[] = [
       { href: "/purchases", label: t.nav.purchases, icon: ShoppingCart, roles: both, badge: "purchases" },
       { href: "/expenses", label: t.nav.expenses, icon: Wallet, roles: admin },
       { href: "/reports", label: t.nav.reports, icon: FileBarChart, roles: admin },
+      { href: "/trends", label: t.nav.trends, icon: TrendingUp, roles: admin },
     ],
   },
   {
@@ -60,8 +61,8 @@ const flat = navGroups.flatMap((g) => g.entries);
 export const isActivePath = (pathname: string, href: string) =>
   pathname === href || pathname.startsWith(`${href}/`);
 
-/** Item add/edit and the stock forms are Admin-only even though /items is shared. */
-const adminSubpaths = ["/items/new", "/items/edit", "/items/import"];
+/** Item add/edit and the reorder drafts are Admin-only even though their section is shared. */
+const adminSubpaths = ["/items/new", "/items/edit", "/items/import", "/purchases/reorder"];
 
 export function canAccess(role: Role, pathname: string): boolean {
   if (role === "Admin") return true;

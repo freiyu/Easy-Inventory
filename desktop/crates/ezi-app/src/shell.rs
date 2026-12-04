@@ -47,6 +47,7 @@ pub fn page_label(s: &Strings, page: Page) -> &'static str {
         Page::Purchases => s.nav_purchases,
         Page::Expenses => s.nav_expenses,
         Page::Reports => s.nav_reports,
+        Page::Trends => s.nav_trends,
         Page::Backup => s.nav_backup,
         Page::Users => s.nav_users,
         Page::ActivityLog => s.nav_activity,

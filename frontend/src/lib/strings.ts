@@ -52,6 +52,7 @@ export const en = {
   },
 
   nav: {
+    trends: "Trends",
     dashboard: "Dashboard",
     groupInventory: "Inventory",
     items: "Items",
@@ -869,6 +870,17 @@ export const en = {
   },
 
   purchases: {
+    reorderAction: "Drafts from low stock",
+    reorderTitle: "Drafts from low stock",
+    reorderDesc: "Active items that are Low or Out and on no open request. One draft is made for each preferred supplier.",
+    reorderNone: "No preferred supplier",
+    reorderEmptyTitle: "Nothing to reorder",
+    reorderEmptyBody: "Every Low or Out item is already on an open request, or all stock is above its minimum.",
+    reorderOwnHint: "You cannot approve a request in your own name. If you are the only Admin, pick a Staff member.",
+    reorderCreate: "Create drafts",
+    reorderCreated: (n: number) => `${n} draft${n === 1 ? "" : "s"} created.`,
+    reorderQuantityOf: (name: string) => `Quantity of ${name}`,
+    suggestedSupplier: "Suggested supplier",
     title: "Purchase requests",
     descAdmin: "Approve requests, then record the items when they arrive.",
     descStaff: "Ask for items that are running low or missing. An Admin buys them.",
@@ -972,6 +984,23 @@ export const en = {
     notFoundBack: "Back to purchase requests",
   },
 
+  trends: {
+    title: "Trends",
+    description: "Outgoing stock over the last 12 months. Voided transactions and loans are not counted.",
+    topTitle: "Items that go out most often",
+    topCaption: "Last 12 months, counted in transactions",
+    colTransactions: "Transactions",
+    emptyTitle: "No outgoing stock yet",
+    emptyBody: "Trends appear after stock has gone out.",
+    itemTitle: "One item",
+    pickHint: "Pick an item to see it month by month.",
+    monthlyTitle: (unit: string) => `Out per month (${unit})`,
+    currentStock: "Current stock",
+    outLast90: "Out in the last 90 days",
+    runOut: "Estimated run-out",
+    days: (n: number) => `About ${n} day${n === 1 ? "" : "s"}`,
+    noForecast: "Cannot be estimated yet",
+  },
   expenses: {
     title: "Expense summary",
     description: "A simple summary of purchases. Voided purchases are not counted.",

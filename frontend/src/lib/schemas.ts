@@ -166,6 +166,13 @@ export const purchaseSchema = z.object({
   notes: optText,
 });
 
+export const reorderSchema = z.object({
+  requesterId: idField(v.selectRequester),
+  lines: z.array(z.object({ itemId: z.number(), quantity: wholeNumber(f.quantity, 1) })).min(1, v.atLeastOneLine),
+  neededBy: dateField(f.neededBy),
+  reason: text(f.reason),
+});
+
 // Quantities come from the request (full receipt only). Lines line up with the request's lines.
 // Admin enters the real price per line, plus a minimum stock for each new item (BR-31). The item code is generated (BR-32).
 const receiveLine = z
@@ -203,6 +210,7 @@ export type OutgoingInput = z.output<typeof outgoingSchema>;
 export type AdjustmentInput = z.output<typeof adjustmentSchema>;
 export type LoanInput = z.output<typeof loanSchema>;
 export type PurchaseInput = z.output<typeof purchaseSchema>;
+export type ReorderInput = z.output<typeof reorderSchema>;
 export type ReceiveInput = z.output<typeof receiveSchema>;
 export type ReturnInput = z.output<typeof returnSchema>;
 

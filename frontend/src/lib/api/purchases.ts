@@ -1,5 +1,5 @@
 // Purchase requests (PRD 4.6A, 6.6: /purchase-requests).
-import type { PurchaseInput, ReceiveInput } from "../schemas";
+import type { PurchaseInput, ReceiveInput, ReorderInput } from "../schemas";
 import type { PurchaseStatus } from "../types";
 import { clean, get, post, put } from "./client";
 import type { Query } from "./types";
@@ -45,10 +45,19 @@ export interface PurchaseDto {
   createdAt: string;
   updatedAt: string;
   // Admin only:
+  supplierId?: number | null;
+  supplierName?: string;
   transactionId?: number | null;
   transactionNumber?: string;
   /** The incoming stock posted at receipt was voided afterwards (the request stays Received). */
   receiptVoided?: boolean;
+}
+
+/** One supplier's group in the reorder preview (Admin). */
+export interface ReorderGroup {
+  supplierId: number | null;
+  supplierName: string;
+  lines: { itemId: number; itemName: string; unit: string; currentStock: number; minimumStock: number; quantity: number }[];
 }
 
 /**
@@ -58,6 +67,7 @@ export interface PurchaseDto {
 export const purchases = {
   list: (q: Query) => get<PurchaseDto[]>("/purchase-requests", clean(q)),
   one: (id: number) => get<PurchaseDto>(`/purchase-requests/${id}`),
+  reorder: (v: ReorderInput, clientRequestId: string) => post<{ id: number; number: string }[]>("/purchase-requests/reorder", { ...v, clientRequestId }),
   create: (v: PurchaseInput, submit: boolean, clientRequestId: string) =>
     post<PurchaseDto>("/purchase-requests", { ...v, submit, clientRequestId }),
   update: (id: number, v: PurchaseInput, submit: boolean) => put<PurchaseDto>(`/purchase-requests/${id}`, { ...v, submit }),

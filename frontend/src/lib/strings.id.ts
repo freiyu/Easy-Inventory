@@ -52,6 +52,7 @@ export const id: Strings = {
   },
 
   nav: {
+    trends: "Tren",
     dashboard: "Beranda",
     groupInventory: "Inventaris",
     items: "Barang",
@@ -870,6 +871,17 @@ export const id: Strings = {
   },
 
   purchases: {
+    reorderAction: "Buat draf dari stok menipis",
+    reorderTitle: "Buat draf dari stok menipis",
+    reorderDesc: "Barang aktif yang menipis atau habis dan belum ada di pengajuan terbuka. Satu draf dibuat untuk tiap supplier langganan.",
+    reorderNone: "Tanpa supplier langganan",
+    reorderEmptyTitle: "Tidak ada yang perlu dipesan",
+    reorderEmptyBody: "Semua barang yang menipis atau habis sudah ada di pengajuan terbuka, atau semua stok masih di atas minimum.",
+    reorderOwnHint: "Anda tidak bisa menyetujui pengajuan atas nama Anda sendiri. Jika Anda satu-satunya Admin, pilih seorang Staff.",
+    reorderCreate: "Buat draf",
+    reorderCreated: (n: number) => `${n} draf dibuat.`,
+    reorderQuantityOf: (name: string) => `Jumlah ${name}`,
+    suggestedSupplier: "Supplier saran",
     title: "Pengajuan beli",
     descAdmin: "Setujui pengajuan, lalu catat barangnya saat datang.",
     descStaff: "Ajukan barang yang hampir habis atau belum ada. Admin yang membelinya.",
@@ -973,6 +985,23 @@ export const id: Strings = {
     notFoundBack: "Kembali ke pengajuan beli",
   },
 
+  trends: {
+    title: "Tren",
+    description: "Barang keluar selama 12 bulan terakhir. Transaksi batal dan peminjaman tidak dihitung.",
+    topTitle: "Barang paling sering keluar",
+    topCaption: "12 bulan terakhir, dihitung per transaksi",
+    colTransactions: "Transaksi",
+    emptyTitle: "Belum ada barang keluar",
+    emptyBody: "Tren muncul sesudah ada barang keluar.",
+    itemTitle: "Satu barang",
+    pickHint: "Pilih barang untuk melihatnya per bulan.",
+    monthlyTitle: (unit: string) => `Keluar per bulan (${unit})`,
+    currentStock: "Stok saat ini",
+    outLast90: "Keluar dalam 90 hari terakhir",
+    runOut: "Perkiraan habis",
+    days: (n: number) => `Sekitar ${n} hari`,
+    noForecast: "Belum bisa diperkirakan",
+  },
   expenses: {
     title: "Ringkasan pengeluaran",
     description: "Ringkasan sederhana pembelian barang. Pembelian yang dibatalkan tidak dihitung.",

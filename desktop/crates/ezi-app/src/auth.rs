@@ -374,6 +374,8 @@ impl AuthGate {
                 Page::StockCount => master.as_ref().map_or_else(|| div().into_any_element(), |a| a.counts.clone().into_any_element()),
                 Page::Expenses => master.as_ref().map_or_else(|| div().into_any_element(), |a| a.expenses.clone().into_any_element()),
                 Page::Reports => master.as_ref().map_or_else(|| div().into_any_element(), |a| a.reports.clone().into_any_element()),
+                // shortcut: no Trends screen on the desktop yet, built in v1.3 phase 12.
+                Page::Trends => div().p_6().child(crate::state::t(cx).ui_trends_soon).into_any_element(),
                 Page::Backup => master.as_ref().map_or_else(|| div().into_any_element(), |a| a.backup.clone().into_any_element()),
                 Page::Users => master.as_ref().map_or_else(|| div().into_any_element(), |a| a.users.clone().into_any_element()),
                 Page::ActivityLog => master.as_ref().map_or_else(|| div().into_any_element(), |a| a.activity.clone().into_any_element()),
@@ -394,7 +396,7 @@ impl AuthGate {
                     Page::Purchases => purchases.update(cx, |p, cx| p.show_list(window, cx)),
                     Page::Profile => profile.update(cx, |p, cx| p.refresh(cx)),
                     // The Admin screens fetch their rows again each time they are opened.
-                    Page::Categories | Page::Suppliers | Page::Stock | Page::StockCount | Page::Expenses | Page::Reports | Page::Backup | Page::Users | Page::ActivityLog => {
+                    Page::Categories | Page::Suppliers | Page::Stock | Page::StockCount | Page::Expenses | Page::Reports | Page::Trends | Page::Backup | Page::Users | Page::ActivityLog => {
                         if let Some(admin) = &master {
                             match page {
                                 Page::Categories => admin.categories.update(cx, |p, cx| p.show_list(cx)),
@@ -403,6 +405,7 @@ impl AuthGate {
                                 Page::StockCount => admin.counts.update(cx, |p, cx| p.show_list(window, cx)),
                                 Page::Expenses => admin.expenses.update(cx, |p, cx| p.refresh(cx)),
                                 Page::Reports => admin.reports.update(cx, |p, cx| p.reload(window, cx)),
+                                Page::Trends => {}
                                 Page::Backup => admin.backup.update(cx, |p, cx| p.refresh(cx)),
                                 Page::Users => admin.users.update(cx, |p, cx| p.show_list(cx)),
                                 _ => admin.activity.update(cx, |p, cx| p.reload(window, cx)),

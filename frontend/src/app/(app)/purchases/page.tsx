@@ -51,7 +51,8 @@ export default function PurchasesPage() {
 
   return (
     <>
-      <PageHeader title={t.purchases.title} description={isAdmin ? t.purchases.descAdmin : t.purchases.descStaff} actions={newLink} />
+      <PageHeader title={t.purchases.title} description={isAdmin ? t.purchases.descAdmin : t.purchases.descStaff}
+        actions={isAdmin ? <><Link href="/purchases/reorder" className={buttonVariants({ variant: "outline" })}>{t.purchases.reorderAction}</Link>{newLink}</> : newLink} />
       <FilterBar dirty={lp.dirty} onClear={lp.clear}>
         <Tabs className="col-span-2 sm:mr-auto" value={closed ? "closed" : "all"} onValueChange={(v) => lp.set({ status: v === "closed" ? CLOSED : ALL })}>
           <TabsList>

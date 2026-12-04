@@ -93,6 +93,7 @@ function PurchaseDetail({ request, userId, isAdmin }: { request: PurchaseDto; us
               <Detail label={t.fields.requester}>{request.requesterName}</Detail>
               <Detail label={t.purchases.createdOn}>{formatDateTime(request.createdAt)}</Detail>
               <Detail label={t.purchases.neededBy}>{formatDate(request.neededBy)}</Detail>
+              {isAdmin && request.supplierId && <Detail label={t.purchases.suggestedSupplier}>{request.supplierName}</Detail>}
               <div className="sm:col-span-2"><Detail label={t.purchases.reason}>{request.reason}</Detail></div>
               {request.notes && <div className="sm:col-span-2"><Detail label={t.purchases.note}>{request.notes}</Detail></div>}
               {request.approvedBy && <Detail label={request.status === "Rejected" ? t.purchases.rejectedBy : t.purchases.approvedBy}>{request.approvedByName} · {formatDate(request.approvedAt)}</Detail>}
@@ -200,7 +201,7 @@ function PurchaseDetail({ request, userId, isAdmin }: { request: PurchaseDto; us
 
 function ReceiveDialog({ request, onClose }: { request: PurchaseDto; onClose: () => void }) {
   const suppliers = useGet<SupplierDto[]>("/suppliers", { status: "Active", pageSize: 500, sort: "name:asc" });
-  const preferred = request.lines.map((l) => l.preferredSupplierId).find(Boolean);
+  const preferred = request.supplierId ?? request.lines.map((l) => l.preferredSupplierId).find(Boolean);
   const hasNew = request.lines.some((l) => l.newItem);
   const [date, setDate] = useState(today());
   const [supplierId, setSupplierId] = useState(preferred ? String(preferred) : "");
