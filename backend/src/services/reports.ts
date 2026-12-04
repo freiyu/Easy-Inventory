@@ -1,7 +1,7 @@
 // Dashboard, expense summary, the three reports and the Excel exports (PRD 4.1, 4.7 to 4.9, 7.5).
 import XLSX from "xlsx";
-import { DUE_SOON_DAYS, daysOverdue, dueInDays, loanDisplayStatus, monthsBetween, safeCell, stockStatus } from "../domain/rules";
-import { fail } from "../http";
+import { DUE_SOON_DAYS, daysOverdue, dueInDays, forecastDays, loanDisplayStatus, monthsBetween, safeCell, stockStatus } from "../domain/rules";
+import { fail, notFound } from "../http";
 import { ALL_ROWS, filterId, filterValue, paged, searchRows, type Query } from "../list";
 import { monthKey, t, type LoanStatus } from "../shared";
 import { isAdmin, localDay, log, num, reservedByItem, toDate, ymd, ymdOrNull, type Ctx } from "./core";
@@ -21,6 +21,53 @@ const loanBrief = (c: Ctx, l: BriefRow) => {
     dueInDays: dueInDays(status, expected, c.today), status: loanDisplayStatus(status, expected, c.today), daysOverdue: daysOverdue(status, expected, c.today),
   };
 };
+
+// ---------------------------------------------------------------- trends (requirement 6.2)
+
+/**
+ * The 10 items that went out most often in the last 12 months (counted in transactions: units differ), and for one
+ * item its quantity per month and a run-out forecast. Consumption is posted OUT only: no voided ones, no loans.
+ */
+export async function trends(c: Ctx, q: Query) {
+  const [year, month] = c.today.split("-").map(Number);
+  const first = new Date(Date.UTC(year, month - 12, 1)); // eleven months before this one
+  const months = monthsBetween(monthKey(ymd(first)), monthKey(c.today));
+  const out = { transaction: { type: "OUT", status: "Posted", date: { gte: first } } };
+  const itemId = filterId(q, "itemId");
+  const [lines, one] = await Promise.all([
+    c.tx.stockTransactionItem.findMany({
+      where: out,
+      select: { itemId: true, transactionId: true, quantityChange: true, transaction: { select: { date: true } }, item: { select: { name: true, unit: true } } },
+    }),
+    itemId ? c.tx.item.findUnique({ where: { id: itemId }, select: { id: true, name: true, unit: true, currentStock: true } }) : null,
+  ]);
+  if (itemId && !one) throw notFound();
+
+  const used = new Map<number, { name: string; unit: string; transactions: Set<number> }>();
+  for (const l of lines) {
+    const row = used.get(l.itemId) ?? { ...l.item, transactions: new Set<number>() };
+    used.set(l.itemId, row);
+    row.transactions.add(l.transactionId);
+  }
+  const top = [...used]
+    .map(([id, r]) => ({ itemId: id, itemName: r.name, unit: r.unit, transactions: r.transactions.size }))
+    .sort((a, b) => b.transactions - a.transactions || a.itemName.localeCompare(b.itemName))
+    .slice(0, 10);
+  if (!one) return { months, top, item: null };
+
+  const mine = lines.filter((l) => l.itemId === one.id);
+  const since90 = toDate(c.today).getTime() - 89 * 86_400_000; // today and the 89 days before
+  const quantity = (rows: typeof mine) => rows.reduce((sum, l) => sum - l.quantityChange, 0);
+  const outLast90 = quantity(mine.filter((l) => l.transaction.date.getTime() >= since90));
+  return {
+    months, top,
+    item: {
+      itemId: one.id, itemName: one.name, unit: one.unit, currentStock: one.currentStock,
+      monthly: months.map((m) => ({ month: m, quantity: quantity(mine.filter((l) => monthKey(ymd(l.transaction.date)) === m)) })),
+      outLast90, daysLeft: forecastDays(one.currentStock, outLast90),
+    },
+  };
+}
 
 // ---------------------------------------------------------------- dashboard
 

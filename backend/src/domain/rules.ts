@@ -18,6 +18,9 @@ export function stockStatus(stock: number, minimum: number): StockStatus {
 /** Requirement 6.1: how many to ask for, filling up to twice the minimum. */
 export const reorderQuantity = (stock: number, minimum: number) => Math.max(1, 2 * minimum - stock);
 
+/** Requirement 6.2: days until the stock runs out at the average of the last 90 days; null without outgoing data. */
+export const forecastDays = (stock: number, outLast90: number) => (outLast90 > 0 ? Math.floor((stock * 90) / outLast90) : null);
+
 /** BR-07: available for loan = current stock - quantity reserved by Approved loans, never below 0. */
 export const availableForLoan = (stock: number, reserved: number) => Math.max(0, stock - reserved);
 

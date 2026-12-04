@@ -161,6 +161,7 @@ api.post("/purchase-requests/:id/receive", admin, async (req, res) =>
   send(res, await pr.receivePurchase(me(req), id(req), parse(s.receiveSchema, req.body))));
 
 // Expenses, reports, Excel export
+api.get("/trends", admin, async (req, res) => send(res, await rep.trends(ctx(req), q(req))));
 api.get("/expenses/summary", admin, async (req, res) => send(res, await rep.expenseSummary(ctx(req), q(req))));
 api.get("/reports/:type/export", admin, async (req, res) => xlsx(res, `report-${req.params.type}`, await rep.exportReport(ctx(req), String(req.params.type), q(req))));
 api.get("/reports/stock", admin, async (req, res) => sendList(res, await rep.stockReport(ctx(req), q(req))));

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseCsv, UNCLOSED_QUOTE } from "./csv";
 import {
-  availableForLoan, daysOverdue, dueInDays, formatSequence, itemCode, loanActions, loanDisplayStatus, monthsBetween, purchaseActions, reorderQuantity, returnFloor,
+  availableForLoan, daysOverdue, dueInDays, forecastDays, formatSequence, itemCode, loanActions, loanDisplayStatus, monthsBetween, purchaseActions, reorderQuantity, returnFloor,
   safeCell, sequenceKey, stockStatus, suggestCode, totalsByItem,
 } from "./rules";
 
@@ -173,4 +173,13 @@ describe("reorderQuantity (requirement 6.1)", () => {
     expect(reorderQuantity(0, 0)).toBe(1);
     expect(reorderQuantity(10, 5)).toBe(1);
   });
+});
+
+describe("forecastDays (requirement 6.2)", () => {
+  it("divides the stock by the average daily out of the last 90 days, rounded down", () => {
+    expect(forecastDays(71, 9)).toBe(710);
+    expect(forecastDays(1, 100)).toBe(0);
+    expect(forecastDays(0, 5)).toBe(0);
+  });
+  it("cannot be estimated without outgoing data", () => expect(forecastDays(10, 0)).toBeNull());
 });
