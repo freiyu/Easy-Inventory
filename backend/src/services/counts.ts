@@ -63,8 +63,9 @@ const bad = (field: string, message: string) => fail("VALIDATION_ERROR", e.fix, 
 async function chosen(c: Ctx, itemIds: number[]) {
   const ids = [...new Set(itemIds)];
   if (ids.length === 0) throw bad("itemIds", t.validation.selectItems);
-  const found = await c.tx.item.findMany({ where: { id: { in: ids }, status: "Active" }, select: { id: true } });
+  const found = await c.tx.item.findMany({ where: { id: { in: ids }, status: "Active" }, select: { id: true, serialized: true } });
   if (found.length !== ids.length) throw bad("itemIds", e.countItemsGone);
+  if (found.some((i) => i.serialized)) throw bad("itemIds", e.countSerialized); // counted by unit instead (6.4)
   return ids;
 }
 
@@ -86,7 +87,7 @@ async function startItems(c: Ctx, input: CountInput): Promise<number[]> {
     if (!input.location) throw bad(field, t.validation.selectLocation);
     where = { location: input.location };
   }
-  const items = await c.tx.item.findMany({ where: { ...where, status: "Active" }, select: { id: true }, orderBy: { id: "asc" } });
+  const items = await c.tx.item.findMany({ where: { ...where, status: "Active", serialized: false }, select: { id: true }, orderBy: { id: "asc" } });
   if (items.length === 0) throw bad(field, e.countEmpty);
   return items.map((i) => i.id);
 }
@@ -151,7 +152,9 @@ export function typeCount(actor: SessionUser, id: number, itemId: number, counte
   return write(actor, async (c) => {
     const line = (await locked(c, id)).lines.find((l) => l.itemId === itemId);
     if (!line) throw notFound();
-    const stock = counted === null ? null : (await lockItems(c.tx, [itemId])).get(itemId)!.currentStock;
+    const item = counted === null ? null : (await lockItems(c.tx, [itemId])).get(itemId)!;
+    if (item?.serialized) throw fail("BUSINESS_RULE_VIOLATION", e.countSerialized);
+    const stock = item?.currentStock ?? null;
     await c.tx.stockCountItem.update({ where: { id: line.id }, data: { counted, systemStock: stock, countedAt: counted === null ? null : c.now } });
     return oneCount(c, id);
   });

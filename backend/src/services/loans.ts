@@ -7,7 +7,7 @@ import { filterId, filterValue, paged, searchRows, type Query } from "../list";
 import type { LoanInput, ReturnInput } from "../schemas";
 import { dayDiff, t, type LoanDisplayStatus, type LoanStatus } from "../shared";
 import {
-  assertActive, iso, isAdmin, isoOrNull, localDay, lockItems, lockRow, log, nextNumber, once, postTransaction, reader, requestKey, reservedByItem,
+  assertActive, iso, isAdmin, isoOrNull, localDay, lockItems, lockRow, log, nextNumber, once, postTransaction, reader, requestKey, reservedByItem, moveAssets, pickedUnits, type AssetOp,
   toDate, write, ymd, ymdOrNull, type Ctx, type SessionUser,
 } from "./core";
 
@@ -15,7 +15,10 @@ const e = t.errors;
 const name = { select: { name: true } } as const;
 const loanInclude = {
   borrower: name, approvedBy: name, issuedBy: name, receivedBy: name,
-  lines: { orderBy: { id: "asc" }, include: { item: { select: { name: true, unit: true, currentStock: true } } } },
+  lines: {
+    orderBy: { id: "asc" },
+    include: { item: { select: { name: true, unit: true, currentStock: true, serialized: true } }, assets: { where: { status: "Borrowed" }, orderBy: { id: "asc" }, select: { id: true, serial: true } } },
+  },
   returns: { orderBy: { id: "asc" }, include: { receivedBy: name, lines: { orderBy: { loanItemId: "asc" } } } },
 } satisfies Prisma.LoanInclude;
 type LoanRow = Prisma.LoanGetPayload<{ include: typeof loanInclude }>;
@@ -41,6 +44,8 @@ function loanDto(c: Ctx, l: LoanRow, reserved: Map<number, number>) {
   const lines = l.lines.map((x) => ({
     id: x.id, itemId: x.itemId, itemName: x.item.name, unit: x.item.unit, quantity: x.quantity,
     ...(back.get(x.id) ?? NOTHING), outstanding: x.quantity - units(back.get(x.id) ?? NOTHING),
+    // The units out on this line (6.4): the borrower sees their own serials, nothing else about units.
+    serialized: x.item.serialized, units: x.assets,
     // Admin only: stock on hand and what can still be lent (BR-07). Staff never get stock numbers.
     ...(isAdmin(c) ? { currentStock: x.item.currentStock, availableForLoan: availableForLoan(x.item.currentStock, reserved.get(x.itemId) ?? 0) } : {}),
   }));
@@ -223,13 +228,19 @@ export function rejectLoan(actor: SessionUser, id: number, reason: string) {
 }
 
 /** BR-08, BR-09: stock decreases at issue, checked against current stock inside the transaction. */
-export function issueLoan(actor: SessionUser, id: number) {
+export function issueLoan(actor: SessionUser, id: number, picks: { lineId: number; assetIds: number[] }[] = []) {
   return write(actor, async (c) => {
     const loan = await load(c, id, "issue");
-    assertActive((await lockItems(c.tx, loan.lines.map((l) => l.itemId))).values());
+    const items = await lockItems(c.tx, loan.lines.map((l) => l.itemId));
+    assertActive(items.values());
     await postTransaction(c, {
       type: "LOAN_ISSUE", date: c.today, loanId: loan.id, notes: loan.number,
-      lines: loan.lines.map((l) => ({ itemId: l.itemId, change: -l.quantity })),
+      lines: loan.lines.map((l) => ({
+        itemId: l.itemId, change: -l.quantity,
+        assets: items.get(l.itemId)!.serialized
+          ? pickedUnits(l.quantity, picks.find((p) => p.lineId === l.id)?.assetIds, `assets.${l.id}`, { from: ["Available"], to: "Borrowed", loanItemId: l.id })
+          : undefined,
+      })),
     });
     await c.tx.loan.update({ where: { id }, data: { status: "Borrowed", issuedById: actor.id, issuedAt: c.now } });
     await log(c, "Loan issued", "Loans", loan.number);
@@ -255,7 +266,22 @@ export function returnLoan(actor: SessionUser, id: number, input: ReturnInput) {
 
     const back = returnedByLine(await c.tx.loanReturnItem.findMany({ where: { loanReturn: { loanId: id } } }));
     const out = new Map(loan.lines.map((l) => [l.id, l.quantity - units(back.get(l.id) ?? NOTHING)]));
-    const lines = input.lines ?? loan.lines.map((l) => ({ lineId: l.id, good: out.get(l.id)!, damaged: 0, lost: 0 }));
+    const items = await lockItems(c.tx, loan.lines.map((l) => l.itemId));
+    // Serialized lines (6.4): the counts come from the named units; without any lines, every unit still out comes back good.
+    const held = await c.tx.asset.findMany({ where: { status: "Borrowed", loanItemId: { in: loan.lines.map((l) => l.id) } }, select: { id: true, loanItemId: true } });
+    const given = input.lines ?? loan.lines.map((l) => ({
+      lineId: l.id, good: out.get(l.id)!, damaged: 0, lost: 0,
+      assets: items.get(l.itemId)!.serialized ? held.filter((a) => a.loanItemId === l.id).map((a) => ({ assetId: a.id, condition: "good" as const })) : undefined,
+    }));
+    const lines = given.map((x, i) => {
+      const line = loan.lines.find((l) => l.id === x.lineId);
+      if (!line || !items.get(line.itemId)!.serialized) return { ...x, assets: undefined };
+      const named = x.assets ?? [];
+      if (named.length === 0 && units(x) > 0) throw fail("VALIDATION_ERROR", e.assetsRequired(items.get(line.itemId)!.name), { [`lines.${i}.assets`]: e.assetsRequired(items.get(line.itemId)!.name) });
+      if (new Set(named.map((a) => a.assetId)).size !== named.length) throw fail("VALIDATION_ERROR", e.serialDuplicate, { [`lines.${i}.assets`]: e.serialDuplicate });
+      const count = (condition: string) => named.filter((a) => a.condition === condition).length;
+      return { ...x, assets: named, good: count("good"), damaged: count("damaged"), lost: count("lost") };
+    });
     const seen = new Set<number>();
     lines.forEach((x, i) => {
       const left = out.get(x.lineId);
@@ -269,19 +295,26 @@ export function returnLoan(actor: SessionUser, id: number, input: ReturnInput) {
     const filled = lines.filter((x) => units(x) > 0);
     if (filled.length === 0) throw fail("VALIDATION_ERROR", t.validation.returnNothing, { lines: t.validation.returnNothing });
 
+    const itemOf = (lineId: number) => loan.lines.find((l) => l.id === lineId)!.itemId;
+    const unitMoves = (x: (typeof filled)[number], conditions: ("good" | "damaged" | "lost")[]): AssetOp[] =>
+      (x.assets ?? []).filter((a) => conditions.includes(a.condition)).map((a) => ({
+        id: a.assetId, from: ["Borrowed"], heldBy: x.lineId, to: a.condition === "good" ? "Available" : a.condition === "damaged" ? "Damaged" : "Lost",
+      }));
     const good = filled.filter((x) => x.good > 0);
     if (good.length > 0) {
       await postTransaction(c, {
         type: "LOAN_RETURN", date: input.returnDate, loanId: loan.id, notes: loan.number,
-        lines: good.map((x) => ({ itemId: loan.lines.find((l) => l.id === x.lineId)!.itemId, change: x.good })),
+        lines: good.map((x) => ({ itemId: itemOf(x.lineId), change: x.good, assets: unitMoves(x, ["good"]) })),
       });
     }
-    await c.tx.loanReturn.create({
+    const record = await c.tx.loanReturn.create({
       data: {
         loanId: id, returnDate: toDate(input.returnDate), receivedById: actor.id, notes: input.notes, clientRequestId: key,
         lines: { create: filled.map((x) => ({ loanItemId: x.lineId, good: x.good, damaged: x.damaged, lost: x.lost })) },
       },
     });
+    // Damaged and lost units never touch stock; their status changes with the return record.
+    for (const x of filled) await moveAssets(c, itemOf(x.lineId), unitMoves(x, ["damaged", "lost"]), { loanReturnId: record.id });
     const stillOut = [...out.values()].reduce((n, q) => n + q, 0) - filled.reduce((n, x) => n + units(x), 0);
     if (stillOut === 0) {
       await c.tx.loan.update({ where: { id }, data: { status: "Completed", returnedAt: toDate(input.returnDate), receivedById: actor.id, returnNotes: input.notes } });

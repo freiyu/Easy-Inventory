@@ -300,7 +300,7 @@ export function rejectPurchase(actor: SessionUser, id: number, reason: string) {
  * BR-28, BR-31: full receipt, once. New-item lines become items (stock 0, generated code), then one IN posts the
  * requested quantities. All checks run first and everything is one transaction, so a failure leaves nothing behind.
  */
-export function receivePurchase(actor: SessionUser, id: number, input: { date: string; supplierId: number; lines: { unitPrice: number; minimumStock: number }[]; notes: string }) {
+export function receivePurchase(actor: SessionUser, id: number, input: { date: string; supplierId: number; lines: { unitPrice: number; minimumStock: number; serials?: string[]; warrantyEnd?: string | null }[]; notes: string }) {
   return write(actor, async (c) => {
     const p = await load(c, id, "receive");
     if (dayDiff(c.today, input.date) > 0) throw fail("VALIDATION_ERROR", e.fix, { date: e.receiveFuture });
@@ -325,7 +325,7 @@ export function receivePurchase(actor: SessionUser, id: number, input: { date: s
     }
     const transactionId = await postIncoming(c, {
       date: input.date, supplierId: supplier.id, notes: input.notes ? `${p.number}. ${input.notes}` : p.number,
-      lines: lines.map((l, i) => ({ itemId: itemIds[i], quantity: l.quantity, unitPrice: input.lines[i].unitPrice })),
+      lines: lines.map((l, i) => ({ itemId: itemIds[i], quantity: l.quantity, unitPrice: input.lines[i].unitPrice, serials: input.lines[i].serials, warrantyEnd: input.lines[i].warrantyEnd })),
     });
     for (const [i, row] of p.lines.entries()) {
       if (row.itemId === null) await c.tx.purchaseRequestItem.update({ where: { id: row.id }, data: { itemId: itemIds[i] } });

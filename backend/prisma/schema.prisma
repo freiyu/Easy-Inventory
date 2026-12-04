@@ -137,6 +137,8 @@ model Item {
   notes             String   @db.Text
   /// v1.2: file name only (never a client name), the file lives in <DATA_DIR>/photos; null = no photo.
   photoPath         String?  @map("photo_path") @db.VarChar(64)
+  /// v1.3 (6.4): tracked per unit; then currentStock equals the number of Available assets.
+  serialized        Boolean  @default(false)
   createdAt         DateTime @default(now()) @map("created_at")
   updatedAt         DateTime @updatedAt @map("updated_at")
 
@@ -148,6 +150,7 @@ model Item {
   purchaseLines  PurchaseRequestItem[]
   countLines     StockCountItem[]
   countSaveLines StockCountSaveItem[]
+  assets         Asset[]
 
   @@index([name])
   @@index([categoryId])
@@ -184,6 +187,7 @@ model StockTransaction {
   purchaseRequest PurchaseRequest?
   stockCountSave  StockCountSave?
   attachments     Attachment[]
+  assetMoves      AssetMove[]
 
   @@index([date])
   @@index([type, status])
@@ -257,6 +261,7 @@ model LoanItem {
   loan     Loan             @relation(fields: [loanId], references: [id], onDelete: Cascade)
   item     Item             @relation(fields: [itemId], references: [id])
   returned LoanReturnItem[]
+  assets   Asset[]
 
   @@index([loanId])
   @@index([itemId])
@@ -277,6 +282,7 @@ model LoanReturn {
   loan       Loan             @relation(fields: [loanId], references: [id], onDelete: Cascade)
   receivedBy User?            @relation("loanReturnReceiver", fields: [receivedById], references: [id])
   lines      LoanReturnItem[]
+  assetMoves AssetMove[]
 
   @@unique([loanId, clientRequestId])
   @@index([receivedById])
@@ -468,4 +474,49 @@ model Attachment {
   @@index([purchaseRequestId])
   @@index([transactionId])
   @@map("attachments")
+}
+
+/// v1.3 (requirement 6.4): one unit of a serialized item. status: Available, Borrowed, Damaged, Lost, Retired.
+model Asset {
+  id           Int       @id @default(autoincrement())
+  itemId       Int       @map("item_id")
+  /// Unique per item; the collation ignores case.
+  serial       String    @db.VarChar(64)
+  status       String    @db.VarChar(10)
+  /// Set while Borrowed: the holder is the borrower of that loan.
+  loanItemId   Int?      @map("loan_item_id")
+  purchaseDate DateTime? @map("purchase_date") @db.Date
+  warrantyEnd  DateTime? @map("warranty_end") @db.Date
+  notes        String    @db.Text
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  item     Item        @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  loanItem LoanItem?   @relation(fields: [loanItemId], references: [id], onDelete: SetNull)
+  moves    AssetMove[]
+
+  @@unique([itemId, serial])
+  @@index([loanItemId])
+  @@map("assets")
+}
+
+/// Every status change of a unit, with what caused it: a void restores exactly these units.
+model AssetMove {
+  id            Int      @id @default(autoincrement())
+  assetId       Int      @map("asset_id")
+  transactionId Int?     @map("transaction_id")
+  loanReturnId  Int?     @map("loan_return_id")
+  /// Empty when the unit was created by this move.
+  fromStatus    String   @default("") @map("from_status") @db.VarChar(10)
+  toStatus      String   @map("to_status") @db.VarChar(10)
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  asset       Asset             @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  transaction StockTransaction? @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+  loanReturn  LoanReturn?       @relation(fields: [loanReturnId], references: [id], onDelete: Cascade)
+
+  @@index([assetId])
+  @@index([transactionId])
+  @@index([loanReturnId])
+  @@map("asset_moves")
 }

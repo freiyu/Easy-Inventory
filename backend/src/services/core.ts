@@ -150,7 +150,58 @@ export interface PostInput {
   reversalOfId?: number | null;
   loanId?: number | null;
   clientRequestId?: string;
-  lines: { itemId: number; change: number; unitPrice?: number }[];
+  lines: { itemId: number; change: number; unitPrice?: number; assets?: AssetOp[] }[];
+}
+
+// ------------------------------------------------------------------ serialized assets (requirement 6.4)
+
+export type AssetStatus = "Available" | "Borrowed" | "Damaged" | "Lost" | "Retired";
+export type AssetOp =
+  /** A new unit, Available. */
+  | { serial: string; purchaseDate?: string | null; warrantyEnd?: string | null }
+  /** Moves one unit; refused unless it is in one of `from` (and, when given, held by loan line `heldBy`). */
+  | { id: number; from: AssetStatus[]; to: AssetStatus; loanItemId?: number | null; heldBy?: number }
+  /** Takes back a unit that a voided transaction created. */
+  | { id: number; remove: true };
+
+/** Applies unit changes of one item and records them. The caller holds the item's row lock. */
+export async function moveAssets(c: Ctx, itemId: number, ops: AssetOp[], cause: { transactionId?: number; loanReturnId?: number }) {
+  for (const op of ops) {
+    if ("serial" in op) {
+      if (await c.tx.asset.findFirst({ where: { itemId, serial: op.serial }, select: { id: true } })) throw fail("CONFLICT", t.errors.serialTaken(op.serial));
+      const a = await c.tx.asset.create({
+        data: { itemId, serial: op.serial, status: "Available", notes: "", purchaseDate: op.purchaseDate ? toDate(op.purchaseDate) : null, warrantyEnd: op.warrantyEnd ? toDate(op.warrantyEnd) : null },
+      });
+      await c.tx.assetMove.create({ data: { assetId: a.id, toStatus: "Available", ...cause } });
+      continue;
+    }
+    const a = await c.tx.asset.findFirst({ where: { id: op.id, itemId } });
+    if (!a) throw fail("BUSINESS_RULE_VIOLATION", t.errors.assetUnknown);
+    if ("remove" in op) {
+      await c.tx.asset.delete({ where: { id: a.id } });
+      continue;
+    }
+    if (!op.from.includes(a.status as AssetStatus) || (op.heldBy !== undefined && a.loanItemId !== op.heldBy)) {
+      throw fail("BUSINESS_RULE_VIOLATION", t.errors.assetNotAvailable(a.serial));
+    }
+    await c.tx.asset.update({ where: { id: a.id }, data: { status: op.to, loanItemId: op.loanItemId ?? null } });
+    await c.tx.assetMove.create({ data: { assetId: a.id, fromStatus: a.status, toStatus: op.to, ...cause } });
+  }
+}
+
+/** The typed serials of one incoming line: exactly one per unit, each different. */
+export function newUnits(quantity: number, serials: string[] | undefined, field: string, extra: { purchaseDate?: string; warrantyEnd?: string | null }): AssetOp[] {
+  const list = serials ?? [];
+  if (list.length !== quantity) throw fail("VALIDATION_ERROR", t.errors.serialCount(quantity), { [field]: t.errors.serialCount(quantity) });
+  if (new Set(list.map((x) => x.toLowerCase())).size !== list.length) throw fail("VALIDATION_ERROR", t.errors.serialDuplicate, { [field]: t.errors.serialDuplicate });
+  return list.map((serial) => ({ serial, ...extra }));
+}
+
+/** The chosen unit ids of one line: exactly `quantity` different ones. */
+export function pickedUnits(quantity: number, ids: number[] | undefined, field: string, move: { from: AssetStatus[]; to: AssetStatus; loanItemId?: number }): AssetOp[] {
+  const list = [...new Set(ids ?? [])];
+  if (list.length !== quantity || list.length !== (ids ?? []).length) throw fail("VALIDATION_ERROR", t.errors.serialCount(quantity), { [field]: t.errors.serialCount(quantity) });
+  return list.map((id) => ({ id, ...move }));
 }
 
 /**
@@ -194,6 +245,18 @@ export async function postTransaction(c: Ctx, input: PostInput): Promise<number>
     },
     select: { id: true },
   });
+  for (const l of input.lines) {
+    if (!l.assets?.length) continue;
+    if (!items.get(l.itemId)!.serialized) throw fail("BUSINESS_RULE_VIOLATION", t.errors.notSerialized(items.get(l.itemId)!.name));
+    await moveAssets(c, l.itemId, l.assets, { transactionId: created.id });
+  }
+  // The invariant of serialized items, checked on every path: Available units = stock. A path that names no units is refused here.
+  for (const [itemId, after] of balance) {
+    const item = items.get(itemId)!;
+    if (item.serialized && (await c.tx.asset.count({ where: { itemId, status: "Available" } })) !== after) {
+      throw fail("BUSINESS_RULE_VIOLATION", t.errors.assetsRequired(item.name));
+    }
+  }
   for (const [itemId, after] of balance) {
     const price = lastPrice.get(itemId);
     await c.tx.item.update({

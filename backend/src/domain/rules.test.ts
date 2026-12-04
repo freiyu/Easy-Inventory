@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseCsv, UNCLOSED_QUOTE } from "./csv";
 import {
   availableForLoan, daysOverdue, dueInDays, forecastDays, formatSequence, itemCode, loanActions, loanDisplayStatus, monthsBetween, purchaseActions, reorderQuantity, returnFloor,
-  safeCell, sequenceKey, stockStatus, suggestCode, totalsByItem,
+  safeCell, sequenceKey, stockStatus, suggestCode, totalsByItem, warrantyState
 } from "./rules";
 
 const admin = { id: 1, role: "Admin" as const };
@@ -184,4 +184,10 @@ describe("forecastDays (requirement 6.2)", () => {
     expect(forecastDays(0, 5)).toBe(0);
   });
   it("cannot be estimated without outgoing data", () => expect(forecastDays(10, 0)).toBeNull());
+});
+
+describe("warranty marks (requirement 6.4)", () => {
+  it("marks ended warranties and those ending within 30 days", () => {
+    expect(["2026-03-09", "2026-03-10", "2026-04-09", "2026-04-10", null].map((end) => warrantyState(end, "2026-03-10"))).toEqual(["expired", "soon", "soon", null, null]);
+  });
 });

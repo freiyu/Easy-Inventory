@@ -19,6 +19,7 @@ import * as pr from "./services/purchases";
 import * as rep from "./services/reports";
 import * as stock from "./services/stock";
 import * as files from "./services/attachments";
+import * as assets from "./services/assets";
 
 export const api = Router();
 
@@ -143,8 +144,16 @@ api.post("/loans/:id/submit", async (req, res) => send(res, await loans.submitLo
 api.post("/loans/:id/cancel", async (req, res) => send(res, await loans.cancelLoan(me(req), id(req))));
 api.post("/loans/:id/approve", admin, async (req, res) => send(res, await loans.approveLoan(me(req), id(req))));
 api.post("/loans/:id/reject", admin, async (req, res) => send(res, await loans.rejectLoan(me(req), id(req), parse(s.reasonSchema, req.body).reason)));
-api.post("/loans/:id/issue", admin, async (req, res) => send(res, await loans.issueLoan(me(req), id(req))));
+api.post("/loans/:id/issue", admin, async (req, res) => send(res, await loans.issueLoan(me(req), id(req), parse(s.issueSchema, req.body ?? {}).assets)));
 api.post("/loans/:id/return", admin, async (req, res) => send(res, await loans.returnLoan(me(req), id(req), parse(s.returnSchema, req.body))));
+
+// Serialized assets (requirement 6.4): Admin only.
+api.get("/items/:id/assets", admin, async (req, res) => send(res, await assets.listAssets(ctx(req), id(req), q(req))));
+api.post("/items/:id/serialize", admin, async (req, res) => send(res, await assets.serializeItem(me(req), id(req), parse(s.serializeSchema, req.body).serials)));
+api.delete("/items/:id/serialize", admin, async (req, res) => send(res, await assets.unserializeItem(me(req), id(req))));
+api.post("/items/:id/assets", admin, async (req, res) => send(res, await assets.addAssets(me(req), id(req), parse(s.addAssetsSchema, req.body)), 201));
+api.put("/assets/:id", admin, async (req, res) => send(res, await assets.updateAsset(me(req), id(req), parse(s.assetSchema, req.body))));
+api.post("/assets/:id/status", admin, async (req, res) => send(res, await assets.setAssetStatus(me(req), id(req), parse(s.assetStatusSchema, req.body))));
 
 // Attachments (requirement 6.3): Admin only. The body is the file itself; the limit is above the 5 MB rule so an oversize file gets the clear message.
 const attachmentBody = express.raw({ type: () => true, limit: "6mb" });

@@ -137,7 +137,7 @@ export function deleteSupplier(actor: SessionUser, id: number) {
 
 type ItemRow = {
   id: number; code: string; name: string; categoryId: number; subcategoryId: number | null; unit: string; currentStock: number; minimumStock: number;
-  lastPurchasePrice: unknown; supplierId: number | null; location: string; status: string; notes: string; photoPath: string | null; createdAt: Date; updatedAt: Date;
+  lastPurchasePrice: unknown; supplierId: number | null; location: string; status: string; notes: string; photoPath: string | null; serialized?: boolean; createdAt: Date; updatedAt: Date;
   category: { name: string }; subcategory: { name: string } | null; supplier: { name: string } | null;
 };
 const itemInclude = { category: { select: { name: true } }, subcategory: { select: { name: true } }, supplier: { select: { name: true } } } as const;
@@ -155,7 +155,7 @@ export function itemDto(admin: boolean, i: ItemRow, reserved: number) {
   if (!admin) return base;
   return {
     ...base, code: i.code, currentStock: i.currentStock, minimumStock: i.minimumStock, lastPurchasePrice: num(i.lastPurchasePrice as never) ?? 0,
-    supplierId: i.supplierId, supplierName: i.supplier?.name ?? "-", location: i.location, notes: i.notes,
+    supplierId: i.supplierId, supplierName: i.supplier?.name ?? "-", location: i.location, notes: i.notes, serialized: i.serialized,
     createdAt: iso(i.createdAt), updatedAt: iso(i.updatedAt),
   };
 }

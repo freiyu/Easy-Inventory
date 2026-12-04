@@ -74,17 +74,28 @@ function build(t: Strings) {
 
   const qtyLine = z.object({ itemId: id(v.selectItem), quantity: whole(f.quantity, 1) });
 
+  // Serialized assets (requirement 6.4): new serials on the way in, chosen unit ids on the way out.
+  const serial = z.string().trim().min(1, v.required(f.serial)).max(64, v.tooLong(f.serial, 64));
+  const serials = z.array(serial).max(500, v.tooLarge(f.item));
+  const unitIds = z.array(id(v.selectItem)).max(500, v.tooLarge(f.item));
+  const optDate = (label: string) => date(label).nullable().default(null);
+  const serializeSchema = z.object({ serials: serials.default([]) });
+  const addAssetsSchema = z.object({ serials: serials.min(1, v.atLeastOneLine), reason: text(f.reason, 2000), warrantyEnd: optDate(f.warrantyEnd) });
+  const assetSchema = z.object({ serial, purchaseDate: optDate(f.date), warrantyEnd: optDate(f.warrantyEnd), notes: optText(t.common.optional) });
+  const assetStatusSchema = z.object({ status: z.enum(["Available", "Damaged", "Lost", "Retired"]), reason: text(f.reason, 2000) });
+  const issueSchema = z.object({ assets: z.array(z.object({ lineId: id(v.selectItem), assetIds: unitIds })).max(200).default([]) });
+
   const incomingSchema = z.object({
     date: date(f.date),
     supplierId: id(v.selectSupplier),
-    lines: lines(qtyLine.extend({ unitPrice: money(f.unitPrice) })),
+    lines: lines(qtyLine.extend({ unitPrice: money(f.unitPrice), serials: serials.optional(), warrantyEnd: optDate(f.warrantyEnd) })),
     notes: optText(t.common.optional),
     clientRequestId,
   });
   const outgoingSchema = z.object({
     date: date(f.date),
     destination: text(f.destination, 200),
-    lines: lines(qtyLine),
+    lines: lines(qtyLine.extend({ assetIds: unitIds.optional() })),
     notes: optText(t.common.optional),
     clientRequestId,
   });
@@ -122,7 +133,11 @@ function build(t: Strings) {
     })
     .refine((d) => d.expectedReturnDate >= d.loanDate, { path: ["expectedReturnDate"], message: v.expectedAfterLoan });
   // Without `lines`, everything still out comes back as good: clients from before 1.3 keep working.
-  const returnLine = z.object({ lineId: id(v.selectItem), good: whole(f.good, 0), damaged: whole(f.damaged, 0), lost: whole(f.lost, 0) });
+  // For a serialized line the counts come from the units and their condition (requirement 6.4).
+  const returnLine = z.object({
+    lineId: id(v.selectItem), good: whole(f.good, 0).default(0), damaged: whole(f.damaged, 0).default(0), lost: whole(f.lost, 0).default(0),
+    assets: z.array(z.object({ assetId: id(v.selectItem), condition: z.enum(["good", "damaged", "lost"]) })).max(500).optional(),
+  });
   const returnSchema = z.object({ returnDate: date(f.returnDate), notes: optText(f.returnNote), lines: lines(returnLine).optional(), clientRequestId });
 
   // A line is an existing item or a new item, never both (BR-31). The service checks names, categories and units.
@@ -151,7 +166,7 @@ function build(t: Strings) {
   const receiveSchema = z.object({
     date: date(f.receivedDate),
     supplierId: id(v.selectSupplier),
-    lines: z.array(z.object({ unitPrice: money(f.unitPrice), minimumStock: whole(f.minimumStock, 0).default(0) })).min(1, v.atLeastOneLine),
+    lines: z.array(z.object({ unitPrice: money(f.unitPrice), minimumStock: whole(f.minimumStock, 0).default(0), serials: serials.optional(), warrantyEnd: optDate(f.warrantyEnd) })).min(1, v.atLeastOneLine),
     notes: optText(t.common.optional),
   });
 
@@ -160,6 +175,7 @@ function build(t: Strings) {
   return {
     loginSchema, firstAdminSchema, changePasswordSchema, categorySchema, supplierSchema, itemSchema, userSchema, incomingSchema,
     outgoingSchema, adjustmentSchema, reasonSchema, loanSchema, returnSchema, countSchema, countedSchema, countNameSchema, countItemsSchema, purchaseSchema, reorderSchema, receiveSchema, csvSchema,
+    serializeSchema, addAssetsSchema, assetSchema, assetStatusSchema, issueSchema,
   };
 }
 

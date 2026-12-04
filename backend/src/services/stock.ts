@@ -7,7 +7,7 @@ import { attachmentDto } from "./attachments";
 import { ALL_ROWS, clampPage, filterId, filterValue, pageParams, sortParam, type Query } from "../list";
 import { t, type StockTxType } from "../shared";
 import {
-  assertActive, iso, lockItems, lockRow, log, num, once, postTransaction, reader, requestKey, reservedByItem, toDate, write, ymd, type Ctx, type SessionUser,
+  assertActive, iso, lockItems, lockRow, log, num, once, postTransaction, reader, requestKey, reservedByItem, toDate, write, ymd, newUnits, pickedUnits, type AssetOp, type AssetStatus, type Ctx, type SessionUser,
 } from "./core";
 
 const e = t.errors;
@@ -92,7 +92,11 @@ export async function listTransactions(c: Ctx, q: Query) {
 export async function oneTransaction(c: Ctx, id: number) {
   const x = await c.tx.stockTransaction.findUnique({ where: { id }, include: txInclude });
   if (!x) throw notFound();
-  return { ...txDto(x), attachments: (await c.tx.attachment.findMany({ where: { transactionId: id }, orderBy: { id: "asc" } })).map(attachmentDto) };
+  const dto = txDto(x);
+  // The serials this transaction moved, per item (empty for items not tracked by serial).
+  const moves = await c.tx.assetMove.findMany({ where: { transactionId: id }, orderBy: { id: "asc" }, include: { asset: { select: { itemId: true, serial: true } } } });
+  const lines = dto.lines.map((l) => ({ ...l, serials: moves.filter((m) => m.asset.itemId === l.itemId).map((m) => m.asset.serial) }));
+  return { ...dto, lines, attachments: (await c.tx.attachment.findMany({ where: { transactionId: id }, orderBy: { id: "asc" } })).map(attachmentDto) };
 }
 
 /** Ledger lines (GET /stock/history and the movements report). */
@@ -158,7 +162,7 @@ function idempotent(actor: SessionUser, key: string | undefined, create: () => P
 export interface IncomingInput {
   date: string;
   supplierId: number;
-  lines: { itemId: number; quantity: number; unitPrice: number }[];
+  lines: { itemId: number; quantity: number; unitPrice: number; serials?: string[]; warrantyEnd?: string | null }[];
   notes: string;
   clientRequestId?: string;
 }
@@ -168,10 +172,14 @@ export async function postIncoming(c: Ctx, input: IncomingInput): Promise<number
   const supplier = await c.tx.supplier.findUnique({ where: { id: input.supplierId } });
   if (!supplier) throw fail("VALIDATION_ERROR", e.fix, { supplierId: t.validation.selectSupplier });
   if (supplier.status !== "Active") throw fail("BUSINESS_RULE_VIOLATION", e.supplierInactive(supplier.name));
-  assertActive((await lockItems(c.tx, input.lines.map((l) => l.itemId))).values());
+  const items = await lockItems(c.tx, input.lines.map((l) => l.itemId));
+  assertActive(items.values());
   const id = await postTransaction(c, {
     type: "IN", date: input.date, supplierId: supplier.id, notes: input.notes, clientRequestId: input.clientRequestId,
-    lines: input.lines.map((l) => ({ itemId: l.itemId, change: l.quantity, unitPrice: l.unitPrice })),
+    lines: input.lines.map((l, i) => ({
+      itemId: l.itemId, change: l.quantity, unitPrice: l.unitPrice,
+      assets: items.get(l.itemId)!.serialized ? newUnits(l.quantity, l.serials, `lines.${i}.serials`, { purchaseDate: input.date, warrantyEnd: l.warrantyEnd }) : undefined,
+    })),
   });
   await log(c, "Incoming stock posted", "Stock", await numberOf(c, id));
   return id;
@@ -182,7 +190,7 @@ export function stockIn(actor: SessionUser, input: IncomingInput) {
 }
 
 /** Outgoing stock must not use units reserved by approved loans (PRD 4.5, BR-07). */
-export function stockOut(actor: SessionUser, input: { date: string; destination: string; lines: { itemId: number; quantity: number }[]; notes: string; clientRequestId?: string }) {
+export function stockOut(actor: SessionUser, input: { date: string; destination: string; lines: { itemId: number; quantity: number; assetIds?: number[] }[]; notes: string; clientRequestId?: string }) {
   return idempotent(actor, input.clientRequestId, () => write(actor, async (c) => {
     const items = await lockItems(c.tx, input.lines.map((l) => l.itemId));
     assertActive(items.values());
@@ -196,7 +204,10 @@ export function stockOut(actor: SessionUser, input: { date: string; destination:
     }
     const id = await postTransaction(c, {
       type: "OUT", date: input.date, destination: input.destination, notes: input.notes, clientRequestId: input.clientRequestId,
-      lines: input.lines.map((l) => ({ itemId: l.itemId, change: -l.quantity })),
+      lines: input.lines.map((l, i) => ({
+        itemId: l.itemId, change: -l.quantity,
+        assets: items.get(l.itemId)!.serialized ? pickedUnits(l.quantity, l.assetIds, `lines.${i}.assetIds`, { from: ["Available"], to: "Retired" }) : undefined,
+      })),
     });
     await log(c, "Outgoing stock posted", "Stock", await numberOf(c, id));
     return id;
@@ -207,6 +218,7 @@ export function stockAdjustment(actor: SessionUser, input: { date: string; itemI
   return idempotent(actor, input.clientRequestId, () => write(actor, async (c) => {
     const item = (await lockItems(c.tx, [input.itemId])).get(input.itemId)!;
     assertActive([item]);
+    if (item.serialized) throw fail("BUSINESS_RULE_VIOLATION", e.assetAdjustment);
     const diff = input.physical - item.currentStock;
     if (diff === 0) throw fail("VALIDATION_ERROR", e.fix, { physical: t.validation.differenceZero });
     const id = await postTransaction(c, {
@@ -226,8 +238,22 @@ export function voidTransaction(actor: SessionUser, id: number, reason: string) 
     const x = await c.tx.stockTransaction.findUniqueOrThrow({ where: { id }, include: { lines: true } });
     if (!VOIDABLE.includes(x.type)) throw fail("BUSINESS_RULE_VIOLATION", e.voidLoanMovement);
     if (x.status === "Voided") throw fail("BUSINESS_RULE_VIOLATION", e.voidAlready);
+    // The same units go back (requirement 6.4); refused once any of them has moved again.
+    await lockItems(c.tx, x.lines.map((l) => l.itemId));
+    const undo = new Map<number, AssetOp[]>();
+    for (const m of await c.tx.assetMove.findMany({ where: { transactionId: x.id }, include: { asset: true } })) {
+      const later = await c.tx.assetMove.count({ where: { assetId: m.assetId, id: { gt: m.id } } });
+      if (later > 0 || m.asset.status !== m.toStatus) throw fail("BUSINESS_RULE_VIOLATION", e.voidAssetMoved(m.asset.serial));
+      const op: AssetOp = m.fromStatus === "" ? { id: m.assetId, remove: true } : { id: m.assetId, from: [m.toStatus as AssetStatus], to: m.fromStatus as AssetStatus };
+      undo.set(m.asset.itemId, [...(undo.get(m.asset.itemId) ?? []), op]);
+    }
+    const reversed = x.lines.map((l) => {
+      const assets = undo.get(l.itemId);
+      undo.delete(l.itemId); // once, also when the item has two lines
+      return { itemId: l.itemId, change: -l.quantityChange, assets };
+    });
     try {
-      await postTransaction(c, { type: "REVERSAL", date: c.today, reason, reversalOfId: x.id, lines: x.lines.map((l) => ({ itemId: l.itemId, change: -l.quantityChange })) });
+      await postTransaction(c, { type: "REVERSAL", date: c.today, reason, reversalOfId: x.id, lines: reversed });
     } catch (err) {
       throw (err as { code?: string }).code === "INSUFFICIENT_STOCK" ? fail("BUSINESS_RULE_VIOLATION", e.voidNegative) : err;
     }
