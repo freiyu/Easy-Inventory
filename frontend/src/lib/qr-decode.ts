@@ -1,6 +1,9 @@
 // Reading a QR label from a photo, in the browser (REQUIREMENT 5.4). The photo never leaves the device.
 // ZXing (WebAssembly) reads photos of screens and tilted or soft labels that simpler readers miss. The library and
 // its .wasm file load only when something is scanned, and the file is served by EZI itself, never from a CDN.
+// When it gives up, qr-rescue.ts repairs the picture and tries again.
+
+import { deblur, rebuild } from "./qr-rescue";
 
 export async function decodeQr(image: ImageData): Promise<string | null> {
   const { readBarcodes } = await import("zxing-wasm/reader");
@@ -47,14 +50,45 @@ interface Attempt { max: number; pad?: boolean; sharpen?: boolean }
 
 /**
  * Tried in this order until one reads (measured on simulated phone photos). The plain ones are quick. A white margin
- * gives back the quiet zone of a label cut at the edge; sharpening rescues soft ones. A code cut into its corner
- * squares, or badly blurred, stays unreadable.
+ * gives back the quiet zone of a label cut at the edge; sharpening rescues soft ones.
  */
 const ATTEMPTS: Attempt[] = [
   ...[1600, 1000, 600].map((max) => ({ max })),
   ...[1600, 1000, 600, 400, 280].map((max) => ({ max, pad: true })),
   ...[600, 400, 280].map((max) => ({ max, pad: true, sharpen: true })),
 ];
+
+/** The photo shrunk to `max` on its longer side, with a white margin if `pad`; `keep` takes only that much of its middle. */
+export type View = (max: number, pad: boolean, keep?: number) => ImageData;
+
+/** Every way of reading a photo, cheapest first. Null when none finds a code. */
+export async function readPhoto(view: View): Promise<string | null> {
+  for (const { max, pad, sharpen } of ATTEMPTS) {
+    const image = view(max, !!pad);
+    const found = await decodeQr(sharpen ? unsharp(image, Math.max(2, Math.round(max / 60)), 2) : image);
+    if (found) return found;
+  }
+  // Corner squares cut off or hidden: draw them again.
+  for (const max of [600, 400, 280]) {
+    for (const clean of rebuild(view(max, false))) {
+      const found = await decodeQr(clean);
+      if (found) return found;
+    }
+  }
+  // Soft or shaken: take guessed blurs back out, of the whole photo and then of its middle (a small label).
+  let tries = 0;
+  for (const kind of ["soft", "shake"] as const) {
+    for (const keep of [1, 0.55]) {
+      for (const image of deblur(view(200, false, keep), kind)) {
+        let found = await decodeQr(image);
+        if (!found && kind === "soft") for (const clean of rebuild(image)) if ((found = await decodeQr(clean))) break;
+        if (found) return found;
+        if (++tries % 5 === 0) await new Promise((done) => setTimeout(done)); // lets the page keep drawing
+      }
+    }
+  }
+  return null;
+}
 
 let prepared = false;
 async function loadReader() {
@@ -73,19 +107,17 @@ export async function readQrFromFile(file: Blob): Promise<string | null> {
   const g = canvas.getContext("2d", { willReadFrequently: true })!;
   try {
     await loadReader();
-    for (const { max, pad, sharpen } of ATTEMPTS) {
-      const [w, h] = scaledSize(bitmap.width, bitmap.height, max);
+    return await readPhoto((max, pad, keep = 1) => {
+      const sw = bitmap.width * keep, sh = bitmap.height * keep;
+      const [w, h] = scaledSize(sw, sh, max);
       const margin = pad ? Math.round(Math.max(w, h) * 0.12) : 0;
       canvas.width = w + 2 * margin;
       canvas.height = h + 2 * margin;
       g.fillStyle = "white";
       g.fillRect(0, 0, canvas.width, canvas.height);
-      g.drawImage(bitmap, margin, margin, w, h);
-      const image = g.getImageData(0, 0, canvas.width, canvas.height);
-      const found = await decodeQr(sharpen ? unsharp(image, Math.max(2, Math.round(max / 60)), 2) : image);
-      if (found) return found;
-    }
-    return null;
+      g.drawImage(bitmap, (bitmap.width - sw) / 2, (bitmap.height - sh) / 2, sw, sh, margin, margin, w, h);
+      return g.getImageData(0, 0, canvas.width, canvas.height);
+    });
   } finally {
     bitmap.close();
   }

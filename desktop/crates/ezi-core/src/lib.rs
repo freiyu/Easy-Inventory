@@ -2,6 +2,7 @@
 
 pub mod api;
 pub mod qr;
+mod qr_rescue;
 pub mod files;
 pub mod forms;
 pub mod format;
