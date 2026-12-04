@@ -197,3 +197,19 @@ test("Staff reach no unit endpoint", async () => {
   ]) expect((await r).status).toBe(403);
   expect(await staff.ok("GET", `/items/${laptop}`)).not.toHaveProperty("serialized");
 });
+
+test("reservations, CSV import and the reorder list keep working around serialized items", async () => {
+  const free = (await admin.ok("GET", `/items/${laptop}`)).availableForLoan as number;
+  const loan = await staff.ok("POST", "/loans", request(free));
+  await admin.ok("POST", `/loans/${loan.id}/approve`); // everything reserved
+  const [first] = (await units()).filter((u) => u.status === "Available");
+  expect(await code(admin.post("/stock/out", outgoing([{ itemId: laptop, quantity: 1, assetIds: [first.id] }])))).toBe("INSUFFICIENT_STOCK");
+  await admin.ok("POST", `/loans/${loan.id}/cancel`);
+
+  const csv = "name,category,subcategory,unit,opening_stock\nMonitor,Elektronik Test,Perangkat Test,pcs,3";
+  const cat = (await admin.ok("GET", "/categories"))[0].name;
+  const sub = (await admin.ok("GET", "/subcategories"))[0].name;
+  await admin.ok("POST", "/items/import", { csv: csv.replace("Elektronik Test", cat).replace("Perangkat Test", sub) });
+  expect((await admin.ok("GET", "/items?search=Monitor"))[0].serialized).toBe(false); // imported items are ordinary
+  await consistent();
+});
