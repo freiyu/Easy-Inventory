@@ -19,7 +19,7 @@ import { promisify } from "node:util";
 import mariadb from "mariadb";
 import {
   addresses, APP_SERVICE, DB_NAME, DB_PORT, DB_SERVICE, DB_USER, formatEnv, layout, newConfig, optionsOf, parsePort, readEnv, runInstallerCmd,
-  runUpdaterCmd, secret, taskXml, UPDATER_INSTALL_TASK, UPDATER_TASK, updatePaths, utf16, withOptions, withServerSettings, type Layout, type Options,
+  runUpdaterCmd, secret, taskXml, UPDATER_INSTALL_TASK, UPDATER_TASK, updatePaths, utf16, withOptions, withServerSettings, type Layout, type Options, serviceWritable,
 } from "./host";
 import { flagsDirOf, isIdle, runAutoUpdate, sourceFromConfig } from "../services/update";
 import { VERSION } from "../version";
@@ -113,17 +113,20 @@ async function installAppService(o: Options) {
 `;
   writeFileSync(path.join(L.service, "ezi-service.xml"), xml);
   if ((await serviceState(APP_SERVICE)) === "missing") await sh(path.join(L.service, "ezi-service.exe"), ["install"]);
-  // Least privilege: the app runs as LocalService, which can read the config and write only backups and logs.
+  // Least privilege: the app runs as LocalService, which can read the config and write only the folders in serviceWritable.
   await sh("sc.exe", ["config", APP_SERVICE, "obj=", "NT AUTHORITY\\LocalService", "password=", ""]);
   await setStart(APP_SERVICE, o.autostart);
 }
 
-/** Folder permissions: the data folder is private; the app service reads config and writes backups and logs. */
+/** Folder permissions: the data folder is private; the app service reads config and writes the folders in serviceWritable. */
 async function lockFolders() {
   const ADMINS = "*S-1-5-32-544", SYSTEM = "*S-1-5-18", LOCAL_SERVICE = "*S-1-5-19";
   await sh("icacls.exe", [L.dataDir, "/inheritance:r", "/grant:r", `${ADMINS}:(OI)(CI)F`, `${SYSTEM}:(OI)(CI)F`, `${LOCAL_SERVICE}:(RX)`]);
   await sh("icacls.exe", [L.config, "/grant:r", `${LOCAL_SERVICE}:(OI)(CI)RX`]);
-  for (const dir of [L.backups, L.logs]) await sh("icacls.exe", [dir, "/grant:r", `${LOCAL_SERVICE}:(OI)(CI)M`]);
+  for (const dir of serviceWritable(L)) {
+    mkdirSync(dir, { recursive: true }); // photos (missing until 1.3.2) and attachments may not exist yet
+    await sh("icacls.exe", [dir, "/grant:r", `${LOCAL_SERVICE}:(OI)(CI)M`]);
+  }
   // Update folder: the web service may READ the status and write only the two switches in `flags`. Nothing else in it is writable by
   // LocalService, because SYSTEM runs the scripts and the installer found there (writable would mean a way to take over the PC).
   const flags = flagsDirOf(L.update);

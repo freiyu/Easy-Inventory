@@ -7,6 +7,7 @@ import { filterId, filterValue, matches, paged, type Query } from "../list";
 import { isUnit, type PurchaseInput, type ReorderInput } from "../schemas";
 import { dayDiff, t, type PurchaseStatus } from "../shared";
 import { iso, isAdmin, isoOrNull, lockItemNames, lockItems, lockRow, log, nextNumber, num, once, reader, requestKey, toDate, write, ymd, ymdOrNull, type Ctx, type SessionUser } from "./core";
+import { attachmentDto } from "./attachments";
 import { insertItem, lockCategories } from "./master";
 import { postIncoming } from "./stock";
 
@@ -14,6 +15,7 @@ const e = t.errors;
 const name = { select: { name: true } } as const;
 const prInclude = {
   requester: name, approvedBy: name, receivedBy: name, supplier: name,
+  attachments: { orderBy: { id: "asc" } },
   transaction: { select: { number: true, status: true } },
   lines: {
     orderBy: { id: "asc" },
@@ -50,7 +52,7 @@ function purchaseDto(c: Ctx, p: PrRow) {
     lines, allowedActions: purchaseActions({ status, requesterId: p.requesterId }, c.actor), createdAt: iso(p.createdAt), updatedAt: iso(p.updatedAt),
   };
   if (!admin) return dto;
-  return { ...dto, supplierId: p.supplierId, supplierName: p.supplier?.name ?? "-", transactionId: p.transactionId, transactionNumber: p.transaction?.number ?? "", receiptVoided: p.transaction?.status === "Voided" };
+  return { ...dto, attachments: p.attachments.map(attachmentDto), supplierId: p.supplierId, supplierName: p.supplier?.name ?? "-", transactionId: p.transactionId, transactionNumber: p.transaction?.number ?? "", receiptVoided: p.transaction?.status === "Voided" };
 }
 
 /** Staff see only their own requests (PRD 3.2); anything else looks like it does not exist. */

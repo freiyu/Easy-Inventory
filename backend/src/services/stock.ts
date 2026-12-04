@@ -3,6 +3,7 @@
 import type { Prisma } from "../db";
 import { totalsByItem } from "../domain/rules";
 import { fail, notFound } from "../http";
+import { attachmentDto } from "./attachments";
 import { ALL_ROWS, clampPage, filterId, filterValue, pageParams, sortParam, type Query } from "../list";
 import { t, type StockTxType } from "../shared";
 import {
@@ -91,7 +92,7 @@ export async function listTransactions(c: Ctx, q: Query) {
 export async function oneTransaction(c: Ctx, id: number) {
   const x = await c.tx.stockTransaction.findUnique({ where: { id }, include: txInclude });
   if (!x) throw notFound();
-  return txDto(x);
+  return { ...txDto(x), attachments: (await c.tx.attachment.findMany({ where: { transactionId: id }, orderBy: { id: "asc" } })).map(attachmentDto) };
 }
 
 /** Ledger lines (GET /stock/history and the movements report). */

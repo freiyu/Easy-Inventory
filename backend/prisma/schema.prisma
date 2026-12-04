@@ -183,6 +183,7 @@ model StockTransaction {
   lines           StockTransactionItem[]
   purchaseRequest PurchaseRequest?
   stockCountSave  StockCountSave?
+  attachments     Attachment[]
 
   @@index([date])
   @@index([type, status])
@@ -392,6 +393,7 @@ model PurchaseRequest {
   receivedBy  User?                 @relation("purchaseReceiver", fields: [receivedById], references: [id])
   transaction StockTransaction?     @relation(fields: [transactionId], references: [id], onDelete: Restrict)
   lines       PurchaseRequestItem[]
+  attachments Attachment[]
   supplier    Supplier?             @relation(fields: [supplierId], references: [id], onDelete: SetNull)
 
   @@index([status])
@@ -448,4 +450,22 @@ model NumberSequence {
   value Int
 
   @@map("number_sequences")
+}
+
+/// v1.3 (requirement 6.3): a photo or PDF receipt on one purchase request or one incoming stock. The file lives in <DATA_DIR>/attachments.
+model Attachment {
+  id                Int      @id @default(autoincrement())
+  purchaseRequestId Int?     @map("purchase_request_id")
+  transactionId     Int?     @map("transaction_id")
+  /// Made by the server (random hex plus the type found in the file's bytes), never from the client.
+  fileName          String   @unique @map("file_name") @db.VarChar(40)
+  size              Int
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  purchaseRequest PurchaseRequest?  @relation(fields: [purchaseRequestId], references: [id], onDelete: Cascade)
+  transaction     StockTransaction? @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+
+  @@index([purchaseRequestId])
+  @@index([transactionId])
+  @@map("attachments")
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addresses, cmdSafe, formatEnv, layout, newConfig, optionsOf, parsePort, readEnv, runInstallerCmd, runUpdaterCmd, taskXml, updatePaths, utf16, withOptions, withServerSettings } from "./host";
+import { addresses, cmdSafe, formatEnv, layout, newConfig, optionsOf, parsePort, readEnv, runInstallerCmd, runUpdaterCmd, taskXml, updatePaths, utf16, withOptions, withServerSettings, serviceWritable } from "./host";
 
 const l = layout("C:\\Program Files\\EZI", "C:\\ProgramData\\EZI");
 
@@ -84,5 +84,11 @@ describe("automatic update scripts", () => {
     const b = utf16("<a/>");
     expect([b[0], b[1]]).toEqual([0xff, 0xfe]);
     expect(b.subarray(2).toString("utf16le")).toBe("<a/>");
+  });
+});
+
+describe("folders the service may write", () => {
+  it("covers every folder the app writes under the data folder (item photos failed without it)", () => {
+    expect(serviceWritable(l)).toEqual(["backups", "logs", "photos", "attachments"].map((d) => `C:\\ProgramData\\EZI\\${d}`));
   });
 });

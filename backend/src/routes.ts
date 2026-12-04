@@ -18,6 +18,7 @@ import * as photos from "./services/photos";
 import * as pr from "./services/purchases";
 import * as rep from "./services/reports";
 import * as stock from "./services/stock";
+import * as files from "./services/attachments";
 
 export const api = Router();
 
@@ -144,6 +145,20 @@ api.post("/loans/:id/approve", admin, async (req, res) => send(res, await loans.
 api.post("/loans/:id/reject", admin, async (req, res) => send(res, await loans.rejectLoan(me(req), id(req), parse(s.reasonSchema, req.body).reason)));
 api.post("/loans/:id/issue", admin, async (req, res) => send(res, await loans.issueLoan(me(req), id(req))));
 api.post("/loans/:id/return", admin, async (req, res) => send(res, await loans.returnLoan(me(req), id(req), parse(s.returnSchema, req.body))));
+
+// Attachments (requirement 6.3): Admin only. The body is the file itself; the limit is above the 5 MB rule so an oversize file gets the clear message.
+const attachmentBody = express.raw({ type: () => true, limit: "6mb" });
+for (const [path, parent] of [["/purchase-requests", "purchase"], ["/stock/transactions", "transaction"]] as const) {
+  api.post(`${path}/:id/attachments`, admin, attachmentBody, async (req, res) =>
+    send(res, await files.addAttachment(me(req), parent, id(req), Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0)), 201));
+}
+api.get("/attachments/:id", admin, async (req, res, next) => {
+  const { file, mime, downloadName } = await files.attachmentFile(ctx(req), id(req));
+  // Uploaded bytes never run as a page of this site: always a download, sandboxed, with the type the server found.
+  res.sendFile(file, { cacheControl: false, headers: { "Content-Type": mime, "Content-Disposition": `attachment; filename="${downloadName}"`, "Content-Security-Policy": "default-src 'none'; sandbox" } },
+    (err) => err && next(err));
+});
+api.delete("/attachments/:id", admin, async (req, res) => send(res, await files.removeAttachment(me(req), id(req))));
 
 // Purchase requests (Staff: own only)
 api.get("/purchase-requests", async (req, res) => sendList(res, await pr.listPurchases(ctx(req), q(req))));

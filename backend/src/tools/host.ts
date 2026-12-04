@@ -26,11 +26,16 @@ export function layout(programDir: string, dataDir: string) {
     mysqlData: path.join(dataDir, "mysql-data"),
     backups: path.join(dataDir, "backups"),
     logs: path.join(dataDir, "logs"),
+    photos: path.join(dataDir, "photos"),
+    attachments: path.join(dataDir, "attachments"),
     /** Downloaded installers and the update status; the web service (LocalService) may write here, it holds nothing secret. */
     update: path.join(dataDir, "update"),
   };
 }
 export type Layout = ReturnType<typeof layout>;
+
+/** The data folders the app service (LocalService) writes into. Every folder the app writes under DATA_DIR must be here. */
+export const serviceWritable = (l: Layout) => [l.backups, l.logs, l.photos, l.attachments];
 
 /** Hex secrets: no characters that need escaping in a URL, an options file or the env file. */
 export const secret = (bytes = 24) => randomBytes(bytes).toString("hex");
