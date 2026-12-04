@@ -61,6 +61,9 @@ export default function AdjustmentPage() {
               {(p) => <Input {...p} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}
             </Field>
           </div>
+          <div aria-live="polite" className="px-(--card-spacing) empty:hidden">
+            {item?.serialized && <InlineAlert tone="info">{t.errors.assetAdjustment} <Link className="text-link underline" href={`/items/view?id=${item.id}`}>{t.assets.openItem}</Link></InlineAlert>}
+          </div>
           <div className="grid gap-4 px-(--card-spacing) sm:grid-cols-3">
             <Field label={t.fields.systemStock} hint={item ? t.stock.reservedNote(systemStock - item.availableForLoan) : undefined}>
               {(p) => <Input {...p} readOnly disabled value={item ? `${formatNumber(systemStock)} ${item.unit}` : "-"} />}
@@ -80,11 +83,6 @@ export default function AdjustmentPage() {
               {(p) => <Textarea {...p} rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />}
             </Field>
           </div>
-          {item?.serialized && (
-            <div className="px-(--card-spacing)">
-              <InlineAlert tone="info">{t.assets.noAdjust} <Link className="underline" href={`/items/view?id=${item.id}`}>{t.assets.openItem}</Link></InlineAlert>
-            </div>
-          )}
           {errors._form && <div className="px-(--card-spacing)"><InlineAlert>{errors._form}</InlineAlert></div>}
           <div className="flex justify-end gap-2 border-t px-(--card-spacing) pt-6">
             <Button type="button" variant="outline" disabled={pending} onClick={() => router.back()}>{t.common.cancel}</Button>

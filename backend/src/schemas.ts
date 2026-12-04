@@ -76,7 +76,11 @@ function build(t: Strings) {
 
   // Serialized assets (requirement 6.4): new serials on the way in, chosen unit ids on the way out.
   const serial = z.string().trim().min(1, v.required(f.serial)).max(64, v.tooLong(f.serial, 64));
-  const serials = z.array(serial).max(500, v.tooLarge(f.item));
+  // A bad entry is reported on the list itself, which is the field the forms show.
+  const serials = z.array(z.string().trim()).max(500, v.tooLarge(f.serial)).superRefine((list, ctx) => {
+    const bad = list.find((x) => x.length === 0 || x.length > 64);
+    if (bad !== undefined) ctx.addIssue({ code: "custom", message: bad ? v.tooLong(f.serial, 64) : v.required(f.serial) });
+  });
   const unitIds = z.array(id(v.selectItem)).max(500, v.tooLarge(f.item));
   const optDate = (label: string) => date(label).nullable().default(null);
   const serializeSchema = z.object({ serials: serials.default([]) });
@@ -135,9 +139,12 @@ function build(t: Strings) {
   // Without `lines`, everything still out comes back as good: clients from before 1.3 keep working.
   // For a serialized line the counts come from the units and their condition (requirement 6.4).
   const returnLine = z.object({
-    lineId: id(v.selectItem), good: whole(f.good, 0).default(0), damaged: whole(f.damaged, 0).default(0), lost: whole(f.lost, 0).default(0),
+    lineId: id(v.selectItem), good: whole(f.good, 0).optional(), damaged: whole(f.damaged, 0).optional(), lost: whole(f.lost, 0).optional(),
     assets: z.array(z.object({ assetId: id(v.selectItem), condition: z.enum(["good", "damaged", "lost"]) })).max(500).optional(),
-  });
+  }).superRefine((l, ctx) => {
+    if (l.assets) return;
+    for (const k of ["good", "damaged", "lost"] as const) if (l[k] === undefined) ctx.addIssue({ code: "custom", path: [k], message: v.whole(f[k]) });
+  }).transform((l) => ({ ...l, good: l.good ?? 0, damaged: l.damaged ?? 0, lost: l.lost ?? 0 }));
   const returnSchema = z.object({ returnDate: date(f.returnDate), notes: optText(f.returnNote), lines: lines(returnLine).optional(), clientRequestId });
 
   // A line is an existing item or a new item, never both (BR-31). The service checks names, categories and units.

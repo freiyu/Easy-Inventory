@@ -178,7 +178,7 @@ export async function postIncoming(c: Ctx, input: IncomingInput): Promise<number
     type: "IN", date: input.date, supplierId: supplier.id, notes: input.notes, clientRequestId: input.clientRequestId,
     lines: input.lines.map((l, i) => ({
       itemId: l.itemId, change: l.quantity, unitPrice: l.unitPrice,
-      assets: items.get(l.itemId)!.serialized ? newUnits(l.quantity, l.serials, `lines.${i}.serials`, { purchaseDate: input.date, warrantyEnd: l.warrantyEnd }) : undefined,
+      assets: items.get(l.itemId)!.serialized ? newUnits(l.quantity, l.serials, `lines.${i}.serials`, { purchaseDate: input.date, warrantyEnd: l.warrantyEnd }, items.get(l.itemId)!.name) : undefined,
     })),
   });
   await log(c, "Incoming stock posted", "Stock", await numberOf(c, id));
@@ -206,7 +206,7 @@ export function stockOut(actor: SessionUser, input: { date: string; destination:
       type: "OUT", date: input.date, destination: input.destination, notes: input.notes, clientRequestId: input.clientRequestId,
       lines: input.lines.map((l, i) => ({
         itemId: l.itemId, change: -l.quantity,
-        assets: items.get(l.itemId)!.serialized ? pickedUnits(l.quantity, l.assetIds, `lines.${i}.assetIds`, { from: ["Available"], to: "Retired" }) : undefined,
+        assets: items.get(l.itemId)!.serialized ? pickedUnits(l.quantity, l.assetIds, `lines.${i}.assetIds`, { from: ["Available"], to: "Retired" }, items.get(l.itemId)!.name) : undefined,
       })),
     });
     await log(c, "Outgoing stock posted", "Stock", await numberOf(c, id));
@@ -247,6 +247,9 @@ export function voidTransaction(actor: SessionUser, id: number, reason: string) 
       const op: AssetOp = m.fromStatus === "" ? { id: m.assetId, remove: true } : { id: m.assetId, from: [m.toStatus as AssetStatus], to: m.fromStatus as AssetStatus };
       undo.set(m.asset.itemId, [...(undo.get(m.asset.itemId) ?? []), op]);
     }
+    // Marked as serialized only after this transaction: there are no units to take back.
+    const bare = await c.tx.item.findFirst({ where: { id: { in: x.lines.map((l) => l.itemId).filter((i) => !undo.has(i)) }, serialized: true } });
+    if (bare) throw fail("BUSINESS_RULE_VIOLATION", e.voidBeforeSerial(bare.name));
     const reversed = x.lines.map((l) => {
       const assets = undo.get(l.itemId);
       undo.delete(l.itemId); // once, also when the item has two lines

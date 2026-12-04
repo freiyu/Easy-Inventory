@@ -53,6 +53,7 @@ export function serializeItem(actor: SessionUser, itemId: number, serials: strin
 export function unserializeItem(actor: SessionUser, itemId: number) {
   return write(actor, async (c) => {
     const item = (await lockItems(c.tx, [itemId])).get(itemId)!;
+    if (!item.serialized) throw fail("BUSINESS_RULE_VIOLATION", e.notSerialized(item.name));
     if ((await listAssets(c, itemId)).some((a) => a.moved)) throw fail("BUSINESS_RULE_VIOLATION", e.assetHistory);
     await c.tx.asset.deleteMany({ where: { itemId } });
     await c.tx.item.update({ where: { id: itemId }, data: { serialized: false } });

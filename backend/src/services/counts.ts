@@ -9,7 +9,7 @@ import { iso, lockItems, lockRow, log, nextNumber, postTransaction, write, type 
 
 const e = t.errors;
 const person = { select: { name: true } } as const;
-const itemFields = { select: { name: true, code: true, unit: true, status: true, location: true } } as const;
+const itemFields = { select: { name: true, code: true, unit: true, status: true, location: true, serialized: true } } as const;
 const include = {
   createdBy: person,
   lines: { include: { item: itemFields } },
@@ -22,7 +22,7 @@ const byName = <T extends { name: string }>(a: T, b: T) => a.name.localeCompare(
 function dto(s: Row) {
   const lines = s.lines
     .map((l) => ({
-      itemId: l.itemId, name: l.item.name, code: l.item.code, unit: l.item.unit, itemActive: l.item.status === "Active", location: l.item.location,
+      itemId: l.itemId, name: l.item.name, code: l.item.code, unit: l.item.unit, itemActive: l.item.status === "Active", location: l.item.location, serialized: l.item.serialized,
       systemStock: l.systemStock, counted: l.counted, difference: l.counted === null ? null : l.counted - l.systemStock!,
     }))
     .sort(byName);
@@ -167,7 +167,7 @@ export function typeCount(actor: SessionUser, id: number, itemId: number, counte
 export function saveStock(actor: SessionUser, id: number) {
   return write(actor, async (c) => {
     const s = await locked(c, id);
-    const counted = s.lines.filter((l) => l.counted !== null);
+    const counted = s.lines.filter((l) => l.counted !== null && !l.item.serialized); // counted by unit instead (6.4)
     if (counted.length === 0) throw fail("BUSINESS_RULE_VIOLATION", e.countNothing);
     const differing = counted.filter((l) => l.counted !== l.systemStock);
     const changes = differing.map((l) => ({ itemId: l.itemId, change: l.counted! - l.systemStock! }));

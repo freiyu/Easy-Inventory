@@ -55,7 +55,7 @@ test.describe("Admin", () => {
     await page.goto("/stock/adjustment");
     await page.getByRole("combobox", { name: "Item", exact: true }).fill("Laptop Seri");
     await page.getByRole("option", { name: /Laptop Seri Uji/ }).click();
-    await expect(page.getByRole("link", { name: "Change a unit on the item page." })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open the item page" })).toBeVisible();
   });
 
   test("picks units when issuing and gives each its condition on return", async ({ page, baseURL }) => {

@@ -95,7 +95,10 @@ test("outgoing retires the chosen units; voiding brings exactly those back", asy
 test("a loan is requested by quantity, the Admin picks units at issue, and each unit comes back with its own condition", async () => {
   const loan = await staff.ok("POST", "/loans", request(3));
   await admin.ok("POST", `/loans/${loan.id}/approve`);
-  expect(await code(admin.post(`/loans/${loan.id}/issue`))).toBe("VALIDATION_ERROR");
+  const none = await admin.post(`/loans/${loan.id}/issue`);
+  // No units at all (desktop, older web): the item is named and no field, so the client shows it.
+  expect(none.body.error.message).toContain("Laptop");
+  expect(none.body.error.fields ?? {}).toEqual({});
   const [a1, a2, a3] = [await unit("A1"), await unit("A2"), await unit("A3")];
   const lineId = (await admin.ok("GET", `/loans/${loan.id}`)).lines[0].id;
   await admin.ok("POST", `/loans/${loan.id}/issue`, { assets: [{ lineId, assetIds: [a1.id, a2.id, a3.id] }] });
@@ -106,7 +109,7 @@ test("a loan is requested by quantity, the Admin picks units at issue, and each 
   await consistent();
 
   const back = (assets: object[]) => ({ returnDate: TODAY, notes: "", lines: [{ lineId, assets }] });
-  expect(await code(admin.post(`/loans/${loan.id}/return`, { returnDate: TODAY, notes: "", lines: [{ lineId, good: 1 }] }))).toBe("VALIDATION_ERROR");
+  expect(await code(admin.post(`/loans/${loan.id}/return`, { returnDate: TODAY, notes: "", lines: [{ lineId, good: 1, damaged: 0, lost: 0 }] }))).toBe("BUSINESS_RULE_VIOLATION");
   await admin.ok("POST", `/loans/${loan.id}/return`, back([{ assetId: a1.id, condition: "good" }, { assetId: a2.id, condition: "damaged" }]));
   expect(await statuses()).toMatchObject({ A1: "Available", A2: "Damaged", A3: "Borrowed" });
   expect((await admin.ok("GET", `/loans/${loan.id}`)).lines[0]).toMatchObject({ good: 1, damaged: 1, lost: 0, outstanding: 1 });
@@ -183,7 +186,8 @@ test("serial and notes can be corrected; serialized items stay out of stock coun
   const pr = await staff.ok("POST", "/purchase-requests", { requesterId: staffId, lines: [{ itemId: laptop, quantity: 1 }], reason: "x", neededBy: TODAY, notes: "", submit: true });
   await admin.ok("POST", `/purchase-requests/${pr.id}/approve`);
   const receive = (extra: object) => admin.post(`/purchase-requests/${pr.id}/receive`, { date: TODAY, supplierId: data.supplierId, notes: "", lines: [{ unitPrice: 1, ...extra }] });
-  expect(await code(receive({}))).toBe("VALIDATION_ERROR");
+  expect(await code(receive({}))).toBe("BUSINESS_RULE_VIOLATION");
+  expect((await receive({ serials: ["x".repeat(65)] })).body.error.fields).toHaveProperty(["lines.0.serials"]);
   expect((await receive({ serials: ["C1"] })).status).toBe(200);
   await consistent();
 });
@@ -212,4 +216,19 @@ test("reservations, CSV import and the reorder list keep working around serializ
   await admin.ok("POST", "/items/import", { csv: csv.replace("Elektronik Test", cat).replace("Perangkat Test", sub) });
   expect((await admin.ok("GET", "/items?search=Monitor"))[0].serialized).toBe(false); // imported items are ordinary
   await consistent();
+});
+
+test("an old list shows a newly marked item and skips it on Save; a movement from before the mark cannot be voided", async () => {
+  const pen = (await admin.ok("POST", "/items", { name: "Pena", categoryId: data.categoryId, subcategoryId: data.subcategoryId, unit: "pcs", openingStock: 0, minimumStock: 0, lastPurchasePrice: 0, supplierId: null })).id as number;
+  const list = await admin.ok("POST", "/stock-counts", { name: "Lama", scope: "items", itemIds: [pen, paper] });
+  const tx = await admin.ok("POST", "/stock/in", incoming([{ itemId: pen, quantity: 1, unitPrice: 1 }]));
+  await admin.ok("POST", `/items/${pen}/serialize`, { serials: ["P1"] });
+  await admin.ok("PUT", `/stock-counts/${list.id}/items/${paper}`, { counted: 5 });
+  const saved = await admin.ok("POST", `/stock-counts/${list.id}/save`);
+  expect(saved.lines.find((l: Body) => l.itemId === pen).serialized).toBe(true);
+  expect(saved.saves[0].lines.map((l: Body) => l.itemId)).toEqual([paper]);
+
+  const r = await admin.post(`/stock/transactions/${tx.id}/void`, { reason: "salah" });
+  expect(r.body.error.message).toContain("after this transaction");
+  expect((await admin.del(`/items/${paper}/serialize`)).body.error.code).toBe("BUSINESS_RULE_VIOLATION"); // never marked
 });

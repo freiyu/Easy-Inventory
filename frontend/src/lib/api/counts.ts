@@ -19,6 +19,8 @@ export interface CountLineDto extends CountFigures {
   systemStock: number | null;
   counted: number | null;
   difference: number | null;
+  /** Tracked by serial number: shown, but skipped on Save (requirement 6.4). */
+  serialized: boolean;
 }
 
 export interface CountSaveDto {

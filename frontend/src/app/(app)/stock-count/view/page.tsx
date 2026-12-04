@@ -95,6 +95,9 @@ function Count({ count }: { count: CountDto }) {
           }}
         >
           <ul className="flex max-h-52 flex-col gap-1 overflow-y-auto">
+            {summary.lines.some((l) => l.serialized) && (
+              <li className="text-muted-foreground">{t.stockCount.skippedSerial(summary.lines.filter((l) => l.serialized).map((l) => l.name).join(", "))}</li>
+            )}
             {summary.lines.filter((l) => l.difference).map((l) => (
               <li key={l.itemId} className="flex justify-between gap-3">
                 <span className="min-w-0 break-words">
@@ -321,7 +324,7 @@ function CountRow({ line, drafts, next, onRemove }: { line: CountLineDto; drafts
         </span>
       </span>
       <span className="justify-self-end sm:order-3"><Difference value={line.difference} /></span>
-      <Input
+      {line.serialized ? <span className="w-28 text-(length:--text-meta) text-muted-foreground">{t.stockCount.bySerial}</span> : <Input
         id={`count-${line.itemId}`}
         className="w-28"
         inputMode="numeric"
@@ -337,7 +340,7 @@ function CountRow({ line, drafts, next, onRemove }: { line: CountLineDto; drafts
         onBlur={() => drafts.save(line)}
         // Enter only moves on: re-sending a stored figure would take the stock of now and invent a difference.
         onKeyDown={(e) => e.key === "Enter" && next(e.currentTarget)}
-      />
+      />}
       <Button type="button" variant="ghost" size="icon" className="justify-self-end sm:order-4" aria-label={t.stockCount.removeItem(line.name)} onClick={() => onRemove(line)}>
         <X className="size-4" aria-hidden="true" />
       </Button>

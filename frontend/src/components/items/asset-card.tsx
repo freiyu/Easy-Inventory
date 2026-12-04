@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ConfirmDialog, FormDialog } from "@/components/shared/dialogs";
 import { Field } from "@/components/shared/form-field";
+import { InlineAlert } from "@/components/shared/inline-alert";
 import { SelectField } from "@/components/shared/select-field";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { SerialsField } from "@/components/shared/unit-fields";
@@ -47,8 +48,10 @@ export function AssetCard({ item, className }: { item: ItemDto; className?: stri
       </div>
       {!item.serialized ? (
         <p className="px-(--card-spacing) text-muted-foreground">{t.assets.intro}</p>
+      ) : load.error ? (
+        <div className="px-(--card-spacing)"><InlineAlert>{load.error.message}</InlineAlert></div>
       ) : units.length === 0 ? (
-        <p className="px-(--card-spacing) text-muted-foreground">{load.error?.message ?? (load.status === "loading" ? t.assets.loading : t.assets.empty)}</p>
+        <p className="px-(--card-spacing) text-muted-foreground">{load.status === "loading" ? t.assets.loading : t.assets.empty}</p>
       ) : (
         <ul className="flex flex-col divide-y px-(--card-spacing)" aria-label={t.assets.title}>
           {units.map((u) => {
@@ -62,9 +65,8 @@ export function AssetCard({ item, className }: { item: ItemDto; className?: stri
                     {u.warranty && <StatusBadge tone={u.warranty === "soon" ? "warning" : "danger"} icon={TriangleAlert}>{u.warranty === "soon" ? t.assets.warrantySoon : t.assets.warrantyExpired}</StatusBadge>}
                   </span>
                   <span className="text-(length:--text-meta) text-muted-foreground">
-                    {u.loanId && <>{t.assets.heldBy} {u.holderName} (<Link className="underline" href={`/loans/view?id=${u.loanId}`}>{u.loanNumber}</Link>) · </>}
-                    {t.fields.warrantyEnd}: {u.warrantyEnd ? formatDate(u.warrantyEnd) : "-"} · {t.assets.purchaseDate}: {u.purchaseDate ? formatDate(u.purchaseDate) : "-"}
-                    {u.notes && <> · {u.notes}</>}
+                    {u.loanId && <>{t.assets.heldBy} {u.holderName} (<Link className="text-link underline" href={`/loans/view?id=${u.loanId}`}>{u.loanNumber}</Link>) · </>}
+                    {[u.warrantyEnd && `${t.fields.warrantyEnd}: ${formatDate(u.warrantyEnd)}`, u.purchaseDate && `${t.assets.purchaseDate}: ${formatDate(u.purchaseDate)}`, u.notes].filter(Boolean).join(" · ")}
                   </span>
                 </span>
                 <span className="flex gap-2">
@@ -152,7 +154,7 @@ function EditDialog({ unit, onClose }: { unit: AssetDto; onClose: () => void }) 
     <FormDialog open onOpenChange={(o) => !o && onClose()} title={t.assets.editTitle(unit.serial)} submitLabel={t.assets.save} pending={f.pending} error={f.errors._form}
       onSubmit={() => f.run(() => api.assets.update(unit.id, { serial, notes, purchaseDate: purchaseDate || null, warrantyEnd: warrantyEnd || null }), t.assets.saved)}>
       <Field label={t.fields.serial} required error={f.errors.serial}>
-        {(p) => <Input {...p} className="font-mono" value={serial} onChange={(e) => setSerial(e.target.value)} />}
+        {(p) => <Input {...p} className="font-mono" spellCheck={false} autoCapitalize="off" autoCorrect="off" value={serial} onChange={(e) => setSerial(e.target.value)} />}
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={t.assets.purchaseDate} error={f.errors.purchaseDate}>

@@ -7,7 +7,7 @@ import { filterId, filterValue, paged, searchRows, type Query } from "../list";
 import type { LoanInput, ReturnInput } from "../schemas";
 import { dayDiff, t, type LoanDisplayStatus, type LoanStatus } from "../shared";
 import {
-  assertActive, iso, isAdmin, isoOrNull, localDay, lockItems, lockRow, log, nextNumber, once, postTransaction, reader, requestKey, reservedByItem, moveAssets, pickedUnits, type AssetOp,
+  assertActive, iso, isAdmin, isoOrNull, localDay, lockItems, lockRow, log, nextNumber, once, postTransaction, reader, requestKey, reservedByItem, moveAssets, pickedUnits, requireUnits, type AssetOp,
   toDate, write, ymd, ymdOrNull, type Ctx, type SessionUser,
 } from "./core";
 
@@ -238,7 +238,7 @@ export function issueLoan(actor: SessionUser, id: number, picks: { lineId: numbe
       lines: loan.lines.map((l) => ({
         itemId: l.itemId, change: -l.quantity,
         assets: items.get(l.itemId)!.serialized
-          ? pickedUnits(l.quantity, picks.find((p) => p.lineId === l.id)?.assetIds, `assets.${l.id}`, { from: ["Available"], to: "Borrowed", loanItemId: l.id })
+          ? pickedUnits(l.quantity, picks.find((p) => p.lineId === l.id)?.assetIds, `assets.${l.id}`, { from: ["Available"], to: "Borrowed", loanItemId: l.id }, items.get(l.itemId)!.name)
           : undefined,
       })),
     });
@@ -277,7 +277,7 @@ export function returnLoan(actor: SessionUser, id: number, input: ReturnInput) {
       const line = loan.lines.find((l) => l.id === x.lineId);
       if (!line || !items.get(line.itemId)!.serialized) return { ...x, assets: undefined };
       const named = x.assets ?? [];
-      if (named.length === 0 && units(x) > 0) throw fail("VALIDATION_ERROR", e.assetsRequired(items.get(line.itemId)!.name), { [`lines.${i}.assets`]: e.assetsRequired(items.get(line.itemId)!.name) });
+      if (units(x) > 0) requireUnits(items.get(line.itemId)!.name, named);
       if (new Set(named.map((a) => a.assetId)).size !== named.length) throw fail("VALIDATION_ERROR", e.serialDuplicate, { [`lines.${i}.assets`]: e.serialDuplicate });
       const count = (condition: string) => named.filter((a) => a.condition === condition).length;
       return { ...x, assets: named, good: count("good"), damaged: count("damaged"), lost: count("lost") };

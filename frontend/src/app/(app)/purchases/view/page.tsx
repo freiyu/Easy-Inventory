@@ -269,10 +269,10 @@ function ReceiveDialog({ request, onClose }: { request: PurchaseDto; onClose: ()
             </Field>
             {l.serialized && (
               <>
+                <SerialsField className="col-span-2 sm:col-span-3" value={serials[i]} onChange={(v) => setAt(serials, setSerials, i, v)} quantity={l.quantity} error={errors[`lines.${i}.serials`]} />
                 <Field label={t.fields.warrantyEnd} className="col-span-2" error={errors[`lines.${i}.warrantyEnd`]}>
                   {(p) => <Input {...p} type="date" value={warranties[i]} onChange={(e) => setAt(warranties, setWarranties, i, e.target.value)} />}
                 </Field>
-                <SerialsField className="col-span-2 sm:col-span-3" value={serials[i]} onChange={(v) => setAt(serials, setSerials, i, v)} quantity={l.quantity} error={errors[`lines.${i}.serials`]} />
               </>
             )}
           </div>

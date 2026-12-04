@@ -88,7 +88,7 @@ export function LinesEditor({
         const item = line.item;
         const total = parseInt0(line.quantity) * parseInt0(line.unitPrice);
         const remove = (
-          <div className="flex sm:col-span-1 sm:mt-7 sm:justify-end">
+          <div className="flex sm:col-span-1 sm:col-start-12 sm:row-start-1 sm:mt-7 sm:justify-end">
             <Button type="button" variant="outline" size="icon" aria-label={`${t.stock.removeLine} ${i + 1}`} disabled={lines.length === 1}
               onClick={() => onChange(lines.filter((l) => l.key !== line.key))}>
               <Trash2 className="size-4" aria-hidden="true" />
@@ -184,10 +184,9 @@ export function LinesEditor({
                 </Field>
               </>
             )}
-            {remove}
             {item?.serialized && mode === "in" && (
               <>
-                <SerialsField className="sm:col-span-7" value={line.serials ?? ""} onChange={(v) => update(line.key, { serials: v })} quantity={parseInt0(line.quantity)} error={errors[`lines.${i}.serials`]} />
+                <SerialsField className="sm:col-span-7" value={line.serials ?? ""} onChange={(v) => update(line.key, { serials: v })} quantity={parseInt0(line.quantity) || undefined} error={errors[`lines.${i}.serials`]} />
                 <Field label={t.fields.warrantyEnd} className="sm:col-span-4" error={errors[`lines.${i}.warrantyEnd`]}>
                   {(p) => <Input {...p} type="date" value={line.warrantyEnd ?? ""} onChange={(e) => update(line.key, { warrantyEnd: e.target.value })} />}
                 </Field>
@@ -198,6 +197,7 @@ export function LinesEditor({
                 <UnitPicker itemId={item.id} label={t.assets.pickFor(item.name)} quantity={parseInt0(line.quantity)} value={line.assetIds ?? []} onChange={(ids) => update(line.key, { assetIds: ids })} error={errors[`lines.${i}.assetIds`]} />
               </div>
             )}
+            {remove}
           </div>
         );
       })}

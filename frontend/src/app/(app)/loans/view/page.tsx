@@ -37,7 +37,7 @@ function Detail({ label, children }: { label: string; children: React.ReactNode 
 /** The serial numbers still out on a line. */
 function Serials({ units }: { units: LoanDto["lines"][number]["units"] }) {
   if (units.length === 0) return null;
-  return <span className="block font-mono text-(length:--text-meta) font-(weight:--weight-regular) whitespace-normal text-muted-foreground">{units.map((u) => u.serial).join(", ")}</span>;
+  return <span className="block font-mono text-(length:--text-meta) font-(weight:--weight-regular) break-all whitespace-normal text-muted-foreground">{t.assets.stillOut}: {units.map((u) => u.serial).join(", ")}</span>;
 }
 
 type Dialog = "reject" | "issue" | "return" | "cancel" | null;
@@ -226,6 +226,9 @@ function IssueDialog({ loan, onClose }: { loan: LoanDto; onClose: () => void }) 
       description={t.loans.issueBody}
       confirmLabel={t.loans.issueConfirm}
       onConfirm={async () => {
+        // Say which item is short before asking the server.
+        const short = serialized.find((l) => (picks[l.id]?.length ?? 0) !== l.quantity);
+        if (short) return { success: false as const, status: 422, error: { code: "VALIDATION_ERROR" as const, message: `${short.itemName}: ${t.errors.unitCount(short.quantity)}` } };
         const r = await api.loans.issue(loan.id, serialized.length ? serialized.map((l) => ({ lineId: l.id, assetIds: picks[l.id] ?? [] })) : undefined);
         if (r.success) toast.success(t.loans.issued);
         return r;
@@ -320,7 +323,7 @@ function ReturnDialog({ loan, receiver, onClose }: { loan: LoanDto; receiver: st
       className="sm:max-w-140"
     >
       {open.map((line, i) => (
-        <fieldset key={line.id} className="flex min-w-0 flex-col gap-2.5 rounded-2xl border bg-background p-3">
+        <fieldset key={line.id} aria-describedby={errors[`lines.${i}.assets`] ? `return-${line.id}-error` : undefined} className="flex min-w-0 flex-col gap-2.5 rounded-2xl border bg-background p-3">
           <legend className="sr-only">{line.itemName}, {t.loans.stillOutLine(line.outstanding)}</legend>
           <p className="flex items-baseline justify-between gap-3" aria-hidden="true">
             <span className="font-(weight:--weight-bold) text-heading">{line.itemName}</span>
@@ -334,7 +337,7 @@ function ReturnDialog({ loan, receiver, onClose }: { loan: LoanDto; receiver: st
                     options={[...CONDITIONS.map((k) => ({ value: k as string, label: t.fields[k] })), { value: "out", label: t.assets.stillOut }]} />}
                 </Field>
               ))}
-              {errors[`lines.${i}.assets`] && <p role="alert" className="ezi-field-error text-(length:--text-meta) text-danger-icon">{errors[`lines.${i}.assets`]}</p>}
+              {errors[`lines.${i}.assets`] && <p id={`return-${line.id}-error`} role="alert" className="ezi-field-error text-(length:--text-meta) font-(weight:--weight-strong) text-danger-icon sm:col-span-2">{errors[`lines.${i}.assets`]}</p>}
             </div>
           ) : (
             <div className="grid grid-cols-3 items-start gap-2">

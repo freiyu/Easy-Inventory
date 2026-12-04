@@ -189,18 +189,25 @@ export async function moveAssets(c: Ctx, itemId: number, ops: AssetOp[], cause: 
   }
 }
 
+/** A client that names no units at all (desktop, older web) gets the item's name and no field, so it shows as a banner. */
+export function requireUnits(item: string, given: unknown[]) {
+  if (given.length === 0) throw fail("BUSINESS_RULE_VIOLATION", t.errors.assetsRequired(item));
+}
+
 /** The typed serials of one incoming line: exactly one per unit, each different. */
-export function newUnits(quantity: number, serials: string[] | undefined, field: string, extra: { purchaseDate?: string; warrantyEnd?: string | null }): AssetOp[] {
+export function newUnits(quantity: number, serials: string[] | undefined, field: string, extra: { purchaseDate?: string; warrantyEnd?: string | null }, item?: string): AssetOp[] {
   const list = serials ?? [];
+  if (item) requireUnits(item, list);
   if (list.length !== quantity) throw fail("VALIDATION_ERROR", t.errors.serialCount(quantity), { [field]: t.errors.serialCount(quantity) });
   if (new Set(list.map((x) => x.toLowerCase())).size !== list.length) throw fail("VALIDATION_ERROR", t.errors.serialDuplicate, { [field]: t.errors.serialDuplicate });
   return list.map((serial) => ({ serial, ...extra }));
 }
 
 /** The chosen unit ids of one line: exactly `quantity` different ones. */
-export function pickedUnits(quantity: number, ids: number[] | undefined, field: string, move: { from: AssetStatus[]; to: AssetStatus; loanItemId?: number }): AssetOp[] {
+export function pickedUnits(quantity: number, ids: number[] | undefined, field: string, move: { from: AssetStatus[]; to: AssetStatus; loanItemId?: number }, item: string): AssetOp[] {
+  requireUnits(item, ids ?? []);
   const list = [...new Set(ids ?? [])];
-  if (list.length !== quantity || list.length !== (ids ?? []).length) throw fail("VALIDATION_ERROR", t.errors.serialCount(quantity), { [field]: t.errors.serialCount(quantity) });
+  if (list.length !== quantity || list.length !== (ids ?? []).length) throw fail("VALIDATION_ERROR", t.errors.unitCount(quantity), { [field]: t.errors.unitCount(quantity) });
   return list.map((id) => ({ id, ...move }));
 }
 
