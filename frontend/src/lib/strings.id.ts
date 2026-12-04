@@ -252,8 +252,8 @@ export const id: Strings = {
     attachmentLimit: "Maksimal 3 lampiran. Hapus salah satu dulu.",
     attachmentOnlyIncoming: "Hanya barang masuk yang bisa diberi lampiran.",
     lastAdmin: "Admin aktif terakhir tidak bisa dinonaktifkan atau diturunkan perannya.",
-    selfApprove: "Anda tidak bisa menyetujui atau menolak peminjaman Anda sendiri.",
-    selfApprovePurchase: "Anda tidak bisa menyetujui atau menolak pengajuan beli Anda sendiri.",
+    selfApprove: "Anda tidak bisa menolak peminjaman Anda sendiri. Batalkan saja.",
+    selfApprovePurchase: "Anda tidak bisa menolak pengajuan beli Anda sendiri. Batalkan saja.",
     alreadyRequested: (names: string) => `Sudah ada di pengajuan beli yang masih terbuka: ${names}. Muat ulang daftar lalu coba lagi.`,
     // The backend passes an English verb; the Indonesian sentence names only the status.
     purchaseState: (_action: string, status: string) => `Aksi ini hanya bisa untuk pengajuan beli berstatus ${status}.`,
@@ -820,7 +820,6 @@ export const id: Strings = {
     rejectedNote: "Pengajuan ini ditolak. Lihat alasannya di detail.",
     cancelledNote: "Peminjaman ini dibatalkan. Stok yang sempat disiapkan sudah dilepas.",
     approveInfo: (n: number) => `Kalau disetujui, ${n} unit yang diminta disiapkan. Stok baru berkurang saat barang diserahkan.`,
-    ownRequest: "Ini pengajuan Anda sendiri. Admin lain yang harus menyetujui atau menolaknya.",
     overdueNote: (days: number) => `Peminjaman ini terlambat ${days} hari. Minta peminjam mengembalikan barangnya.`,
     // actions
     approve: "Setujui peminjaman",
@@ -882,7 +881,6 @@ export const id: Strings = {
     reorderNone: "Tanpa supplier langganan",
     reorderEmptyTitle: "Tidak ada yang perlu dipesan",
     reorderEmptyBody: "Semua barang yang menipis atau habis sudah ada di pengajuan terbuka, atau semua stok masih di atas minimum.",
-    reorderOwnHint: "Anda tidak bisa menyetujui pengajuan atas nama Anda sendiri. Jika Anda satu-satunya Admin, pilih seorang Staff; ia yang membuka dan mengirim tiap draf.",
     reorderCreate: "Buat draf",
     reorderCreated: (n: number) => `${n} draf dibuat.`,
     reorderQuantityOf: (name: string) => `Jumlah ${name}`,
@@ -938,7 +936,6 @@ export const id: Strings = {
     rejectedNote: "Pengajuan ini ditolak. Lihat alasannya di detail.",
     cancelledNote: "Pengajuan ini dibatalkan.",
     approveInfo: "Menyetujui tidak mengubah stok. Stok bertambah saat Anda mencatat barangnya sudah datang.",
-    ownRequest: "Ini pengajuan Anda sendiri. Admin lain yang harus menyetujui atau menolaknya.",
     // actions
     approve: "Setujui pengajuan",
     reject: "Tolak",

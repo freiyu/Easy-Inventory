@@ -1,5 +1,5 @@
 // PRD 10.1 Loans (4.6, 6.2): Staff request, Admin approve (reserves), issue (deducts), full return (restores),
-// reject with reason, cancel releases the reservation, self-approval blocked, Staff see only their own loans.
+// reject with reason, cancel releases the reservation, self-rejection blocked, Staff see only their own loans.
 import { expect, test, type Browser, type Page } from "./fixtures";
 import { ADMIN, ADMIN_STATE, STAFF_STATE, apiAs, choose, inDays, ok, textbox } from "./helpers";
 
@@ -150,13 +150,14 @@ test("cancelling an approved loan releases the reservation", async ({ browser })
   expect((await stockLine(admin, "Kursi Lipat Uji")).available).toBe("4");
 });
 
-test("an Admin cannot approve their own loan; Staff never see it", async ({ browser, baseURL }) => {
+test("an Admin may approve but not reject their own loan; Staff never see it", async ({ browser, baseURL }) => {
   const admin = await as(browser, ADMIN_STATE);
   const id = await requestLoan(admin, /Kursi Lipat Uji/, "1", "Pinjam sendiri");
   await admin.goto(`/loans/view?id=${id}`);
-  await expect(admin.getByRole("button", { name: "Approve loan", exact: true })).toHaveCount(0);
+  await expect(admin.getByRole("button", { name: "Approve loan", exact: true })).toBeVisible();
+  await expect(admin.getByRole("button", { name: "Reject", exact: false })).toHaveCount(0);
   const api = await apiAs(baseURL!, ADMIN);
-  const res = await api.post(`/api/loans/${id}/approve`, { data: {} });
+  const res = await api.post(`/api/loans/${id}/reject`, { data: { reason: "x" } });
   expect((await res.json()).success).toBe(false);
 
   const staff = await as(browser, STAFF_STATE);

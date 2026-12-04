@@ -77,7 +77,7 @@ Halaman detail barang menampilkan **foto** barang (satu foto, JPEG, PNG, atau We
 
 ## 5. Admin kedua
 
-EZI melarang Admin menyetujui pinjaman atau permintaan pembelian **miliknya sendiri**. Buat minimal **dua akun Admin** supaya permintaan Admin bisa disetujui Admin lain, dan supaya EZI tetap bisa dikelola jika satu Admin lupa password.
+Admin boleh menyetujui pinjaman atau pengajuan beli **miliknya sendiri** (mulai 1.3.0 Patch 2). Menolak milik sendiri tidak bisa; batalkan saja. Admin juga boleh membatalkan draf pengajuan beli milik Staff. Tetap buat minimal **dua akun Admin** supaya EZI bisa dikelola jika satu Admin lupa password.
 
 ## 6. Export Excel
 

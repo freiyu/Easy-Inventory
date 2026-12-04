@@ -40,14 +40,13 @@ function LoanView() {
   const load = useGet<LoanDto>(id ? `/loans/${id}` : null);
   if (!user) return null;
   if (load.errorStatus === 404) return <RecordNotFound backHref="/loans" backLabel={t.loans.notFoundBack} />;
-  return <LoadGate load={load} skeleton={<TableSkeleton />}>{load.data && <LoanDetail loan={load.data} userId={user.id} userName={user.name} isAdmin={user.role === "Admin"} />}</LoadGate>;
+  return <LoadGate load={load} skeleton={<TableSkeleton />}>{load.data && <LoanDetail loan={load.data} userName={user.name} isAdmin={user.role === "Admin"} />}</LoadGate>;
 }
 
-function LoanDetail({ loan, userId, userName, isAdmin }: { loan: LoanDto; userId: number; userName: string; isAdmin: boolean }) {
+function LoanDetail({ loan, userName, isAdmin }: { loan: LoanDto; userName: string; isAdmin: boolean }) {
   const [dialog, setDialog] = useState<Dialog>(null);
   const [busy, setBusy] = useState("");
   const status = loan.displayStatus;
-  const own = loan.borrowerId === userId;
   const totalQty = loan.lines.reduce((n, l) => n + l.quantity, 0);
   const outQty = loan.lines.reduce((n, l) => n + l.outstanding, 0);
   const issued = !!loan.issuedAt; // from here on the table shows what came back instead of stock numbers
@@ -82,21 +81,14 @@ function LoanDetail({ loan, userId, userName, isAdmin }: { loan: LoanDto; userId
                 {loan.status === "Pending Approval" && !isAdmin ? t.loans.cancelRequest : t.loans.cancel}
               </Button>
             )}
-            {can("approve") && (
-              <>
-                <Button variant="outline" disabled={!!busy} onClick={() => setDialog("reject")}>{t.loans.reject}</Button>
-                <Button disabled={!!busy} onClick={() => act("approve", () => api.loans.approve(loan.id), t.loans.approved)}>{busy === "approve" ? t.common.saving : t.loans.approve}</Button>
-              </>
-            )}
+            {can("reject") && <Button variant="outline" disabled={!!busy} onClick={() => setDialog("reject")}>{t.loans.reject}</Button>}
+            {can("approve") && <Button disabled={!!busy} onClick={() => act("approve", () => api.loans.approve(loan.id), t.loans.approved)}>{busy === "approve" ? t.common.saving : t.loans.approve}</Button>}
             {can("issue") && <Button disabled={!!busy} onClick={() => setDialog("issue")}>{t.loans.issue}</Button>}
             {can("return") && <Button disabled={!!busy} onClick={() => setDialog("return")}>{t.loans.recordReturn}</Button>}
           </>
         }
       />
 
-      {isAdmin && loan.status === "Pending Approval" && own && (
-        <InlineAlert tone="warning" role="note" className="mb-(--panel-gap)">{t.loans.ownRequest}</InlineAlert>
-      )}
       {status === "Overdue" && (
         <InlineAlert tone="danger" role="note" className="mb-(--panel-gap)">{t.loans.overdueNote(loan.daysOverdue)}{stillOut}</InlineAlert>
       )}

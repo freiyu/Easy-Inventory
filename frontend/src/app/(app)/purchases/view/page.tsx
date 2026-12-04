@@ -44,13 +44,12 @@ function PurchaseView() {
   if (!user) return null;
   // Staff asking for someone else's request get a 404 from the server, same as a missing one.
   if (load.errorStatus === 404) return <RecordNotFound backHref="/purchases" backLabel={t.purchases.notFoundBack} />;
-  return <LoadGate load={load} skeleton={<TableSkeleton />}>{load.data && <PurchaseDetail request={load.data} userId={user.id} isAdmin={user.role === "Admin"} />}</LoadGate>;
+  return <LoadGate load={load} skeleton={<TableSkeleton />}>{load.data && <PurchaseDetail request={load.data} isAdmin={user.role === "Admin"} />}</LoadGate>;
 }
 
-function PurchaseDetail({ request, userId, isAdmin }: { request: PurchaseDto; userId: number; isAdmin: boolean }) {
+function PurchaseDetail({ request, isAdmin }: { request: PurchaseDto; isAdmin: boolean }) {
   const [dialog, setDialog] = useState<Dialog>(null);
   const [busy, setBusy] = useState("");
-  const own = request.requesterId === userId;
   const can = (a: PurchaseDto["allowedActions"][number]) => request.allowedActions.includes(a);
 
   const act = async (key: string, fn: () => Promise<Envelope<unknown>>, message: string) => {
@@ -79,9 +78,6 @@ function PurchaseDetail({ request, userId, isAdmin }: { request: PurchaseDto; us
         }
       />
 
-      {isAdmin && request.status === "Pending Approval" && own && (
-        <InlineAlert tone="warning" role="note" className="mb-(--panel-gap)">{t.purchases.ownRequest}</InlineAlert>
-      )}
       {isAdmin && request.receiptVoided && (
         <InlineAlert tone="warning" role="note" className="mb-(--panel-gap)">{t.purchases.receiptVoided}</InlineAlert>
       )}

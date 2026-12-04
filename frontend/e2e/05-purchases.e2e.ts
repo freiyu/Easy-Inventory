@@ -52,7 +52,7 @@ test("a new-item line creates no item before it is received", async ({ baseURL }
   expect(await ok(api, "get", "/items?search=Pointer")).toHaveLength(0);
 });
 
-test("approval changes no stock; an Admin cannot approve their own request", async ({ browser, baseURL }) => {
+test("approval changes no stock; an Admin may approve but not reject their own request", async ({ browser, baseURL }) => {
   const admin = await as(browser, ADMIN_STATE);
   const before = await stockOf(admin, "Kabel HDMI Uji");
   await press(admin, requestId, "Approve request");
@@ -65,8 +65,8 @@ test("approval changes no stock; an Admin cannot approve their own request", asy
   const me = await ok(api, "get", "/auth/me");
   const own = await ok(api, "post", "/purchase-requests", { requesterId: me.id, lines: [{ itemId: items[0].id, quantity: 1 }], reason: "Untuk ruang rapat", neededBy: inDays(30), submit: true, clientRequestId: crypto.randomUUID() });
   await admin.goto(`/purchases/view?id=${own.id}`);
-  await expect(admin.getByRole("button", { name: "Approve request", exact: true })).toHaveCount(0);
-  expect((await (await api.post(`/api/purchase-requests/${own.id}/approve`, { data: {} })).json()).success).toBe(false);
+  await expect(admin.getByRole("button", { name: "Approve request", exact: true })).toBeVisible();
+  expect((await (await api.post(`/api/purchase-requests/${own.id}/reject`, { data: { reason: "x" } })).json()).success).toBe(false);
 });
 
 test("receive posts the stock, creates the new item with a generated code, and only once", async ({ browser }) => {

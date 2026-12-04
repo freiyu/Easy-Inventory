@@ -50,7 +50,7 @@ Jika muncul pesan **"Instalasi EZI GAGAL"**, tidak ada data lama yang disentuh. 
 1. Browser membuka EZI di `http://localhost:3000`.
 2. Halaman **setup** meminta data **Admin pertama** (nama, email, password). Isi dan simpan baik-baik.
 3. Halaman ini hanya muncul **sekali**. Setelah itu EZI langsung menampilkan halaman login.
-4. Disarankan segera membuat **Admin kedua** di menu Users, karena Admin tidak boleh menyetujui permintaannya sendiri (lihat [ADMIN-GUIDE.md](ADMIN-GUIDE.md)).
+4. Disarankan segera membuat **Admin kedua** di menu Users, supaya EZI tetap bisa dikelola bila satu Admin lupa password (lihat [ADMIN-GUIDE.md](ADMIN-GUIDE.md)).
 
 ## 6. Yang terpasang di PC
 

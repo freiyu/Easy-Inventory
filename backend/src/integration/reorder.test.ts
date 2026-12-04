@@ -81,10 +81,16 @@ test("editing a draft drops the suggested supplier once the items no longer matc
   expect((await edit(id.Safe), (await admin.ok("GET", `/purchase-requests/${p.id}`)).supplierId)).toBeNull();
 });
 
-test("an Admin still cannot approve a draft made in their own name (BR-29)", async () => {
+test("an Admin cancels a Staff member's draft, which puts its items back on the reorder list", async () => {
+  const [p] = (await admin.ok("GET", "/purchase-requests?status=Draft")).filter((r: { supplierId: number | null }) => r.supplierId === base.supplierId && r.supplierId !== null);
+  expect((await admin.ok("GET", `/purchase-requests/${p.id}`)).allowedActions).toEqual(["cancel"]);
+  expect((await admin.ok("POST", `/purchase-requests/${p.id}/cancel`)).status).toBe("Cancelled");
+});
+
+test("an Admin approves a draft made in their own name once it is sent (BR-29)", async () => {
   await admin.ok("POST", "/items", { name: "Mine", categoryId: base.categoryId, subcategoryId: base.subcategoryId, unit: "pcs", openingStock: 0, minimumStock: 1, lastPurchasePrice: 0, supplierId: null });
   const [line] = (await admin.ok("GET", "/purchase-requests/reorder"))[0].lines;
   const [p] = await admin.ok("POST", "/purchase-requests/reorder", draft([{ itemId: line.itemId, quantity: 1 }], { requesterId: adminId }));
   await admin.ok("POST", `/purchase-requests/${p.id}/submit`);
-  expect((await admin.post(`/purchase-requests/${p.id}/approve`)).status).toBe(422);
+  expect((await admin.ok("POST", `/purchase-requests/${p.id}/approve`)).status).toBe("Approved");
 });

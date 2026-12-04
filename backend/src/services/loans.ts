@@ -130,7 +130,7 @@ async function load(c: Ctx, id: number, action: LoanAction) {
   if (!loan) throw notFound();
   const status = loan.status as LoanStatus;
   if (!loanActions({ status, borrowerId: loan.borrowerId }, c.actor).includes(action)) {
-    if ((action === "approve" || action === "reject") && loan.borrowerId === c.actor.id) throw fail("BUSINESS_RULE_VIOLATION", e.selfApprove);
+    if (action === "reject" && loan.borrowerId === c.actor.id) throw fail("BUSINESS_RULE_VIOLATION", e.selfApprove);
     if (action === "cancel" && status === "Borrowed") throw fail("BUSINESS_RULE_VIOLATION", e.cancelBorrowed);
     const [verb, need] = VERB[action];
     const stateOk = action === "cancel" ? ["Draft", "Pending Approval", "Approved"].includes(status) : status === need;
@@ -202,7 +202,7 @@ export function cancelLoan(actor: SessionUser, id: number) {
   });
 }
 
-/** BR-13: never your own. Approval reserves the quantities (PRD 4.6); stock changes at issue (BR-09). */
+/** Approval reserves the quantities (PRD 4.6); stock changes at issue (BR-09). */
 export function approveLoan(actor: SessionUser, id: number) {
   return write(actor, async (c) => {
     const loan = await load(c, id, "approve");

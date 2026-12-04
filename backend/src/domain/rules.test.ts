@@ -74,8 +74,8 @@ describe("loan state machine (PRD 3.2, 6.2, BR-13)", () => {
     expect(loanActions(loan("Pending Approval"), staff)).toEqual(["cancel"]);
     expect(loanActions(loan("Pending Approval"), admin)).toEqual(["approve", "reject"]);
   });
-  it("never lets an Admin approve their own loan", () => {
-    expect(loanActions(loan("Pending Approval", admin.id), admin)).toEqual(["cancel"]);
+  it("lets an Admin approve, but not reject, their own loan", () => {
+    expect(loanActions(loan("Pending Approval", admin.id), admin)).toEqual(["cancel", "approve"]);
     expect(loanActions(loan("Pending Approval", admin.id), admin2)).toEqual(["approve", "reject"]);
   });
   it("gives issue, return and cancel-approved to Admin only", () => {
@@ -93,13 +93,15 @@ describe("loan state machine (PRD 3.2, 6.2, BR-13)", () => {
 });
 
 describe("purchase request state machine (PRD 6.2A, BR-29)", () => {
-  const pr = (status: Parameters<typeof purchaseActions>[0]["status"], requesterId = staff.id) => ({ status, requesterId });
+  const pr = (status: Parameters<typeof purchaseActions>[0]["status"], requesterId = staff.id, requesterRole = "Staff") => ({ status, requesterId, requesterRole });
   it("follows the same ownership rule as loans", () => {
     expect(purchaseActions(pr("Draft"), staff)).toEqual(["edit", "submit", "cancel"]);
-    expect(purchaseActions(pr("Draft"), admin)).toEqual([]);
+    expect(purchaseActions(pr("Draft"), admin)).toEqual(["cancel"]); // a Staff member's draft
+    expect(purchaseActions(pr("Draft", admin2.id, "Admin"), admin)).toEqual([]); // not another Admin's
+    expect(purchaseActions(pr("Draft"), staff2)).toEqual([]);
     expect(purchaseActions(pr("Pending Approval"), staff)).toEqual(["cancel"]);
     expect(purchaseActions(pr("Pending Approval"), admin)).toEqual(["approve", "reject"]);
-    expect(purchaseActions(pr("Pending Approval", admin.id), admin)).toEqual(["cancel"]);
+    expect(purchaseActions(pr("Pending Approval", admin.id, "Admin"), admin)).toEqual(["cancel", "approve"]);
     expect(purchaseActions(pr("Approved"), admin)).toEqual(["cancel", "receive"]);
     expect(purchaseActions(pr("Approved"), staff)).toEqual([]);
     expect(purchaseActions(pr("Received"), admin)).toEqual([]);

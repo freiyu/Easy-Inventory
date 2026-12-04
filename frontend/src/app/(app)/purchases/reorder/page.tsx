@@ -105,7 +105,7 @@ function ReorderForm({ groups: all, userId }: { groups: ReorderGroup[]; userId: 
       ))}
       <Card className="gap-4">
         <div className="grid gap-4 px-(--card-spacing) sm:grid-cols-2">
-          <Field label={t.fields.requester} required error={errors.requesterId} hint={t.purchases.reorderOwnHint}>
+          <Field label={t.fields.requester} required error={errors.requesterId}>
             {(p) => <SelectField {...p} value={requesterId} onChange={setRequesterId}
               options={(users.data ?? []).map((u) => ({ value: String(u.id), label: `${u.name} (${u.role})` }))} />}
           </Field>

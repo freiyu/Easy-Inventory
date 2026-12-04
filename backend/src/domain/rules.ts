@@ -54,7 +54,8 @@ export function totalsByItem(lines: { itemId: number; quantity: number }[]): Map
 
 /**
  * PRD 3.2, 6.2: what this user may do with the loan now. The owner is the borrower (a loan an Admin
- * creates on behalf of a Staff member belongs to that Staff member). Nobody approves their own (BR-13).
+ * creates on behalf of a Staff member belongs to that Staff member). An Admin may approve their own (BR-13,
+ * human 2026-12-04) but not reject it: they cancel instead.
  */
 export function loanActions(loan: { status: LoanStatus; borrowerId: number }, actor: Actor): LoanAction[] {
   const own = loan.borrowerId === actor.id;
@@ -63,22 +64,25 @@ export function loanActions(loan: { status: LoanStatus; borrowerId: number }, ac
   if (loan.status === "Draft" && own) out.push("edit", "submit", "cancel");
   if (loan.status === "Pending Approval") {
     if (own) out.push("cancel");
-    if (admin && !own) out.push("approve", "reject");
+    if (admin) out.push("approve");
+    if (admin && !own) out.push("reject");
   }
   if (loan.status === "Approved" && admin) out.push("cancel", "issue");
   if (loan.status === "Borrowed" && admin) out.push("return");
   return out;
 }
 
-/** PRD 3.2, 6.2A, BR-29: same ownership rule for purchase requests (the owner is the requester). */
-export function purchaseActions(p: { status: PurchaseStatus; requesterId: number }, actor: Actor): PurchaseAction[] {
+/** PRD 3.2, 6.2A, BR-29: same ownership rule for purchase requests (the owner is the requester). An Admin may also cancel a Staff member's draft. */
+export function purchaseActions(p: { status: PurchaseStatus; requesterId: number; requesterRole: string }, actor: Actor): PurchaseAction[] {
   const own = p.requesterId === actor.id;
   const admin = actor.role === "Admin";
   const out: PurchaseAction[] = [];
   if (p.status === "Draft" && own) out.push("edit", "submit", "cancel");
+  if (p.status === "Draft" && !own && admin && p.requesterRole === "Staff") out.push("cancel"); // its items stay off the reorder list otherwise
   if (p.status === "Pending Approval") {
     if (own) out.push("cancel");
-    if (admin && !own) out.push("approve", "reject");
+    if (admin) out.push("approve");
+    if (admin && !own) out.push("reject");
   }
   if (p.status === "Approved" && admin) out.push("cancel", "receive");
   return out;

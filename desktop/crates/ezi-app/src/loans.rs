@@ -489,7 +489,6 @@ impl LoansPage {
         let s = t(cx);
         let lang = state(cx).lang;
         let admin = self.admin;
-        let own_id = state(cx).user_id;
         let this = cx.entity();
         let content: AnyElement = match &self.detail {
             Load::Loading => StatePanel::loading(cx).into_any_element(),
@@ -602,7 +601,6 @@ impl LoansPage {
                     .flex()
                     .flex_col()
                     .gap(px(theme::PANEL_GAP))
-                    .when(admin && loan.status == LoanStatus::PendingApproval && loan.borrower_id == own_id, |d| d.child(AlertBanner::warning(s.loans_own_request)))
                     .children(due_alert)
                     .child(
                         div()
@@ -634,9 +632,11 @@ impl LoansPage {
                     let label = if loan.status == LoanStatus::PendingApproval && !admin { s.loans_cancel_request } else { s.loans_cancel };
                     actions.push(button("loan-cancel-loan", label, false).on_click(cx.listener(move |this, _, w, cx| this.confirm_cancel(&l, w, cx))).into_any_element());
                 }
-                if loan.can("approve") {
+                if loan.can("reject") {
                     let l = loan.clone();
                     actions.push(button("loan-reject", s.loans_reject, false).on_click(cx.listener(move |this, _, w, cx| this.open_reject(&l, w, cx))).into_any_element());
+                }
+                if loan.can("approve") {
                     actions.push(button("loan-approve", s.loans_approve, true).on_click(cx.listener(move |this, _, w, cx| this.act(id, "approve", t(cx).loans_approved, w, cx))).into_any_element());
                 }
                 if loan.can("issue") {

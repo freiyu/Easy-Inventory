@@ -14,7 +14,7 @@ import { postIncoming } from "./stock";
 const e = t.errors;
 const name = { select: { name: true } } as const;
 const prInclude = {
-  requester: name, approvedBy: name, receivedBy: name, supplier: name,
+  requester: { select: { name: true, role: { select: { name: true } } } }, approvedBy: name, receivedBy: name, supplier: name,
   attachments: { orderBy: { id: "asc" } },
   transaction: { select: { number: true, status: true } },
   lines: {
@@ -49,7 +49,7 @@ function purchaseDto(c: Ctx, p: PrRow) {
     approvedBy: p.approvedById, approvedByName: p.approvedBy?.name ?? "-", approvedAt: isoOrNull(p.approvedAt),
     receivedBy: p.receivedById, receivedByName: p.receivedBy?.name ?? "-", receivedAt: ymdOrNull(p.receivedAt),
     lineSummary: lines.map((l) => `${l.itemName} x${l.quantity}`).join(", "),
-    lines, allowedActions: purchaseActions({ status, requesterId: p.requesterId }, c.actor), createdAt: iso(p.createdAt), updatedAt: iso(p.updatedAt),
+    lines, allowedActions: purchaseActions({ status, requesterId: p.requesterId, requesterRole: p.requester.role.name }, c.actor), createdAt: iso(p.createdAt), updatedAt: iso(p.updatedAt),
   };
   if (!admin) return dto;
   return { ...dto, attachments: p.attachments.map(attachmentDto), supplierId: p.supplierId, supplierName: p.supplier?.name ?? "-", transactionId: p.transactionId, transactionNumber: p.transaction?.number ?? "", receiptVoided: p.transaction?.status === "Voided" };
@@ -140,11 +140,11 @@ const VERB: Record<PurchaseAction, [string, PurchaseStatus]> = {
 
 async function load(c: Ctx, id: number, action: PurchaseAction) {
   await lockRow(c.tx, "purchase_requests", id);
-  const p = await c.tx.purchaseRequest.findFirst({ where: { id, ...visibleWhere(c) }, include: { lines: { orderBy: { id: "asc" } } } });
+  const p = await c.tx.purchaseRequest.findFirst({ where: { id, ...visibleWhere(c) }, include: { lines: { orderBy: { id: "asc" } }, requester: { select: { role: { select: { name: true } } } } } });
   if (!p) throw notFound();
   const status = p.status as PurchaseStatus;
-  if (!purchaseActions({ status, requesterId: p.requesterId }, c.actor).includes(action)) {
-    if ((action === "approve" || action === "reject") && p.requesterId === c.actor.id) throw fail("BUSINESS_RULE_VIOLATION", e.selfApprovePurchase);
+  if (!purchaseActions({ status, requesterId: p.requesterId, requesterRole: p.requester.role.name }, c.actor).includes(action)) {
+    if (action === "reject" && p.requesterId === c.actor.id) throw fail("BUSINESS_RULE_VIOLATION", e.selfApprovePurchase);
     if (action === "cancel" && status === "Received") throw fail("BUSINESS_RULE_VIOLATION", e.cancelReceived);
     const [verb, need] = VERB[action];
     const stateOk = action === "cancel" ? ["Draft", "Pending Approval", "Approved"].includes(status) : status === need;
@@ -277,7 +277,7 @@ export function createReorderDrafts(actor: SessionUser, input: ReorderInput) {
   });
 }
 
-/** BR-27, BR-29: never your own; approving reserves nothing. */
+/** BR-27: approving reserves nothing. */
 export function approvePurchase(actor: SessionUser, id: number) {
   return write(actor, async (c) => {
     const p = await load(c, id, "approve");

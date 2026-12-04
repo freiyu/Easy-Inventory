@@ -93,13 +93,13 @@ export async function dashboardSummary(c: Ctx) {
       },
     };
   }
-  const [items, statusCounts, overdueLoans, dueSoonLoans, purchasesPending, loansPendingForMe] = await Promise.all([
+  const [items, statusCounts, overdueLoans, dueSoonLoans, purchasesPending, loansPending] = await Promise.all([
     c.tx.item.findMany({ where: { status: "Active" }, select: { id: true, name: true, currentStock: true, minimumStock: true, category: { select: { name: true } } } }),
     c.tx.loan.groupBy({ by: ["status"], where: { status: { in: ["Pending Approval", "Approved", "Borrowed"] } }, _count: true }),
     c.tx.loan.findMany({ where: overdueWhere, include: briefInclude, orderBy: { expectedReturnDate: "asc" } }),
     c.tx.loan.findMany({ where: dueSoonWhere, include: briefInclude, orderBy: { expectedReturnDate: "asc" } }),
-    c.tx.purchaseRequest.count({ where: { status: "Pending Approval", requesterId: { not: c.actor.id } } }),
-    c.tx.loan.count({ where: { status: "Pending Approval", borrowerId: { not: c.actor.id } } }),
+    c.tx.purchaseRequest.count({ where: { status: "Pending Approval" } }),
+    c.tx.loan.count({ where: { status: "Pending Approval" } }),
   ]);
   const stock = { Safe: 0, Low: 0, Out: 0 };
   for (const i of items) stock[stockStatus(i.currentStock, i.minimumStock)]++;
@@ -109,7 +109,7 @@ export async function dashboardSummary(c: Ctx) {
   return {
     badges: { items: stock.Low + stock.Out, loans: overdueLoans.length + dueSoonLoans.length, purchases: purchasesPending },
     admin: {
-      pendingApprovals: loansPendingForMe + purchasesPending,
+      pendingApprovals: loansPending + purchasesPending,
       stock, attention: stock.Low + stock.Out, loans,
       needsAttention: items
         .filter((i) => stockStatus(i.currentStock, i.minimumStock) !== "Safe")

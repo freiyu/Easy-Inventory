@@ -52,11 +52,13 @@ describe("loans", () => {
     expect(await ledgerMismatches()).toEqual([]);
   });
 
-  it("refuses self-approval and keeps drafts with their owner", async () => {
+  it("lets an Admin approve but not reject their own loan, and keeps drafts with their owner", async () => {
     const own = await admin.ok("POST", "/loans", loan(adminId, 1));
-    const self = await admin.post(`/loans/${own.id}/approve`);
+    const self = await admin.post(`/loans/${own.id}/reject`, { reason: "x" });
     expect(self.status).toBe(422);
-    expect(self.body.error.code).toBe("BUSINESS_RULE_VIOLATION"); // BR-13: a second Admin must approve
+    expect(self.body.error.code).toBe("BUSINESS_RULE_VIOLATION"); // BR-13: cancel your own instead
+    expect((await admin.ok("POST", `/loans/${own.id}/approve`)).status).toBe("Approved");
+    await admin.ok("POST", `/loans/${own.id}/cancel`); // free the reserved unit again
     const draft = await staff.ok("POST", "/loans", loan(staffId, 1, false));
     expect((await admin.put(`/loans/${draft.id}`, loan(staffId, 1, false))).status).toBe(403);
     expect((await admin.post(`/loans/${draft.id}/submit`)).status).toBe(403);
@@ -98,10 +100,10 @@ describe("purchase requests", () => {
     expect(await prisma.item.count({ where: { name: "Webcam" } })).toBe(1);
   });
 
-  it("refuses self-approval (BR-29) and receiving an item deactivated after approval (BR-24)", async () => {
+  it("lets an Admin approve their own request (BR-29) and refuses receiving an item deactivated after approval (BR-24)", async () => {
     const own = await admin.ok("POST", "/purchase-requests", { ...request([{ itemId: data.itemIds[0], quantity: 1 }]), requesterId: adminId });
-    const self = await admin.post(`/purchase-requests/${own.id}/approve`);
-    expect(self.body.error.code).toBe("BUSINESS_RULE_VIOLATION");
+    expect((await admin.post(`/purchase-requests/${own.id}/reject`, { reason: "x" })).body.error.code).toBe("BUSINESS_RULE_VIOLATION");
+    expect((await admin.ok("POST", `/purchase-requests/${own.id}/approve`)).status).toBe("Approved");
     const pr = await staff.ok("POST", "/purchase-requests", request([{ itemId: data.itemIds[0], quantity: 1 }]));
     await admin.ok("POST", `/purchase-requests/${pr.id}/approve`);
     await admin.ok("POST", `/items/${data.itemIds[0]}/deactivate`);

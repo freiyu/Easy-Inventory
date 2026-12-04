@@ -453,7 +453,6 @@ impl PurchasesPage {
         let s = t(cx);
         let lang = state(cx).lang;
         let admin = self.admin;
-        let own_id = state(cx).user_id;
         let this = cx.entity();
         let content: AnyElement = match &self.detail {
             Load::Loading => StatePanel::loading(cx).into_any_element(),
@@ -534,7 +533,6 @@ impl PurchasesPage {
                     .flex()
                     .flex_col()
                     .gap(px(theme::PANEL_GAP))
-                    .when(admin && p.status == PurchaseStatus::PendingApproval && p.requester_id == own_id, |d| d.child(AlertBanner::warning(s.purchases_own_request)))
                     .when(admin && p.receipt_voided, |d| d.child(AlertBanner::warning(s.purchases_receipt_voided)))
                     .child(
                         div()
