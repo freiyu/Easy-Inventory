@@ -140,6 +140,14 @@ function build(t: Strings) {
     submit: z.boolean().default(false),
     clientRequestId,
   });
+  const reorderSchema = z.object({
+    requesterId: id(v.selectRequester),
+    lines: lines(z.object({ itemId: id(v.selectItem), quantity: whole(f.quantity, 1) })),
+    neededBy: date(f.neededBy),
+    reason: text(f.reason, 2000),
+    notes: optText(t.common.optional),
+    clientRequestId,
+  });
   const receiveSchema = z.object({
     date: date(f.receivedDate),
     supplierId: id(v.selectSupplier),
@@ -151,7 +159,7 @@ function build(t: Strings) {
 
   return {
     loginSchema, firstAdminSchema, changePasswordSchema, categorySchema, supplierSchema, itemSchema, userSchema, incomingSchema,
-    outgoingSchema, adjustmentSchema, reasonSchema, loanSchema, returnSchema, countSchema, countedSchema, countNameSchema, countItemsSchema, purchaseSchema, receiveSchema, csvSchema,
+    outgoingSchema, adjustmentSchema, reasonSchema, loanSchema, returnSchema, countSchema, countedSchema, countNameSchema, countItemsSchema, purchaseSchema, reorderSchema, receiveSchema, csvSchema,
   };
 }
 
@@ -161,7 +169,7 @@ export const s = new Proxy(sets.en, { get: (_, key) => sets[currentLang()][key a
 // English-only named exports for unit tests; services and routes use `s` so messages follow the request.
 export const {
   loginSchema, firstAdminSchema, changePasswordSchema, categorySchema, supplierSchema, itemSchema, userSchema, incomingSchema,
-  outgoingSchema, adjustmentSchema, reasonSchema, loanSchema, returnSchema, countSchema, countedSchema, countNameSchema, countItemsSchema, purchaseSchema, receiveSchema, csvSchema,
+  outgoingSchema, adjustmentSchema, reasonSchema, loanSchema, returnSchema, countSchema, countedSchema, countNameSchema, countItemsSchema, purchaseSchema, reorderSchema, receiveSchema, csvSchema,
 } = sets.en;
 
 export const isUnit = (u: string) => UNITS.includes(u);
@@ -171,3 +179,4 @@ export type LoanInput = z.output<typeof loanSchema>;
 export type ReturnInput = z.output<typeof returnSchema>;
 export type CountInput = z.output<typeof countSchema>;
 export type PurchaseInput = z.output<typeof purchaseSchema>;
+export type ReorderInput = z.output<typeof reorderSchema>;

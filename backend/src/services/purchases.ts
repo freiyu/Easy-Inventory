@@ -1,19 +1,19 @@
 // Purchase requests (PRD 4.6A, 6.2A, BR-27 to BR-31). Approval reserves nothing; receiving posts one IN
 // through the normal incoming rules, after creating any new items, all in one transaction.
 import type { Prisma } from "../db";
-import { purchaseActions, type PurchaseAction } from "../domain/rules";
+import { purchaseActions, reorderQuantity, stockStatus, type PurchaseAction } from "../domain/rules";
 import { fail, forbidden, notFound } from "../http";
 import { filterId, filterValue, matches, paged, type Query } from "../list";
-import { isUnit, type PurchaseInput } from "../schemas";
+import { isUnit, type PurchaseInput, type ReorderInput } from "../schemas";
 import { dayDiff, t, type PurchaseStatus } from "../shared";
-import { iso, isAdmin, isoOrNull, lockItemNames, lockRow, log, nextNumber, num, once, reader, requestKey, toDate, write, ymd, ymdOrNull, type Ctx, type SessionUser } from "./core";
+import { iso, isAdmin, isoOrNull, lockItemNames, lockItems, lockRow, log, nextNumber, num, once, reader, requestKey, toDate, write, ymd, ymdOrNull, type Ctx, type SessionUser } from "./core";
 import { insertItem, lockCategories } from "./master";
 import { postIncoming } from "./stock";
 
 const e = t.errors;
 const name = { select: { name: true } } as const;
 const prInclude = {
-  requester: name, approvedBy: name, receivedBy: name,
+  requester: name, approvedBy: name, receivedBy: name, supplier: name,
   transaction: { select: { number: true, status: true } },
   lines: {
     orderBy: { id: "asc" },
@@ -50,7 +50,7 @@ function purchaseDto(c: Ctx, p: PrRow) {
     lines, allowedActions: purchaseActions({ status, requesterId: p.requesterId }, c.actor), createdAt: iso(p.createdAt), updatedAt: iso(p.updatedAt),
   };
   if (!admin) return dto;
-  return { ...dto, transactionId: p.transactionId, transactionNumber: p.transaction?.number ?? "", receiptVoided: p.transaction?.status === "Voided" };
+  return { ...dto, supplierId: p.supplierId, supplierName: p.supplier?.name ?? "-", transactionId: p.transactionId, transactionNumber: p.transaction?.number ?? "", receiptVoided: p.transaction?.status === "Voided" };
 }
 
 /** Staff see only their own requests (PRD 3.2); anything else looks like it does not exist. */
@@ -112,7 +112,7 @@ async function checkLines(c: Ctx, lines: Line[]) {
   }
 }
 
-async function checkRequest(c: Ctx, input: PurchaseInput) {
+async function checkRequest(c: Ctx, input: Pick<PurchaseInput, "requesterId" | "neededBy"> & { lines: Line[] }) {
   const requester = await c.tx.user.findUnique({ where: { id: input.requesterId } });
   if (!requester || requester.status !== "Active") throw fail("VALIDATION_ERROR", e.fix, { requesterId: t.validation.selectRequester });
   if (!isAdmin(c) && requester.id !== c.actor.id) throw forbidden();
@@ -207,6 +207,67 @@ export function cancelPurchase(actor: SessionUser, id: number) {
     await c.tx.purchaseRequest.update({ where: { id }, data: { status: "Cancelled" } });
     await log(c, "Purchase request cancelled", "Purchases", p.number);
     return onePurchase(c, id);
+  });
+}
+
+// ---------------------------------------------------------------- reorder (requirement 6.1)
+
+/** Requests in these states still cover their items. */
+const OPEN = ["Draft", "Pending Approval", "Approved"];
+const onOpenRequest = { some: { purchaseRequest: { status: { in: OPEN } } } } satisfies Prisma.PurchaseRequestItemListRelationFilter;
+
+/** An inactive supplier cannot be received from, so it does not count as preferred. */
+const preferred = (s: { id: number; name: string; status: string } | null) => (s?.status === "Active" ? s : null);
+const withSupplier = { supplier: { select: { id: true, name: true, status: true } } } satisfies Prisma.ItemInclude;
+
+/** Active items that are Low or Out and on no open request, one group per preferred supplier, "no supplier" last. */
+export async function reorderPreview(c: Ctx) {
+  const items = await c.tx.item.findMany({ where: { status: "Active", purchaseLines: { none: onOpenRequest.some } }, include: withSupplier, orderBy: { name: "asc" } });
+  const groups = new Map<number | null, { supplierId: number | null; supplierName: string; lines: object[] }>();
+  for (const i of items) {
+    if (stockStatus(i.currentStock, i.minimumStock) === "Safe") continue;
+    const s = preferred(i.supplier);
+    const group = groups.get(s?.id ?? null) ?? { supplierId: s?.id ?? null, supplierName: s?.name ?? "-", lines: [] };
+    group.lines.push({ itemId: i.id, itemName: i.name, unit: i.unit, currentStock: i.currentStock, minimumStock: i.minimumStock, quantity: reorderQuantity(i.currentStock, i.minimumStock) });
+    groups.set(group.supplierId, group);
+  }
+  return [...groups.values()].sort((a, b) => Number(a.supplierId === null) - Number(b.supplierId === null) || a.supplierName.localeCompare(b.supplierName));
+}
+
+/** One draft per preferred supplier, all or nothing. A repeated clientRequestId returns the same drafts (BR-19). */
+export function createReorderDrafts(actor: SessionUser, input: ReorderInput) {
+  return write(actor, async (c) => {
+    const ids = input.lines.map((l) => l.itemId);
+    await lockItems(c.tx, ids); // two people drafting at once: the second one sees the first one's drafts
+    const key = requestKey(actor, input.clientRequestId);
+    if (key) {
+      const prior = await c.tx.purchaseRequest.findMany({ where: { clientRequestId: { startsWith: `${key}:` } }, select: { id: true, number: true }, orderBy: { id: "asc" } });
+      if (prior.length) return prior;
+    }
+    await checkRequest(c, input);
+    const items = await c.tx.item.findMany({ where: { id: { in: ids } }, include: { ...withSupplier, purchaseLines: { where: onOpenRequest.some, select: { id: true } } } });
+    const taken = items.filter((i) => i.purchaseLines.length).map((i) => i.name);
+    if (taken.length) throw fail("CONFLICT", e.alreadyRequested(taken.join(", ")));
+
+    const groups = new Map<number | null, ReorderInput["lines"]>();
+    for (const line of input.lines) {
+      const supplierId = preferred(items.find((i) => i.id === line.itemId)!.supplier)?.id ?? null;
+      groups.set(supplierId, [...(groups.get(supplierId) ?? []), line]);
+    }
+    const created: { id: number; number: string }[] = [];
+    for (const [supplierId, lines] of groups) {
+      const p = await c.tx.purchaseRequest.create({
+        data: {
+          number: await nextNumber(c.tx, "PR", c.today), requesterId: input.requesterId, status: "Draft", supplierId,
+          neededBy: toDate(input.neededBy), reason: input.reason, notes: input.notes, rejectReason: "",
+          clientRequestId: key && `${key}:${created.length}`, lines: { create: lineData(lines) },
+        },
+        select: { id: true, number: true },
+      });
+      await log(c, "Purchase request draft saved", "Purchases", p.number);
+      created.push(p);
+    }
+    return created;
   });
 }
 

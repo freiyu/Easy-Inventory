@@ -15,6 +15,9 @@ export function stockStatus(stock: number, minimum: number): StockStatus {
   return "Safe";
 }
 
+/** Requirement 6.1: how many to ask for, filling up to twice the minimum. */
+export const reorderQuantity = (stock: number, minimum: number) => Math.max(1, 2 * minimum - stock);
+
 /** BR-07: available for loan = current stock - quantity reserved by Approved loans, never below 0. */
 export const availableForLoan = (stock: number, reserved: number) => Math.max(0, stock - reserved);
 

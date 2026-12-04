@@ -248,6 +248,7 @@ export const en = {
     lastAdmin: "The last active Admin cannot be deactivated or demoted.",
     selfApprove: "You cannot approve or reject your own loan request.",
     selfApprovePurchase: "You cannot approve or reject your own purchase request.",
+    alreadyRequested: (names: string) => `Already on an open purchase request: ${names}. Reload the list and try again.`,
     purchaseState: (action: string, status: string) => `Only a ${status} purchase request can be ${action}.`,
     cancelReceived: "A received purchase request cannot be cancelled.",
     itemNameTaken: "An item with this name already exists. Switch this line to Existing item and select it. If it is not listed, it may be inactive: ask an Admin.",

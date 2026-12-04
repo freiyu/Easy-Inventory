@@ -248,6 +248,7 @@ export const id: Strings = {
     lastAdmin: "Admin aktif terakhir tidak bisa dinonaktifkan atau diturunkan perannya.",
     selfApprove: "Anda tidak bisa menyetujui atau menolak peminjaman Anda sendiri.",
     selfApprovePurchase: "Anda tidak bisa menyetujui atau menolak pengajuan beli Anda sendiri.",
+    alreadyRequested: (names: string) => `Sudah ada di pengajuan beli yang masih terbuka: ${names}. Muat ulang daftar lalu coba lagi.`,
     // The backend passes an English verb; the Indonesian sentence names only the status.
     purchaseState: (_action: string, status: string) => `Aksi ini hanya bisa untuk pengajuan beli berstatus ${status}.`,
     cancelReceived: "Pengajuan beli yang sudah diterima tidak bisa dibatalkan.",

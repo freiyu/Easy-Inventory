@@ -113,6 +113,7 @@ model Supplier {
 
   items        Item[]
   transactions StockTransaction[]
+  purchases    PurchaseRequest[]
 
   @@index([name])
   @@map("suppliers")
@@ -380,6 +381,8 @@ model PurchaseRequest {
   receivedAt      DateTime? @map("received_at") @db.Date
   /// The IN transaction posted at receipt (BR-28).
   transactionId   Int?      @unique @map("transaction_id")
+  /// v1.3 (requirement 6.1): suggested supplier, Admin only; fills in the receive form. Null when none was suggested.
+  supplierId      Int?      @map("supplier_id")
   clientRequestId String?   @unique @map("client_request_id") @db.VarChar(64)
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
@@ -389,11 +392,13 @@ model PurchaseRequest {
   receivedBy  User?                 @relation("purchaseReceiver", fields: [receivedById], references: [id])
   transaction StockTransaction?     @relation(fields: [transactionId], references: [id], onDelete: Restrict)
   lines       PurchaseRequestItem[]
+  supplier    Supplier?             @relation(fields: [supplierId], references: [id], onDelete: SetNull)
 
   @@index([status])
   @@index([requesterId])
   @@index([approvedById])
   @@index([receivedById])
+  @@index([supplierId])
   @@map("purchase_requests")
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseCsv, UNCLOSED_QUOTE } from "./csv";
 import {
-  availableForLoan, daysOverdue, dueInDays, formatSequence, itemCode, loanActions, loanDisplayStatus, monthsBetween, purchaseActions, returnFloor,
+  availableForLoan, daysOverdue, dueInDays, formatSequence, itemCode, loanActions, loanDisplayStatus, monthsBetween, purchaseActions, reorderQuantity, returnFloor,
   safeCell, sequenceKey, stockStatus, suggestCode, totalsByItem,
 } from "./rules";
 
@@ -161,5 +161,16 @@ describe("suggestCode (BR-33 import creates a category or subcategory)", () => {
     expect(suggestCode("TV", none)).toBe("TAA");
     expect(suggestCode("123", none)).toBe("AAA");
     expect(suggestCode("Ab", new Set(["AAA"]))).toBe("AAB");
+  });
+});
+
+describe("reorderQuantity (requirement 6.1)", () => {
+  it("fills up to twice the minimum", () => {
+    expect(reorderQuantity(3, 10)).toBe(17);
+    expect(reorderQuantity(0, 5)).toBe(10);
+  });
+  it("is at least 1", () => {
+    expect(reorderQuantity(0, 0)).toBe(1);
+    expect(reorderQuantity(10, 5)).toBe(1);
   });
 });

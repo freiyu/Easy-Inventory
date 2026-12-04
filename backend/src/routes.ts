@@ -147,6 +147,8 @@ api.post("/loans/:id/return", admin, async (req, res) => send(res, await loans.r
 
 // Purchase requests (Staff: own only)
 api.get("/purchase-requests", async (req, res) => sendList(res, await pr.listPurchases(ctx(req), q(req))));
+api.get("/purchase-requests/reorder", admin, async (req, res) => send(res, await pr.reorderPreview(ctx(req))));
+api.post("/purchase-requests/reorder", admin, async (req, res) => send(res, await pr.createReorderDrafts(me(req), parse(s.reorderSchema, req.body)), 201));
 api.get("/purchase-requests/:id", async (req, res) => send(res, await pr.onePurchase(ctx(req), id(req))));
 api.post("/purchase-requests", async (req, res) => send(res, await pr.createPurchase(me(req), parse(s.purchaseSchema, req.body)), 201));
 api.put("/purchase-requests/:id", async (req, res) => send(res, await pr.updatePurchaseDraft(me(req), id(req), parse(s.purchaseSchema, req.body))));
