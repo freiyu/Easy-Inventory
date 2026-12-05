@@ -358,6 +358,11 @@ impl Badge {
         Badge { tone, icon, label: label.into() }
     }
 
+    pub fn with_icon(mut self, name: IconName) -> Self {
+        self.icon = Some(name);
+        self
+    }
+
     /// A stock transaction type with the colour and icon the web app uses (`TxTypeBadge`).
     pub fn tx_type(lang: ezi_core::api::Lang, kind: &str) -> Self {
         let (tone, name) = match kind {

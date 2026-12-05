@@ -78,6 +78,13 @@ impl ReorderForm {
                     }
                     groups.retain(|g| !g.lines.is_empty());
                     this.quantities = groups.iter().flat_map(|g| &g.lines).map(|l| cx.new(|cx| InputState::new(window, cx).default_value(l.quantity.to_string()))).collect();
+                    for input in this.quantities.clone() {
+                        this._subscriptions.push(cx.subscribe_in(&input, window, |this, _, ev: &InputEvent, window, cx| {
+                            if let InputEvent::PressEnter { .. } = ev {
+                                this.save(window, cx);
+                            }
+                        }));
+                    }
                     let labels: Vec<String> = people.iter().map(|u| format!("{} ({})", u.name, u.role)).collect();
                     let selected = this.requester.and_then(|id| people.iter().position(|u| u.id == id));
                     let select = cx.new(|cx| SelectState::new(SearchableVec::new(labels), selected.map(|i| IndexPath::default().row(i)), window, cx));
@@ -146,12 +153,16 @@ impl Render for ReorderForm {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let s = t(cx);
         let lang = state(cx).lang;
-        let (back, cancel) = (self.on_cancel.clone(), self.on_cancel.clone());
+        let (back, cancel, busy) = (self.on_cancel.clone(), self.on_cancel.clone(), self.busy);
         let head = div()
             .flex()
             .flex_col()
             .gap(px(theme::SPACE_3))
-            .child(breadcrumb(cx, "reorder-back", s.purchases_title, s.purchases_reorder_title.to_string(), move |w, cx| back(w, cx)))
+            .child(breadcrumb(cx, "reorder-back", s.purchases_title, s.purchases_reorder_title.to_string(), move |w, cx| {
+                if !busy {
+                    back(w, cx)
+                }
+            }))
             .child(page_header(cx, s.purchases_reorder_title, s.purchases_reorder_desc, Vec::new()));
         let page = div().flex().flex_col().gap(px(theme::PANEL_GAP)).child(head);
         let error = |key: &str| self.errors.get(key).cloned();
@@ -184,7 +195,7 @@ impl Render for ReorderForm {
                                     .items_center()
                                     .gap(px(theme::SPACE_4))
                                     .child(div().flex_1().min_w_0().child(div().font_weight(FontWeight::SEMIBOLD).child(l.item_name.clone())).child(div().text_size(px(theme::TEXT_META)).text_color(muted).child(note)))
-                                    .child(div().w(px(theme::LINE_QUANTITY_WIDTH * 2.0)).child(FormField::new(i18n::reorder_quantity_of(lang, &l.item_name), Input::new(&self.quantities[i]).large()).error(error(&format!("lines.{i}.quantity")))))
+                                    .child(div().w(px(theme::LINE_QUANTITY_WIDTH * 2.0)).child(FormField::new(s.fields_quantity, Input::new(&self.quantities[i]).large().suffix(div().text_color(muted).child(l.unit.clone()))).error(error(&format!("lines.{i}.quantity")))))
                                     .into_any_element()
                             })
                             .collect();

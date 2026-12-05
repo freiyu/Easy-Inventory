@@ -22,6 +22,8 @@ pub struct AppState {
     pub user_name: SharedString,
     /// The signed-in user's id: a Staff member borrows only for themselves.
     pub user_id: i64,
+    /// The page's scroll position, so a page can bring its top into view.
+    pub content_scroll: ScrollHandle,
 }
 
 impl Global for AppState {}

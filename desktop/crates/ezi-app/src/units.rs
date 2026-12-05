@@ -29,7 +29,7 @@ pub fn serials_field(input: &Entity<TextareaState>, quantity: Option<i64>, error
     let typed = split_serials(&input.read(cx).value()).len();
     let counted = quantity.filter(|q| *q > 0).map(|q| i18n::assets_typed(lang, typed, q));
     let error = error.map(|e| counted.as_ref().map_or_else(|| e.clone(), |c| format!("{e} {c}")));
-    FormField::new(s.assets_serials.to_string(), Textarea::new(input)).required().hint(counted.unwrap_or_else(|| s.assets_one_per_line.to_string())).error(error)
+    FormField::new(s.assets_serials.to_string(), div().font_family(theme::FONT_MONO).child(Textarea::new(input))).required().hint(counted.unwrap_or_else(|| s.assets_one_per_line.to_string())).error(error)
 }
 
 /// How many units have to be chosen.
@@ -109,14 +109,28 @@ impl Render for UnitPicker {
             }
             Load::Ready(units) if units.is_empty() => muted(cx, s.assets_none_available.into()).into_any_element(),
             Load::Ready(units) => {
-                let boxes: Vec<_> = units
+                let line = color(cx, Token::Border);
+                let boxes: Vec<Div> = units
                     .iter()
-                    .map(|u| {
+                    .enumerate()
+                    .map(|(i, u)| {
                         let id = u.id;
-                        Checkbox::new(("unit", id as u64)).label(u.serial.clone()).checked(self.chosen.contains(&id)).on_click(cx.listener(move |this, on: &bool, _, cx| this.toggle(id, *on, cx)))
+                        let checkbox = Checkbox::new(("unit", id as u64)).w_full().label(u.serial.clone()).checked(self.chosen.contains(&id)).on_click(cx.listener(move |this, on: &bool, _, cx| this.toggle(id, *on, cx)));
+                        div().flex().flex_none().items_center().h(px(theme::CONTROL_HEIGHT)).px(px(theme::SPACE_3)).font_family(theme::FONT_MONO).when(i > 0, |d| d.border_t_1().border_color(line)).child(checkbox)
                     })
                     .collect();
-                div().flex().flex_wrap().gap(px(theme::SPACE_4)).children(boxes).into_any_element()
+                div()
+                    .id(("unit-list", self.item_id as u64))
+                    .flex()
+                    .flex_col()
+                    .max_h(px(theme::UNIT_LIST_HEIGHT))
+                    .overflow_y_scroll()
+                    .rounded(px(theme::RADIUS_INPUT))
+                    .border_1()
+                    .border_color(line)
+                    .bg(color(cx, Token::Card))
+                    .children(boxes)
+                    .into_any_element()
             }
         };
         let wanted = match &self.wanted {

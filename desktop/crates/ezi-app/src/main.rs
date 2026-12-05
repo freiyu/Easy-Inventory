@@ -129,7 +129,7 @@ fn main() {
             ..Default::default()
         };
         gpui_kit::open_window(options, cx, move |window, cx| {
-            cx.set_global(AppState { lang, pref, mode: resolve(pref, window), role, user_name: "Admin Satu".into(), user_id: 0 });
+            cx.set_global(AppState { lang, pref, mode: resolve(pref, window), role, user_name: "Admin Satu".into(), user_id: 0, content_scroll: Default::default() });
             theme::apply(cx);
             // "System" follows the operating system while the app runs, not only at start (B-05 in the Phase 5 bug log).
             window.observe_window_appearance(|window, cx| {

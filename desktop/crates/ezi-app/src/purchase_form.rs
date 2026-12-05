@@ -253,7 +253,8 @@ impl ReceiveForm {
                 l.serialized.then(|| {
                     let (input, watch) = serials_box(window, cx);
                     subs.push(watch);
-                    (input, cx.new(|cx| InputState::new(window, cx)))
+                    let hint = t(cx).ui_date_placeholder;
+                    (input, cx.new(|cx| InputState::new(window, cx).placeholder(hint)))
                 })
             })
             .collect();

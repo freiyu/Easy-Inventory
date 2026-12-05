@@ -52,7 +52,6 @@ pub fn month_label(key: &str) -> String {
     }
 }
 
-/// The first day of the month `n` months before today, `YYYY-MM-DD` (the expenses "last 12 months" button).
 /// "2026-12" as the short month name of a chart axis: "Dec" or "Des".
 pub fn month_short(english: bool, key: &str) -> &str {
     const EN: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -61,6 +60,7 @@ pub fn month_short(english: bool, key: &str) -> &str {
     key.get(5..7).and_then(|m| m.parse::<usize>().ok()).and_then(|m| names.get(m.wrapping_sub(1)).copied()).unwrap_or(key)
 }
 
+/// The first day of the month `n` months before today, `YYYY-MM-DD` (the expenses "last 12 months" button).
 pub fn first_day_months_back(n: i64) -> String {
     let (y, m, _) = parse_date(&today()).unwrap_or((1970, 1, 1));
     let index = y * 12 + (m - 1) - n;

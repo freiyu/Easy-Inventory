@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use ezi_core::api::ErrorCode;
 use ezi_core::api::{Client, Lang};
 use ezi_core::format::{format_number, month_short};
 use ezi_core::i18n::{self, error_message};
@@ -20,6 +21,8 @@ use crate::widgets::{detail, page_header, section_card, section_title, FormField
 type Choice = Entity<SelectState<SearchableVec<String>>>;
 
 pub struct TrendsPage {
+    /// The item list could not be read: the choice is missing, so say why.
+    items_error: Option<SharedString>,
     client: Arc<Client>,
     items: Vec<Item>,
     select: Option<Choice>,
@@ -39,7 +42,7 @@ fn label(item: &Item) -> String {
 
 impl TrendsPage {
     pub fn new(client: Arc<Client>) -> Self {
-        TrendsPage { client, items: Vec::new(), select: None, picked: None, data: Load::Loading, generation: 0, _subscriptions: Vec::new() }
+        TrendsPage { client, items_error: None, items: Vec::new(), select: None, picked: None, data: Load::Loading, generation: 0, _subscriptions: Vec::new() }
     }
 
     /// Reads the figures and the item list again (the shell calls this when the page is opened).
@@ -50,7 +53,14 @@ impl TrendsPage {
             let result = cx.background_executor().spawn(async move { client.pickable_items() }).await;
             this.update_in(cx, |this, window, cx| {
                 // Without the list only the item choice is missing; the top ten still works.
-                let Ok(items) = result else { return };
+                let items = match result {
+                    Ok(items) => items,
+                    Err(e) => {
+                        this.items_error = Some(error_message(state(cx).lang, &e).into());
+                        return cx.notify();
+                    }
+                };
+                this.items_error = None;
                 let selected = this.picked.and_then(|id| items.iter().position(|i| i.id == id));
                 let select = cx.new(|cx| SelectState::new(SearchableVec::new(items.iter().map(label).collect::<Vec<_>>()), selected.map(|i| IndexPath::default().row(i)), window, cx).searchable(true));
                 this._subscriptions = vec![cx.subscribe_in(&select, window, |this, _, ev: &SelectEvent<SearchableVec<String>>, _, cx| {
@@ -69,6 +79,8 @@ impl TrendsPage {
     /// A click on a row of the top list: that item, month by month.
     fn pick(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
         self.picked = Some(id);
+        // The figures are above the list: without this a click seems to do nothing.
+        state(cx).content_scroll.set_offset(Point::default());
         if let Some(select) = &self.select {
             let index = self.items.iter().position(|i| i.id == id).map(|i| IndexPath::default().row(i));
             select.update(cx, |s, cx| s.set_selected_index(index, window, cx));
@@ -87,6 +99,11 @@ impl TrendsPage {
             let result = cx.background_executor().spawn(async move { client.trends(picked) }).await;
             this.update(cx, |this, cx| {
                 if this.generation == generation {
+                    // The picked item was deleted since: show the page without it instead of failing for good.
+                    if picked.is_some() && result.as_ref().err().is_some_and(|e| e.code() == Some(&ErrorCode::NotFound)) {
+                        this.picked = None;
+                        return this.fetch(cx);
+                    }
                     this.data = Load::from_result(result);
                     cx.notify();
                 }
@@ -201,6 +218,10 @@ impl Render for TrendsPage {
                     .children(self.select.as_ref().map(|sel| {
                         let field = FormField::new(s.fields_item.to_string(), Select::new(sel).large().placeholder(s.ui_pick_item).search_placeholder(s.items_search_placeholder));
                         div().max_w(px(theme::FILTER_SEARCH_WIDTH * 2.0)).child(if self.picked.is_none() { field.hint(s.trends_pick_hint) } else { field })
+                    }))
+                    .children(self.items_error.clone().map(|message| {
+                        let this = cx.entity();
+                        StatePanel::error(cx, message, move |w, cx| this.update(cx, |p, cx| p.reload(w, cx)))
                     }))
                     .children(data.item.as_ref().map(|item| self.item_figures(item, lang, cx)));
                 let top = data.top.clone();

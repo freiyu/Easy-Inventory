@@ -392,7 +392,6 @@ impl AuthGate {
                 Page::StockCount => master.as_ref().map_or_else(|| div().into_any_element(), |a| a.counts.clone().into_any_element()),
                 Page::Expenses => master.as_ref().map_or_else(|| div().into_any_element(), |a| a.expenses.clone().into_any_element()),
                 Page::Reports => master.as_ref().map_or_else(|| div().into_any_element(), |a| a.reports.clone().into_any_element()),
-                // shortcut: no Trends screen on the desktop yet, built in v1.3 phase 12.
                 Page::Trends => master.as_ref().map_or_else(|| div().into_any_element(), |a| a.trends.clone().into_any_element()),
                 Page::Backup => master.as_ref().map_or_else(|| div().into_any_element(), |a| a.backup.clone().into_any_element()),
                 Page::Users => master.as_ref().map_or_else(|| div().into_any_element(), |a| a.users.clone().into_any_element()),

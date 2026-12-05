@@ -180,7 +180,8 @@ impl LinesEditor {
         let quantity = cx.new(|cx| InputState::new(window, cx));
         let price = cx.new(|cx| InputState::new(window, cx));
         let (serials, watch) = serials_box(window, cx);
-        let warranty = cx.new(|cx| InputState::new(window, cx));
+        let date_hint = t(cx).ui_date_placeholder;
+        let warranty = cx.new(|cx| InputState::new(window, cx).placeholder(date_hint));
         let mut subs = vec![watch];
         subs.push(cx.subscribe_in(&select, window, move |this, _, ev: &SelectEvent<SearchableVec<String>>, window, cx| {
             let SelectEvent::Confirm(label) = ev;

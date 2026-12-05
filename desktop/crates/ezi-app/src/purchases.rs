@@ -291,6 +291,12 @@ impl PurchasesPage {
         let on_created: Callback = Rc::new(move |window, cx| {
             created.update(cx, |p, cx| {
                 (p.prev_chip, p.chip, p.page) = (p.chip, DRAFT, 1);
+                // The new drafts must not be hidden by an older search or requester filter.
+                p.search.update(cx, |s, cx| s.set_value("", window, cx));
+                p.requester = None;
+                if let Some(select) = &p.requester_select {
+                    select.update(cx, |s, cx| s.set_selected_index(Some(IndexPath::default().row(0)), window, cx));
+                }
                 p.show_list(window, cx);
             })
             .ok();

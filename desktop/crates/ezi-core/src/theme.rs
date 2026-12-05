@@ -240,10 +240,15 @@ pub const STEP_DOT: f32 = 20.0;
 /// Side of the square photo of an item.
 pub const PHOTO_SIZE: f32 = 144.0;
 
-// Spacing scale (Tailwind's, as the web app uses it): 1 = 4 px.
 /// Tallest bar of the trends chart, and the height of a bar in the top list.
 pub const CHART_PLOT_HEIGHT: f32 = 160.0;
 pub const CHART_BAR_HEIGHT: f32 = 12.0;
+/// The condition choice of a returned unit: wide enough for "Belum kembali".
+pub const RETURN_CHOICE_WIDTH: f32 = 190.0;
+/// The unit picker scrolls past this height (the web's `max-h-52`).
+pub const UNIT_LIST_HEIGHT: f32 = 208.0;
+
+// Spacing scale (Tailwind's, as the web app uses it): 1 = 4 px.
 pub const SPACE_HALF: f32 = 2.0;
 pub const SPACE_1: f32 = 4.0;
 pub const SPACE_1_5: f32 = 6.0;

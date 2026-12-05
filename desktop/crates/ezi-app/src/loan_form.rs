@@ -422,7 +422,7 @@ impl Render for ReturnForm {
                             )
                             .map(|d| match &row.units {
                                 Some(units) => d
-                                    .child(div().flex().flex_wrap().gap(px(theme::SPACE_3)).children(units.iter().map(|(_, serial, choice)| div().w(px(theme::LINE_PRICE_WIDTH)).child(FormField::new(serial.to_string(), Select::new(choice).large())))))
+                                    .child(div().flex().flex_wrap().gap(px(theme::SPACE_3)).children(units.iter().map(|(_, serial, choice)| div().w(px(theme::RETURN_CHOICE_WIDTH)).child(FormField::new(serial.to_string(), Select::new(choice).large())))))
                                     .children(error(&format!("lines.{i}.assets")).map(AlertBanner::danger)),
                                 None => d.child(div().flex().items_start().gap(px(theme::SPACE_3)).child(count("good", s.fields_good, &row.good)).child(count("damaged", s.fields_damaged, &row.damaged)).child(count("lost", s.fields_lost, &row.lost))),
                             })
@@ -456,11 +456,12 @@ pub struct IssueForm {
     error: Option<SharedString>,
     busy: bool,
     on_done: Done,
+    _watches: Vec<Subscription>,
 }
 
 impl IssueForm {
     pub fn new(client: Arc<Client>, loan: Loan, on_done: Done, cx: &mut Context<Self>) -> Self {
-        let picks = loan
+        let picks: Vec<(i64, SharedString, i64, Entity<UnitPicker>)> = loan
             .lines
             .iter()
             .filter(|l| l.serialized)
@@ -469,7 +470,17 @@ impl IssueForm {
                 (l.id, l.item_name.clone().into(), l.quantity, cx.new(|cx| UnitPicker::new(client, l.item_id, &l.item_name, Wanted::Fixed(l.quantity), cx)))
             })
             .collect();
-        IssueForm { client, loan, picks, error: None, busy: false, on_done }
+        // A new choice clears what was said about the old one.
+        let watches = picks
+            .iter()
+            .map(|(_, _, _, picker)| {
+                cx.observe(picker, |this: &mut IssueForm, _, cx| {
+                    this.error = None;
+                    cx.notify();
+                })
+            })
+            .collect();
+        IssueForm { client, loan, picks, error: None, busy: false, on_done, _watches: watches }
     }
 
     fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -487,7 +498,10 @@ impl IssueForm {
         (self.busy, self.error) = (true, None);
         cx.notify();
         let (client, id) = (self.client.clone(), self.loan.id);
+        // Held until the answer: leaving the page must not lose a refusal.
+        let held = cx.entity();
         cx.spawn_in(window, async move |this, cx| {
+            let _held = held;
             let result = cx.background_executor().spawn(async move { client.issue_loan_units(id, &picks) }).await;
             this.update_in(cx, |this, window, cx| {
                 this.busy = false;
@@ -497,7 +511,8 @@ impl IssueForm {
                         toast(window, cx, ToastKind::Success, text);
                         (this.on_done.clone())(Some(id), window, cx);
                     }
-                    Err(e) => this.error = Some(e.fields().into_iter().next().map_or_else(|| error_message(state(cx).lang, &e), |(_, v)| v).into()),
+                    // Only a unit problem is worded in its field; elsewhere the field holds just the item's name.
+                    Err(e) => this.error = Some(e.fields().into_iter().find(|(k, _)| k.starts_with("assets.")).map_or_else(|| error_message(state(cx).lang, &e), |(_, v)| v).into()),
                 }
                 cx.notify();
             })
@@ -511,7 +526,7 @@ impl Render for IssueForm {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let s = t(cx);
         let id = self.loan.id;
-        let title = i18n::loan_issue_title(state(cx).lang, &self.loan.number);
+        let title = format!("{} {}", s.loans_issue, self.loan.number);
         let (back, cancel, busy) = (self.on_done.clone(), self.on_done.clone(), self.busy);
         let items = self.loan.lines.iter().map(|l| div().text_size(px(theme::TEXT_BODY)).child(format!("{} x {}", l.item_name, l.quantity)));
         div()
