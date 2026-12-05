@@ -24,6 +24,7 @@ use gpui_kit::*;
 use crate::item_form::Done;
 use crate::load::Load;
 use crate::purchase_form::{PurchaseForm, ReceiveForm};
+use crate::reorder::ReorderForm;
 use crate::reason::ReasonPrompt;
 use crate::state::{color, state, t};
 use crate::widgets::{confirm, toast, Badge, Callback, Cell, Chip, Column, DataTable, Paging, StatePanel, ToastKind, Tone, action_button, breadcrumb, detail, detail_half, detail_header, icon, page_header, person, progress_step, record_number, section_card, section_title, AlertBanner};
@@ -32,6 +33,8 @@ use crate::widgets::{confirm, toast, Badge, Callback, Cell, Chip, Column, DataTa
 const PAGE_SIZE: u32 = 8;
 /// The status chips, in the web's order. "" is All; "Rejected,Cancelled" is the closed tab (the filter takes a comma list).
 const CHIPS: [&str; 5] = ["", "Pending Approval", "Approved", "Received", "Rejected,Cancelled"];
+/// Drafts have no chip of their own; one shows while the list is filtered to them (after reorder drafts).
+const DRAFT: &str = "Draft";
 
 type Choice = Entity<SelectState<SearchableVec<String>>>;
 
@@ -41,6 +44,7 @@ enum View {
     Form(Entity<PurchaseForm>),
     Receive(Entity<ReceiveForm>),
     Reject(Entity<ReasonPrompt>),
+    Reorder(Entity<ReorderForm>),
 }
 
 pub fn status_tone(status: PurchaseStatus) -> Tone {
@@ -274,6 +278,25 @@ impl PurchasesPage {
         cx.notify();
     }
 
+    fn open_reorder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let page = cx.entity().downgrade();
+        let (created, cancelled) = (page.clone(), page);
+        // The new drafts: the list filtered to Draft, as the web does.
+        let on_created: Callback = Rc::new(move |window, cx| {
+            created.update(cx, |p, cx| {
+                (p.prev_chip, p.chip, p.page) = (p.chip, DRAFT, 1);
+                p.show_list(window, cx);
+            })
+            .ok();
+        });
+        let on_cancel: Callback = Rc::new(move |window, cx| {
+            cancelled.update(cx, |p, cx| p.show_list(window, cx)).ok();
+        });
+        let client = self.client.clone();
+        self.view = View::Reorder(cx.new(|cx| ReorderForm::new(client, on_created, on_cancel, window, cx)));
+        cx.notify();
+    }
+
     fn open_reject(&mut self, request: &Purchase, window: &mut Window, cx: &mut Context<Self>) {
         let (s, lang) = (t(cx), state(cx).lang);
         let (id, client) = (request.id, self.client.clone());
@@ -419,6 +442,8 @@ impl PurchasesPage {
             .change(change)
         });
 
+        let draft = (self.chip == DRAFT).then(|| Chip::new("purchase-chip-draft", i18n::purchase_status_label(lang, PurchaseStatus::Draft), true, |_, _| {}));
+
         let tab = |id: &'static str, label: &'static str, closed: bool| {
             let page = this.clone();
             Chip::new(id, label, (self.chip == CHIPS[4]) == closed, move |_, cx| {
@@ -429,11 +454,16 @@ impl PurchasesPage {
             })
         };
         let add = action_button("purchase-new", s.purchases_new.trim_start_matches("+ "), Some(IconName::Plus), true).on_click(cx.listener(|this, _, w, cx| this.open_form(None, w, cx)));
+        let mut header_actions = vec![add.into_any_element()];
+        if admin {
+            let reorder = action_button("purchase-reorder", s.purchases_reorder_action, None, false).on_click(cx.listener(|this, _, w, cx| this.open_reorder(w, cx)));
+            header_actions.insert(0, reorder.into_any_element());
+        }
         div()
             .flex()
             .flex_col()
             .gap(px(theme::PANEL_GAP))
-            .child(page_header(cx, s.purchases_title, if admin { s.purchases_desc_admin } else { s.purchases_desc_staff }, vec![add.into_any_element()]))
+            .child(page_header(cx, s.purchases_title, if admin { s.purchases_desc_admin } else { s.purchases_desc_staff }, header_actions))
             .child(
                 div()
                     .flex()
@@ -444,7 +474,7 @@ impl PurchasesPage {
                     .child(div().flex_1().min_w(px(theme::FILTER_SEARCH_WIDTH)).child(Input::new(&self.search).large().prefix(icon(cx, IconName::Search, theme::ICON, Token::MutedForeground))))
                     .children(self.requester_select.as_ref().map(|sel| div().w(px(theme::FILTER_SELECT_WIDTH)).child(Select::new(sel).large()))),
             )
-            .when(!(self.chip == CHIPS[4]), |d| d.child(div().flex().flex_wrap().gap(px(theme::LOGO_GAP)).children(chips)))
+            .when(!(self.chip == CHIPS[4]), |d| d.child(div().flex().flex_wrap().gap(px(theme::LOGO_GAP)).children(chips).children(draft)))
             .child(body)
             .into_any_element()
     }
@@ -473,6 +503,7 @@ impl PurchasesPage {
                         .child(detail_half(cx, s.fields_requester, p.requester_name.clone()))
                         .child(detail_half(cx, s.purchases_created_on, format_date_time(&p.created_at)))
                         .child(detail_half(cx, s.purchases_needed_by, format_date(&p.needed_by)))
+                        .when(admin && p.supplier_id.is_some(), |d| d.child(detail_half(cx, s.purchases_suggested_supplier, p.supplier_name.clone())))
                         .child(detail(cx, s.purchases_reason, dash(&p.reason)).w_full())
                         .when(!p.notes.is_empty(), |d| d.child(detail(cx, s.purchases_note, p.notes.clone()).w_full()))
                         .when(p.approved_by.is_some(), |d| d.child(detail_half(cx, if p.status == PurchaseStatus::Rejected { s.purchases_rejected_by } else { s.purchases_approved_by }, format!("{} · {}", p.approved_by_name, date(&p.approved_at)))))
@@ -598,6 +629,7 @@ impl Render for PurchasesPage {
             View::Form(_) => 2,
             View::Receive(_) => 3,
             View::Reject(_) => 4,
+            View::Reorder(_) => 5,
         };
         let element = match &self.view {
             View::List => self.render_list(cx),
@@ -605,6 +637,7 @@ impl Render for PurchasesPage {
             View::Form(form) => form.clone().into_any_element(),
             View::Receive(form) => form.clone().into_any_element(),
             View::Reject(prompt) => prompt.clone().into_any_element(),
+            View::Reorder(form) => form.clone().into_any_element(),
         };
         crate::motion::routed(cx, "purchases", self.route.epoch(tag), element)
     }

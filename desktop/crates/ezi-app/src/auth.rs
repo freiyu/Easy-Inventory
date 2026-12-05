@@ -29,6 +29,7 @@ use crate::loans::LoansPage;
 use crate::master::{Kind, MasterPage};
 use crate::profile::ProfilePage;
 use crate::purchases::PurchasesPage;
+use crate::trends::{RecordOutgoing, TrendsPage};
 use crate::reports::ReportsPage;
 use crate::stock::StockPage;
 use crate::users::UsersPage;
@@ -54,6 +55,7 @@ enum Outcome {
 /// The screens only an Admin gets. Each task of the Admin screens adds its page here.
 #[derive(Clone)]
 struct AdminPages {
+    trends: Entity<TrendsPage>,
     counts: Entity<StockCountPage>,
     categories: Entity<MasterPage>,
     suppliers: Entity<MasterPage>,
@@ -80,7 +82,7 @@ pub struct AuthGate {
     busy: bool,
     shell: Option<AnyView>,
     /// Listens to the signed-in pages; dropped at sign-out.
-    page_events: Option<Subscription>,
+    page_events: Vec<Subscription>,
     settings_path: Option<PathBuf>,
     _subscriptions: Vec<Subscription>,
 }
@@ -119,7 +121,7 @@ impl AuthGate {
             notice: None,
             busy: false,
             shell: None,
-            page_events: None,
+            page_events: Vec::new(),
             settings_path,
             _subscriptions: subs,
         }
@@ -312,7 +314,8 @@ impl AuthGate {
             let users = cx.new(|cx| UsersPage::new(client.clone(), window, cx));
             let activity = cx.new(|cx| ActivityPage::new(client.clone(), window, cx));
             let counts = cx.new(|cx| StockCountPage::new(client.clone(), window, cx));
-            AdminPages { counts, categories, suppliers, stock, expenses, reports, backup, users, activity }
+            let trends = cx.new(|_| TrendsPage::new(client.clone()));
+            AdminPages { trends, counts, categories, suppliers, stock, expenses, reports, backup, users, activity }
         });
         // The dashboard's buttons and rows open other pages: the shell shows the page, then the page opens what was asked.
         let shell_slot: Rc<OnceCell<WeakEntity<AppShell>>> = Rc::default();
@@ -323,7 +326,7 @@ impl AuthGate {
                 let page = match to {
                     Go::NewLoan | Go::Loans | Go::Loan(_) | Go::PendingLoans | Go::ScanLoan(_) => Page::Loans,
                     Go::AddItem | Go::Items | Go::Item(_) => Page::Items,
-                    Go::Incoming | Go::ScanOut(_) => Page::Stock,
+                    Go::Incoming | Go::Outgoing | Go::ScanOut(_) => Page::Stock,
                     Go::PendingPurchases => Page::Purchases,
                 };
                 shell.update(cx, |s, cx| s.go(page, window, cx));
@@ -344,19 +347,28 @@ impl AuthGate {
                             admin.stock.update(cx, |p, cx| p.incoming(window, cx));
                         }
                     }
+                    Go::Outgoing => {
+                        if let Some(admin) = &master {
+                            admin.stock.update(cx, |p, cx| p.outgoing(window, cx));
+                        }
+                    }
                     Go::PendingPurchases => purchases.update(cx, |p, cx| p.show_pending(cx)),
                     Go::Items => items.update(cx, |p, cx| p.clear_filters(window, cx)),
                     Go::Loans => loans.update(cx, |p, cx| p.show_all(window, cx)),
                 }
             })
         };
-        self.page_events = Some(cx.subscribe_in(&items, window, {
+        self.page_events = vec![cx.subscribe_in(&items, window, {
             let go = go.clone();
             move |_, _, ev: &ItemAction, window, cx| match *ev {
                 ItemAction::Outgoing(id) => go(Go::ScanOut(id), window, cx),
                 ItemAction::Loan(id) => go(Go::ScanLoan(id), window, cx),
             }
-        }));
+        })];
+        if let Some(admin) = &master {
+            let go = go.clone();
+            self.page_events.push(cx.subscribe_in(&admin.trends, window, move |_, _, _: &RecordOutgoing, window, cx| go(Go::Outgoing, window, cx)));
+        }
         let dashboard = cx.new(|cx| Dashboard::new(client.clone(), go, cx));
         let content: PageBuilder = {
             let (dashboard, items, loans, purchases, profile, master) = (dashboard.clone(), items.clone(), loans.clone(), purchases.clone(), profile.clone(), master.clone());
@@ -375,7 +387,7 @@ impl AuthGate {
                 Page::Expenses => master.as_ref().map_or_else(|| div().into_any_element(), |a| a.expenses.clone().into_any_element()),
                 Page::Reports => master.as_ref().map_or_else(|| div().into_any_element(), |a| a.reports.clone().into_any_element()),
                 // shortcut: no Trends screen on the desktop yet, built in v1.3 phase 12.
-                Page::Trends => div().p_6().child(crate::state::t(cx).ui_trends_soon).into_any_element(),
+                Page::Trends => master.as_ref().map_or_else(|| div().into_any_element(), |a| a.trends.clone().into_any_element()),
                 Page::Backup => master.as_ref().map_or_else(|| div().into_any_element(), |a| a.backup.clone().into_any_element()),
                 Page::Users => master.as_ref().map_or_else(|| div().into_any_element(), |a| a.users.clone().into_any_element()),
                 Page::ActivityLog => master.as_ref().map_or_else(|| div().into_any_element(), |a| a.activity.clone().into_any_element()),
@@ -405,7 +417,7 @@ impl AuthGate {
                                 Page::StockCount => admin.counts.update(cx, |p, cx| p.show_list(window, cx)),
                                 Page::Expenses => admin.expenses.update(cx, |p, cx| p.refresh(cx)),
                                 Page::Reports => admin.reports.update(cx, |p, cx| p.reload(window, cx)),
-                                Page::Trends => {}
+                                Page::Trends => admin.trends.update(cx, |p, cx| p.reload(window, cx)),
                                 Page::Backup => admin.backup.update(cx, |p, cx| p.refresh(cx)),
                                 Page::Users => admin.users.update(cx, |p, cx| p.show_list(cx)),
                                 _ => admin.activity.update(cx, |p, cx| p.reload(window, cx)),
@@ -426,7 +438,7 @@ impl AuthGate {
             cx.background_executor().spawn(async move { client.logout().ok() }).detach();
         }
         self.shell = None;
-        self.page_events = None;
+        self.page_events.clear();
         self.user = None;
         self.screen = Screen::Login;
         self.errors.clear();

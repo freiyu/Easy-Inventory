@@ -53,6 +53,14 @@ pub fn month_label(key: &str) -> String {
 }
 
 /// The first day of the month `n` months before today, `YYYY-MM-DD` (the expenses "last 12 months" button).
+/// "2026-12" as the short month name of a chart axis: "Dec" or "Des".
+pub fn month_short(english: bool, key: &str) -> &str {
+    const EN: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const ID: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+    let names = if english { EN } else { ID };
+    key.get(5..7).and_then(|m| m.parse::<usize>().ok()).and_then(|m| names.get(m.wrapping_sub(1)).copied()).unwrap_or(key)
+}
+
 pub fn first_day_months_back(n: i64) -> String {
     let (y, m, _) = parse_date(&today()).unwrap_or((1970, 1, 1));
     let index = y * 12 + (m - 1) - n;
@@ -186,6 +194,11 @@ mod tests {
     #[test]
     fn sizes_read_like_the_web_app() {
         assert_eq!((format_size(300).as_str(), format_size(1023).as_str(), format_size(1024).as_str(), format_size(1536).as_str()), ("300 KB", "1023 KB", "1.0 MB", "1.5 MB"));
+    }
+
+    #[test]
+    fn chart_months_are_short_in_both_languages() {
+        assert_eq!((month_short(true, "2026-08"), month_short(false, "2026-08"), month_short(false, "bad"), month_short(true, "2026-00")), ("Aug", "Agu", "bad", "2026-00"));
     }
 
     #[test]

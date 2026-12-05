@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use crate::api::Lang;
 use crate::i18n::{at_least, greater_than_zero, required, strings, too_long, whole_number};
-use crate::models::{UserInput, AdjustmentInput, GroupInput, ItemInput, LoanInput, NewItemInput, PurchaseInput, PurchaseLineInput, ReceiveInput, ReceiveLineInput, ReturnInput, ReturnLineInput, StockLineInput, StockMoveInput, SupplierInput};
+use crate::models::{UserInput, AdjustmentInput, GroupInput, ItemInput, LoanInput, NewItemInput, PurchaseInput, PurchaseLineInput, ReceiveInput, ReceiveLineInput, ReorderInput, ReorderLineInput, ReturnInput, ReturnLineInput, StockLineInput, StockMoveInput, SupplierInput};
 
 /// Field key to message. An empty map means the form is valid.
 pub type Errors = BTreeMap<&'static str, String>;
@@ -399,6 +399,33 @@ pub fn purchase(lang: Lang, requester_id: Option<i64>, lines: &[PurchaseLineFiel
     }
 }
 
+/// Drafts from low stock (`reorderSchema`): who they are for, when, why, and a quantity of at least 1 per item.
+/// `lines` are (item id, typed quantity) in the order sent, so `lines.{i}.quantity` points at the right input.
+pub fn reorder(lang: Lang, requester_id: Option<i64>, needed_by: &str, reason: &str, lines: &[(i64, String)], request_id: &str) -> Result<ReorderInput, FieldErrors> {
+    let s = strings(lang);
+    let mut e = FieldErrors::new();
+    if requester_id.is_none() {
+        e.insert("requesterId".into(), s.validation_select_requester.to_string());
+    }
+    let mut checked = Vec::new();
+    for (i, (item_id, quantity)) in lines.iter().enumerate() {
+        match whole_at_least(lang, s.fields_quantity, quantity, 1) {
+            Ok(quantity) => checked.push(ReorderLineInput { item_id: *item_id, quantity }),
+            Err(m) => {
+                e.insert(format!("lines.{i}.quantity"), m);
+            }
+        }
+    }
+    date_field_as(lang, "neededBy", s.fields_needed_by, needed_by, &mut e);
+    if reason.trim().is_empty() {
+        e.insert("reason".into(), required(lang, s.fields_reason));
+    }
+    match (e.is_empty(), requester_id) {
+        (true, Some(requester_id)) => Ok(ReorderInput { requester_id, lines: checked, needed_by: needed_by.trim().to_string(), reason: reason.trim().to_string(), client_request_id: request_id.to_string() }),
+        _ => Err(e),
+    }
+}
+
 /// One line of the receive form: the real unit price, and for a new item its minimum stock.
 pub struct ReceiveLineFields<'a> {
     pub is_new: bool,
@@ -547,6 +574,15 @@ fn active_or_inactive(status: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reorder_needs_a_quantity_of_at_least_one_per_line() {
+        let errors = reorder(Lang::En, None, "x", " ", &[(1, "2".into()), (2, "0".into())], "r").unwrap_err();
+        let keys: Vec<&str> = errors.keys().map(String::as_str).collect();
+        assert_eq!(keys, ["lines.1.quantity", "neededBy", "reason", "requesterId"]);
+        let ok = reorder(Lang::En, Some(3), "2026-12-12", "Habis", &[(1, " 4 ".into())], "r").unwrap();
+        assert_eq!((ok.requester_id, ok.lines[0].quantity), (3, 4));
+    }
 
     #[test]
     fn stock_forms_follow_the_web_schemas() {

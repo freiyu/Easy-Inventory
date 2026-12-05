@@ -180,6 +180,10 @@ impl StockPage {
         self.open_move(LineMode::In, window, cx);
     }
 
+    pub fn outgoing(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_move(LineMode::Out, window, cx);
+    }
+
     /// The outgoing form with this item already on it (from a scan).
     pub fn outgoing_with(&mut self, item_id: i64, window: &mut Window, cx: &mut Context<Self>) {
         self.open_move(LineMode::Out, window, cx);

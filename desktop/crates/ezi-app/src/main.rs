@@ -22,6 +22,7 @@ mod purchase_form;
 mod purchase_lines;
 mod purchases;
 mod reason;
+mod reorder;
 mod reports;
 mod scan;
 mod shell;
@@ -30,6 +31,7 @@ mod stock;
 mod stock_count;
 mod stock_form;
 mod theme;
+mod trends;
 mod users;
 mod widgets;
 

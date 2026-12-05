@@ -250,7 +250,8 @@ impl ReceiveForm {
                 }
             }));
         }
-        let preferred = purchase.lines.iter().find_map(|l| l.preferred_supplier_id);
+        // The supplier a reorder draft suggests, else a line item's preferred one.
+        let preferred = purchase.supplier_id.or_else(|| purchase.lines.iter().find_map(|l| l.preferred_supplier_id));
         let mut form = ReceiveForm { client, purchase, suppliers: Load::Loading, supplier_select: None, supplier_pick: preferred, date, notes, prices, minimums, errors: FieldErrors::new(), form_error: None, busy: false, on_done, _subscriptions: subs };
         // Enter in a field sends the form, like the web forms.
         let inputs: Vec<Entity<InputState>> = [form.date.clone(), form.notes.clone()].into_iter().chain(form.prices.iter().cloned()).chain(form.minimums.iter().cloned()).collect();

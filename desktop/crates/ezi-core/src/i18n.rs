@@ -21,7 +21,7 @@ macro_rules! strings {
 strings! {
     app_offline_note, dashboard_add_item, dashboard_incoming, dashboard_new_loan, dashboard_new_request, dashboard_col_stock_minimum, dashboard_review, dashboard_nothing_waiting,
     nav_stock_count,
-    nav_trends, trends_title, trends_description, trends_top_title, trends_top_caption, trends_col_transactions, trends_empty_title, trends_empty_body, trends_item_title, trends_pick_hint, trends_current_stock, trends_out_last90, trends_run_out, trends_no_forecast, purchases_reorder_action, purchases_reorder_title, purchases_reorder_desc, purchases_reorder_none, purchases_reorder_empty_title, purchases_reorder_empty_body, purchases_reorder_create, purchases_suggested_supplier, purchases_reorder_capped, ui_trends_soon,
+    nav_trends, trends_title, trends_description, trends_top_title, trends_top_caption, trends_col_transactions, trends_empty_title, trends_empty_body, trends_item_title, trends_pick_hint, trends_current_stock, trends_out_last90, trends_run_out, trends_no_forecast, purchases_reorder_action, purchases_reorder_title, purchases_reorder_desc, purchases_reorder_none, purchases_reorder_empty_title, purchases_reorder_empty_body, purchases_reorder_create, purchases_suggested_supplier, purchases_reorder_capped,
     stock_count_title, stock_count_description, stock_count_new, stock_count_new_title, stock_count_new_desc, stock_count_scope, stock_count_select_one, stock_count_create, stock_count_created, stock_count_name_hint, stock_count_add_item, stock_count_col_name, stock_count_col_items, stock_count_col_last, stock_count_col_system, stock_count_col_counted, stock_count_never, stock_count_empty_title, stock_count_empty_body, stock_count_counting_help, stock_count_search, stock_count_show_all, stock_count_not_counted, stock_count_show_done, stock_count_count_placeholder, stock_count_whole_number, stock_count_no_match, stock_count_no_items, stock_count_save, stock_count_save_confirm, stock_count_remove_empty_body, stock_count_saved, stock_count_rename, stock_count_renamed, stock_count_delete, stock_count_delete_body, stock_count_deleted, stock_count_add_items, stock_count_add_desc, stock_count_add, stock_count_added, stock_count_remove_body, stock_count_history, stock_count_history_empty, stock_count_no_adjustment, stock_count_not_found_back, scan_button, scan_title, scan_help, scan_choose, scan_reading, scan_unreadable, scan_unopenable, scan_type_label, scan_find, scan_unknown_admin, scan_unknown_staff, scan_open_item, scan_outgoing, scan_loan, scan_request_loan, scan_again, scan_in_stock, scan_reserved, scan_lendable, scan_not_available, scan_inactive, errors_count_nothing, fields_count_name,
     loans_partly, loans_col_returned, loans_col_still_out, loans_history, dashboard_loans_due, dashboard_no_loans_due, dashboard_view_all_loans, dashboard_col_borrower, dashboard_col_due_state, fields_good, fields_damaged, fields_lost, reports_col_good, reports_col_damaged, reports_col_lost, validation_return_nothing,
     app_name, app_product, app_tagline,
@@ -85,7 +85,6 @@ pub const EN: Strings = Strings {
     purchases_reorder_create: "Create drafts",
     purchases_suggested_supplier: "Suggested supplier",
     purchases_reorder_capped: "Only the first 200 items are shown. Create these drafts, then open this page again for the rest.",
-    ui_trends_soon: "Trends are on the web app for now.",
     stock_count_title: "Stock count",
     stock_count_description: "Keep lists of items, count them whenever you like, and save to update stock.",
     stock_count_new: "+ New count",
@@ -946,7 +945,6 @@ pub const ID: Strings = Strings {
     purchases_reorder_create: "Buat draf",
     purchases_suggested_supplier: "Supplier yang disarankan",
     purchases_reorder_capped: "Hanya 200 barang pertama yang tampil. Buat draf ini, lalu buka halaman ini lagi untuk sisanya.",
-    ui_trends_soon: "Tren untuk sementara ada di aplikasi web.",
     stock_count_title: "Hitung Stok",
     stock_count_description: "Simpan daftar barang, hitung kapan saja, lalu Simpan untuk memperbarui stok.",
     stock_count_new: "+ Hitung baru",
@@ -2219,6 +2217,22 @@ pub fn purchase_reject_title(lang: Lang, n: &str) -> String {
 
 pub fn purchase_cancel_title(lang: Lang, n: &str) -> String {
     match lang { Lang::En => format!("Cancel {n}?"), Lang::Id => format!("Batalkan {n}?") }
+}
+
+pub fn reorder_created(lang: Lang, n: usize) -> String {
+    match lang { Lang::En => format!("{n} draft{} created.", if n == 1 { "" } else { "s" }), Lang::Id => format!("{n} draf dibuat.") }
+}
+
+pub fn reorder_quantity_of(lang: Lang, name: &str) -> String {
+    match lang { Lang::En => format!("Quantity of {name}"), Lang::Id => format!("Jumlah {name}") }
+}
+
+pub fn trends_monthly_title(lang: Lang, unit: &str) -> String {
+    match lang { Lang::En => format!("Out per month ({unit})"), Lang::Id => format!("Keluar per bulan ({unit})") }
+}
+
+pub fn trends_days(lang: Lang, n: i64) -> String {
+    match lang { Lang::En => format!("About {n} day{}", if n == 1 { "" } else { "s" }), Lang::Id => format!("Sekitar {n} hari") }
 }
 
 pub fn purchase_receive_title(lang: Lang, n: &str) -> String {

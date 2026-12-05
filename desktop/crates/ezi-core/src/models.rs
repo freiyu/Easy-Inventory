@@ -694,6 +694,11 @@ pub struct Purchase {
     pub lines: Vec<PurchaseLine>,
     #[serde(rename = "createdAt")]
     pub created_at: String,
+    /// Admin only: the supplier a reorder draft suggests (`None` when it has none).
+    #[serde(rename = "supplierId", default)]
+    pub supplier_id: Option<i64>,
+    #[serde(rename = "supplierName", default)]
+    pub supplier_name: String,
     /// `edit`, `submit`, `cancel`, `approve`, `reject`, `receive`: what the signed-in user may do now.
     #[serde(rename = "allowedActions", default)]
     pub allowed_actions: Vec<String>,
@@ -870,6 +875,90 @@ pub struct BackupFile {
     pub kind: String,
     #[serde(rename = "sizeKb")]
     pub size_kb: i64,
+}
+
+/// One preferred supplier's lines in the reorder preview (Admin). `supplier_id` is `None` for items without one.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+pub struct ReorderGroup {
+    #[serde(rename = "supplierId")]
+    pub supplier_id: Option<i64>,
+    #[serde(rename = "supplierName")]
+    pub supplier_name: String,
+    pub lines: Vec<ReorderLine>,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+pub struct ReorderLine {
+    #[serde(rename = "itemId")]
+    pub item_id: i64,
+    #[serde(rename = "itemName")]
+    pub item_name: String,
+    pub unit: String,
+    #[serde(rename = "currentStock")]
+    pub current_stock: i64,
+    #[serde(rename = "minimumStock")]
+    pub minimum_stock: i64,
+    /// The suggested quantity.
+    pub quantity: i64,
+}
+
+#[derive(Clone, Debug, serde::Serialize, PartialEq, Eq)]
+pub struct ReorderInput {
+    #[serde(rename = "requesterId")]
+    pub requester_id: i64,
+    pub lines: Vec<ReorderLineInput>,
+    #[serde(rename = "neededBy")]
+    pub needed_by: String,
+    pub reason: String,
+    #[serde(rename = "clientRequestId")]
+    pub client_request_id: String,
+}
+
+#[derive(Clone, Debug, serde::Serialize, PartialEq, Eq)]
+pub struct ReorderLineInput {
+    #[serde(rename = "itemId")]
+    pub item_id: i64,
+    pub quantity: i64,
+}
+
+/// Outgoing stock over the last 12 months (Admin).
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+pub struct Trends {
+    /// The ten items that go out most often, by number of transactions.
+    pub top: Vec<TrendTop>,
+    /// The item asked for.
+    pub item: Option<TrendItem>,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+pub struct TrendTop {
+    #[serde(rename = "itemId")]
+    pub item_id: i64,
+    #[serde(rename = "itemName")]
+    pub item_name: String,
+    pub transactions: i64,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+pub struct TrendItem {
+    #[serde(rename = "itemName")]
+    pub item_name: String,
+    pub unit: String,
+    #[serde(rename = "currentStock")]
+    pub current_stock: i64,
+    pub monthly: Vec<MonthOut>,
+    #[serde(rename = "outLast90")]
+    pub out_last_90: i64,
+    /// `None` when nothing went out, so there is nothing to estimate from.
+    #[serde(rename = "daysLeft")]
+    pub days_left: Option<i64>,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+pub struct MonthOut {
+    /// "2026-12".
+    pub month: String,
+    pub quantity: i64,
 }
 
 /// The body of create and update item, as the server expects it (`itemSchema` in `backend/src/schemas.ts`).

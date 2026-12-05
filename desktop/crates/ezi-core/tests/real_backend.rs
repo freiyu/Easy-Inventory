@@ -230,7 +230,7 @@ fn the_client_works_against_the_real_backend() {
     assert_eq!(staff.stock_move("out", &mv(lines(1, None), None, Some("x"))).unwrap_err().code(), Some(&ErrorCode::Forbidden));
 
     // Loans through the typed calls: Staff request for themselves, the Admin approves, issues and takes the return in full.
-    // The server's rules come back as its messages: over the available stock is refused, an Admin cannot approve their own request.
+    // The server's rules come back as its messages: over the available stock is refused, an Admin may approve their own request (rule of 2026-12-04).
     let staff_id = staff.me().unwrap().id;
     let admin_id = me.id;
     let loan_lines = |q: i64| vec![StockLineInput { item_id: id, quantity: q, unit_price: None }];
@@ -261,7 +261,7 @@ fn the_client_works_against_the_real_backend() {
     let too_much = admin.save_loan(None, &input(admin_id, 1_000_000, true, None)).unwrap_err();
     assert!(matches!(too_much.code(), Some(ErrorCode::InsufficientStock | ErrorCode::BusinessRule | ErrorCode::Conflict)), "over the available stock is refused: {too_much:?}");
     let own = admin.save_loan(None, &input(admin_id, 1, true, None)).unwrap();
-    assert_eq!(admin.loan_action(own.id, "approve").unwrap_err().code(), Some(&ErrorCode::BusinessRule), "an Admin cannot approve their own request");
+    assert_eq!(admin.loan_action(own.id, "approve").unwrap().status, LoanStatus::Approved, "an Admin may approve their own loan");
     admin.loan_action(own.id, "cancel").unwrap();
     let rejected_source = staff.save_loan(None, &input(staff_id, 1, true, None)).unwrap();
     let rejected = admin.reject_loan(rejected_source.id, "Tidak ada keperluan").unwrap();
@@ -304,7 +304,7 @@ fn the_client_works_against_the_real_backend() {
     assert!(seen.can("approve") && seen.can("reject") && seen.lines[0].current_stock.is_some(), "Admin see stock on a request: {:?}", seen.allowed_actions);
     assert!(staff.purchases(&[]).unwrap().data.iter().all(|p| p.requester_id == staff_id), "Staff see only their own requests");
     let own = admin.save_purchase(None, &purchase_input(vec![existing_line.clone()], admin_id, true, None)).unwrap();
-    assert_eq!(admin.purchase_action(own.id, "approve").unwrap_err().code(), Some(&ErrorCode::BusinessRule), "an Admin cannot approve their own request");
+    assert_eq!(admin.purchase_action(own.id, "approve").unwrap().status, PurchaseStatus::Approved, "an Admin may approve their own request");
     admin.purchase_action(own.id, "cancel").unwrap();
     let to_reject = staff.save_purchase(None, &purchase_input(vec![existing_line.clone()], staff_id, true, None)).unwrap();
     let rejected = admin.reject_purchase(to_reject.id, "Tidak perlu").unwrap();
@@ -327,6 +327,29 @@ fn the_client_works_against_the_real_backend() {
     assert_eq!(admin.receive_purchase(draft.id, &receive_input(&today, supplier_id, "1800", "2")).unwrap_err().code(), Some(&ErrorCode::BusinessRule), "a request is received once");
     assert!(admin.purchase(draft.id).unwrap().allowed_actions.iter().all(|a| a != "receive"));
     assert_eq!(staff.purchase(9_999_999).unwrap_err().code(), Some(&ErrorCode::NotFound));
+
+    // Drafts from low stock: an item below its minimum shows with 2 x minimum - stock, one draft per supplier, and the same
+    // request id returns the same drafts. Trends count outgoing stock only. Staff may use neither.
+    let low = admin.create_item(&ItemInput { name: "Map Uji".into(), category_id: cat["id"].as_i64().unwrap(), subcategory_id: sub["id"].as_i64().unwrap(), unit: "pcs".into(), opening_stock: 1, minimum_stock: 5, last_purchase_price: 100, supplier_id: Some(supplier_id), location: "Gudang".into(), status: "Active".into(), notes: "".into() }).unwrap();
+    let groups = admin.reorder_preview().unwrap();
+    let group = groups.iter().find(|g| g.supplier_id == Some(supplier_id)).unwrap();
+    assert_eq!(group.lines.iter().find(|l| l.item_id == low.id).map(|l| l.quantity), Some(9), "{groups:?}");
+    let quantities: Vec<(i64, String)> = groups.iter().flat_map(|g| &g.lines).map(|l| (l.item_id, l.quantity.to_string())).collect();
+    let reorder_input = forms::reorder(Lang::En, Some(staff_id), &today, "Stok menipis", &quantities, &forms::new_request_id()).unwrap();
+    assert_eq!(admin.create_reorder(&reorder_input).unwrap(), groups.len());
+    assert_eq!(admin.create_reorder(&reorder_input).unwrap(), groups.len(), "the same request id returns the same drafts");
+    let drafts = admin.purchases(&[("status", "Draft"), ("pageSize", "100")]).unwrap().data;
+    let mine = drafts.iter().find(|p| p.supplier_id == Some(supplier_id)).expect("a draft with the suggested supplier");
+    assert_eq!(mine.supplier_name, "Toko Rust");
+    assert!(admin.reorder_preview().unwrap().iter().all(|g| g.lines.iter().all(|l| l.item_id != low.id)), "an item on an open request is not suggested again");
+    admin.stock_move("out", &StockMoveInput { date: today.clone(), supplier_id: None, destination: Some("Rapat".into()), lines: vec![StockLineInput { item_id: low.id, quantity: 1, unit_price: None }], notes: "".into(), client_request_id: forms::new_request_id() }).unwrap();
+    let trends = admin.trends(Some(low.id)).unwrap();
+    assert!(trends.top.iter().any(|r| r.item_id == low.id && r.transactions == 1), "{:?}", trends.top);
+    let one = trends.item.unwrap();
+    assert_eq!((one.monthly.len(), one.monthly[11].quantity, one.out_last_90, one.current_stock, one.days_left), (12, 1, 1, 0, Some(0)));
+    assert!(admin.trends(None).unwrap().item.is_none());
+    assert_eq!(staff.reorder_preview().unwrap_err().code(), Some(&ErrorCode::Forbidden));
+    assert_eq!(staff.trends(None).unwrap_err().code(), Some(&ErrorCode::Forbidden));
 
     // Expenses and reports: the numbers the server adds up, the report filters, and the Excel file of a report.
     let month = ezi_core::format::month_key(&today).to_string();

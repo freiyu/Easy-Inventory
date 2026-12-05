@@ -29,6 +29,8 @@ pub enum Go {
     NewLoan,
     AddItem,
     Incoming,
+    /// An empty outgoing stock form.
+    Outgoing,
     Items,
     Item(i64),
     Loans,

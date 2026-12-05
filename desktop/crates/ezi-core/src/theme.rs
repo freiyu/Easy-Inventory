@@ -241,6 +241,9 @@ pub const STEP_DOT: f32 = 20.0;
 pub const PHOTO_SIZE: f32 = 144.0;
 
 // Spacing scale (Tailwind's, as the web app uses it): 1 = 4 px.
+/// Tallest bar of the trends chart, and the height of a bar in the top list.
+pub const CHART_PLOT_HEIGHT: f32 = 160.0;
+pub const CHART_BAR_HEIGHT: f32 = 12.0;
 pub const SPACE_HALF: f32 = 2.0;
 pub const SPACE_1: f32 = 4.0;
 pub const SPACE_1_5: f32 = 6.0;

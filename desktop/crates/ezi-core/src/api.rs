@@ -634,6 +634,22 @@ impl Client {
         Ok(self.post::<crate::models::Purchase, _>(&format!("/purchase-requests/{id}/receive"), input)?.data)
     }
 
+    /// Low and Out items on no open request, grouped by preferred supplier, with a suggested quantity.
+    pub fn reorder_preview(&self) -> Result<Vec<crate::models::ReorderGroup>, ApiError> {
+        Ok(self.get::<Vec<crate::models::ReorderGroup>>("/purchase-requests/reorder", &[])?.data)
+    }
+
+    /// One draft per preferred supplier, all or nothing; returns how many were made.
+    pub fn create_reorder(&self, input: &crate::models::ReorderInput) -> Result<usize, ApiError> {
+        Ok(self.post::<Vec<serde_json::Value>, _>("/purchase-requests/reorder", input)?.data.len())
+    }
+
+    pub fn trends(&self, item_id: Option<i64>) -> Result<crate::models::Trends, ApiError> {
+        let id = item_id.map(|i| i.to_string());
+        let query: Vec<(&str, &str)> = id.iter().map(|i| ("itemId", i.as_str())).collect();
+        Ok(self.get::<crate::models::Trends>("/trends", &query)?.data)
+    }
+
     /// Everyone, active or not, for the requester filter of the purchase list. Admin only.
     pub fn all_people(&self) -> Result<Vec<crate::models::UserOption>, ApiError> {
         Ok(self.get::<Vec<crate::models::UserOption>>("/users", &[("pageSize", "500"), ("sort", "name:asc")])?.data)
