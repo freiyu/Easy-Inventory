@@ -44,6 +44,18 @@ pub fn prepare(lang: Lang, bytes: Vec<u8>) -> Result<(Vec<u8>, &'static str), St
     Err(s.errors_photo_too_big.to_string())
 }
 
+/// 5 MB, as on the server (`ATTACHMENT_MAX_BYTES`).
+pub const ATTACHMENT_MAX_BYTES: usize = 5 * 1024 * 1024;
+
+/// A receipt ready to upload. A file within the limit goes as it is (the server checks its type); a larger photo is made
+/// smaller, and anything that cannot be (a PDF) is refused as too big, as in the web app.
+pub fn attachment(lang: Lang, bytes: Vec<u8>) -> Result<Vec<u8>, String> {
+    if bytes.len() <= ATTACHMENT_MAX_BYTES {
+        return Ok(bytes);
+    }
+    prepare(lang, bytes).map(|(small, _)| small).map_err(|_| strings(lang).errors_attachment_too_big.to_string())
+}
+
 /// Far above any phone camera; a file declaring more would only exhaust memory.
 const MAX_PIXELS: u64 = 120_000_000;
 
@@ -87,6 +99,18 @@ mod tests {
         let mut out = std::io::Cursor::new(Vec::new());
         image::DynamicImage::ImageRgb8(img).write_to(&mut out, format).unwrap();
         out.into_inner()
+    }
+
+    #[test]
+    fn an_attachment_within_the_limit_goes_as_it_is_and_a_larger_photo_shrinks() {
+        let pdf = b"%PDF-1.4 test".to_vec();
+        assert_eq!(attachment(Lang::En, pdf.clone()), Ok(pdf));
+        let photo = picture(image::ImageFormat::Png, 2400, 1200);
+        assert!(photo.len() > ATTACHMENT_MAX_BYTES);
+        assert!(attachment(Lang::En, photo).unwrap().starts_with(&[0xff, 0xd8, 0xff]));
+        let mut big_pdf = b"%PDF-".to_vec();
+        big_pdf.resize(ATTACHMENT_MAX_BYTES + 1, b' ');
+        assert_eq!(attachment(Lang::En, big_pdf), Err(strings(Lang::En).errors_attachment_too_big.to_string()));
     }
 
     #[test]

@@ -21,6 +21,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use crate::lines::LineMode;
+use crate::attachments::AttachmentsCard;
 use crate::load::Load;
 use crate::reason::ReasonPrompt;
 use crate::state::{color, state, t};
@@ -58,6 +59,8 @@ pub struct StockPage {
     list_generation: u32,
     detail: Load<StockTx>,
     detail_generation: u32,
+    /// The receipts of the record on screen (Admin); the card keeps its own list.
+    attachments: Option<Entity<AttachmentsCard>>,
     route: crate::motion::RouteTracker,
     _subscriptions: Vec<Subscription>,
 }
@@ -109,6 +112,7 @@ impl StockPage {
             list_generation: 0,
             detail: Load::Loading,
             detail_generation: 0,
+            attachments: None,
             route: Default::default(),
             _subscriptions: subs,
         };
@@ -195,6 +199,7 @@ impl StockPage {
     fn open_detail(&mut self, id: i64, cx: &mut Context<Self>) {
         self.view = View::Detail(id);
         self.detail = Load::Loading;
+        self.attachments = None;
         self.detail_generation += 1;
         let (generation, client) = (self.detail_generation, self.client.clone());
         cx.notify();
@@ -202,6 +207,7 @@ impl StockPage {
             let result = cx.background_executor().spawn(async move { client.stock_transaction(id) }).await;
             this.update(cx, |this, cx| {
                 if this.detail_generation == generation {
+                    this.attachments = result.as_ref().ok().filter(|tx| tx.kind == "IN").map(|tx| cx.new(|_| AttachmentsCard::new(this.client.clone(), format!("/stock/transactions/{id}"), tx.attachments.clone())));
                     this.detail = Load::from_result(result);
                     cx.notify();
                 }
@@ -414,6 +420,7 @@ impl StockPage {
                     .child(detail_header(cx, i18n::stock_detail_title(lang, &tx.number), badges, "", void.into_iter().collect()))
                     .child(details)
                     .child(DataTable::new("stock-lines", columns).head(head).rows(rows))
+                    .children(self.attachments.clone())
                     .into_any_element()
             }
         };

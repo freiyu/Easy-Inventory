@@ -3,6 +3,7 @@
 
 mod activity;
 mod assets;
+mod attachments;
 mod auth;
 mod backup;
 mod dashboard;

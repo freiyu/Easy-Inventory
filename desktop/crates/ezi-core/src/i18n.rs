@@ -2219,6 +2219,11 @@ pub fn purchase_cancel_title(lang: Lang, n: &str) -> String {
     match lang { Lang::En => format!("Cancel {n}?"), Lang::Id => format!("Batalkan {n}?") }
 }
 
+/// "Attachment 2 (PDF)".
+pub fn attachment_label(lang: Lang, position: usize, kind: &str) -> String {
+    format!("{} {position} ({})", strings(lang).attachments_item, kind.to_uppercase())
+}
+
 pub fn reorder_created(lang: Lang, n: usize) -> String {
     match lang { Lang::En => format!("{n} draft{} created.", if n == 1 { "" } else { "s" }), Lang::Id => format!("{n} draf dibuat.") }
 }

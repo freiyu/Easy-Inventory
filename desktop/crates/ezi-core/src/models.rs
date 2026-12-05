@@ -296,6 +296,9 @@ pub struct StockTx {
     pub created_at: String,
     #[serde(rename = "allowedActions", default)]
     pub allowed_actions: Vec<String>,
+    /// Receipts and photos of an incoming transaction (detail only).
+    #[serde(default)]
+    pub attachments: Vec<Attachment>,
 }
 
 impl StockTx {
@@ -694,6 +697,9 @@ pub struct Purchase {
     pub lines: Vec<PurchaseLine>,
     #[serde(rename = "createdAt")]
     pub created_at: String,
+    /// Admin only: receipts and photos (requirement 6.3).
+    #[serde(default)]
+    pub attachments: Vec<Attachment>,
     /// Admin only: the supplier a reorder draft suggests (`None` when it has none).
     #[serde(rename = "supplierId", default)]
     pub supplier_id: Option<i64>,
@@ -875,6 +881,18 @@ pub struct BackupFile {
     pub kind: String,
     #[serde(rename = "sizeKb")]
     pub size_kb: i64,
+}
+
+/// One receipt or photo of a record. `kind` is the file's real type: `jpg`, `png`, `webp` or `pdf`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+pub struct Attachment {
+    pub id: i64,
+    #[serde(rename = "type")]
+    pub kind: String,
+    /// Bytes.
+    pub size: i64,
+    #[serde(rename = "createdAt")]
+    pub created_at: String,
 }
 
 /// One preferred supplier's lines in the reorder preview (Admin). `supplier_id` is `None` for items without one.

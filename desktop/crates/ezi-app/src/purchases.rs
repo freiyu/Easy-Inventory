@@ -22,6 +22,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use crate::item_form::Done;
+use crate::attachments::AttachmentsCard;
 use crate::load::Load;
 use crate::purchase_form::{PurchaseForm, ReceiveForm};
 use crate::reorder::ReorderForm;
@@ -84,6 +85,8 @@ pub struct PurchasesPage {
     counts: Vec<Option<u32>>,
     detail: Load<Purchase>,
     detail_generation: u32,
+    /// The receipts of the record on screen (Admin); the card keeps its own list.
+    attachments: Option<Entity<AttachmentsCard>>,
     busy: bool,
     route: crate::motion::RouteTracker,
     _subscriptions: Vec<Subscription>,
@@ -115,6 +118,7 @@ impl PurchasesPage {
             counts: vec![None; CHIPS.len()],
             detail: Load::Loading,
             detail_generation: 0,
+            attachments: None,
             busy: false,
             route: Default::default(),
             _subscriptions: vec![sub],
@@ -238,6 +242,7 @@ impl PurchasesPage {
     fn open_detail(&mut self, id: i64, cx: &mut Context<Self>) {
         self.view = View::Detail(id);
         self.detail = Load::Loading;
+        self.attachments = None;
         self.detail_generation += 1;
         let (generation, client) = (self.detail_generation, self.client.clone());
         cx.notify();
@@ -245,6 +250,7 @@ impl PurchasesPage {
             let result = cx.background_executor().spawn(async move { client.purchase(id) }).await;
             this.update(cx, |this, cx| {
                 if this.detail_generation == generation {
+                    this.attachments = result.as_ref().ok().filter(|_| this.admin).map(|p| cx.new(|_| AttachmentsCard::new(this.client.clone(), format!("/purchase-requests/{id}"), p.attachments.clone())));
                     this.detail = Load::from_result(result);
                     cx.notify();
                 }
@@ -574,6 +580,7 @@ impl PurchasesPage {
                             .child(div().flex().flex_col().flex_none().w(px(theme::SIDE_CARD_WIDTH)).gap(px(theme::PANEL_GAP)).child(progress).when(p.can("approve"), |d| d.child(AlertBanner::info(s.purchases_approve_info)))),
                     )
                     .child(DataTable::new("purchase-lines", columns).head(head).rows(rows))
+                    .children(self.attachments.clone())
                     .into_any_element()
             }
         };

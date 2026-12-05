@@ -40,6 +40,12 @@ pub fn save_to_downloads(file_name: &str, bytes: &[u8]) -> Result<PathBuf, Strin
     Ok(path)
 }
 
+/// Whether a downloaded attachment may be opened with the system's program: only the four types the server accepts, so a
+/// file name from a server can never start a program.
+pub fn openable(path: &Path) -> bool {
+    path.extension().and_then(|e| e.to_str()).is_some_and(|e| ["jpg", "png", "webp", "pdf"].contains(&e.to_ascii_lowercase().as_str()))
+}
+
 /// Arguments for PowerShell to send a file to the printer through the Windows "Print" verb (the same as the right-click menu).
 /// A single quote in the path is doubled so it stays inside the quoted string.
 pub fn print_command_args(path: &Path) -> Vec<String> {
@@ -77,6 +83,12 @@ mod tests {
         let args = print_command_args(Path::new(r"C:\Users\O'Neil\AppData\Local\Temp\qr-A.png"));
         assert_eq!(&args[..3], ["-NoProfile", "-NonInteractive", "-Command"]);
         assert_eq!(args[3], r"Start-Process -FilePath 'C:\Users\O''Neil\AppData\Local\Temp\qr-A.png' -Verb Print");
+    }
+
+    #[test]
+    fn only_pictures_and_pdf_are_opened() {
+        assert!(["lampiran-1.pdf", "lampiran-2.JPG", "a.png", "a.webp"].iter().all(|n| openable(Path::new(n))));
+        assert!(["a.exe", "a.pdf.bat", "a", "a.lnk"].iter().all(|n| !openable(Path::new(n))));
     }
 
     #[test]

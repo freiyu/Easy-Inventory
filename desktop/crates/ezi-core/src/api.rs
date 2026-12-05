@@ -320,6 +320,13 @@ impl Client {
         self.json(self.send("PUT", path, &[], Body::Raw { bytes, content_type: content_type.to_string() })?)
     }
 
+    /// Adds a receipt or photo to a record (`parent` like `/purchase-requests/3`). The server reads the type from the bytes.
+    pub fn add_attachment(&self, parent: &str, bytes: Vec<u8>) -> Result<crate::models::Attachment, ApiError> {
+        let body = Body::Raw { bytes, content_type: "application/octet-stream".to_string() };
+        let added: Success<crate::models::Attachment> = self.json(self.send("POST", &format!("{parent}/attachments"), &[], body)?)?;
+        Ok(added.data)
+    }
+
     /// GET raw bytes (item photo). A missing photo is `NotFound`.
     pub fn get_bytes(&self, path: &str) -> Result<Vec<u8>, ApiError> {
         let reply = self.send("GET", path, &[], Body::None)?;

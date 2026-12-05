@@ -328,6 +328,20 @@ fn the_client_works_against_the_real_backend() {
     assert!(admin.purchase(draft.id).unwrap().allowed_actions.iter().all(|a| a != "receive"));
     assert_eq!(staff.purchase(9_999_999).unwrap_err().code(), Some(&ErrorCode::NotFound));
 
+    // Receipts on a request: add (the server reads the type), list, download under the server's name, remove. Admin only.
+    let record = format!("/purchase-requests/{}", draft.id);
+    let pdf = b"%PDF-1.4 uji".to_vec();
+    let added = admin.add_attachment(&record, pdf.clone()).unwrap();
+    assert_eq!((added.kind.as_str(), added.size), ("pdf", pdf.len() as i64));
+    assert_eq!(admin.purchase(draft.id).unwrap().attachments, vec![added.clone()]);
+    let got = admin.get_file(&format!("/attachments/{}", added.id), &[]).unwrap();
+    assert!(got.bytes == pdf && ezi_core::files::openable(std::path::Path::new(&got.file_name)), "{}", got.file_name);
+    assert_eq!(admin.add_attachment(&record, b"not a receipt".to_vec()).unwrap_err().code(), Some(&ErrorCode::Validation));
+    assert_eq!(staff.add_attachment(&record, pdf.clone()).unwrap_err().code(), Some(&ErrorCode::Forbidden));
+    assert!(staff.purchase(draft.id).unwrap().attachments.is_empty(), "Staff never see receipts");
+    admin.delete::<()>(&format!("/attachments/{}", added.id)).unwrap();
+    assert!(admin.purchase(draft.id).unwrap().attachments.is_empty());
+
     // Drafts from low stock: an item below its minimum shows with 2 x minimum - stock, one draft per supplier, and the same
     // request id returns the same drafts. Trends count outgoing stock only. Staff may use neither.
     let low = admin.create_item(&ItemInput { name: "Map Uji".into(), category_id: cat["id"].as_i64().unwrap(), subcategory_id: sub["id"].as_i64().unwrap(), unit: "pcs".into(), opening_stock: 1, minimum_stock: 5, last_purchase_price: 100, supplier_id: Some(supplier_id), location: "Gudang".into(), status: "Active".into(), notes: "".into() }).unwrap();
