@@ -25,8 +25,8 @@ use crate::attachments::AttachmentsCard;
 use crate::load::Load;
 use crate::reason::ReasonPrompt;
 use crate::state::{color, state, t};
-use crate::stock_form::{AdjustForm, MoveForm};
-use crate::widgets::{toast, Badge, Callback, Cell, Column, DataTable, Paging, StatePanel, ToastKind, Tone, action_button, breadcrumb, detail, detail_header, icon, page_header, section_card, section_title};
+use crate::stock_form::{AdjustForm, MoveForm, OpenItem};
+use crate::widgets::{toast, Badge, Callback, Cell, Column, DataTable, Paging, StatePanel, ToastKind, Tone, action_button, breadcrumb, detail, detail_header, icon, item_name, page_header, section_card, section_title};
 
 /// Rows per page: the dense layout of the redesign (PRD_REDESIGN.md 10.2).
 const PAGE_SIZE: u32 = 8;
@@ -46,7 +46,10 @@ fn status_tone(status: &str) -> Tone {
     if status == "Voided" { Tone::Neutral } else { Tone::Success }
 }
 
+impl EventEmitter<OpenItem> for StockPage {}
+
 pub struct StockPage {
+    adjust_events: Option<Subscription>,
     client: Arc<Client>,
     view: View,
     search: Entity<InputState>,
@@ -100,6 +103,7 @@ impl StockPage {
             }
         }));
         let mut page = StockPage {
+            adjust_events: None,
             client,
             view: View::List,
             search,
@@ -233,7 +237,9 @@ impl StockPage {
 
     fn open_adjust(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (client, done) = (self.client.clone(), self.back_to_list(cx));
-        self.view = View::Adjust(cx.new(|cx| AdjustForm::new(client, done, window, cx)));
+        let form = cx.new(|cx| AdjustForm::new(client, done, window, cx));
+        self.adjust_events = Some(cx.subscribe(&form, |_, _, ev: &OpenItem, cx| cx.emit(OpenItem(ev.0))));
+        self.view = View::Adjust(form);
         cx.notify();
     }
 
@@ -391,7 +397,7 @@ impl StockPage {
                         let tone = if l.quantity_change < 0 { Token::DangerIcon } else { Token::SuccessIcon };
                         let sign = if l.quantity_change > 0 { "+" } else { "" };
                         let mut row = vec![
-                            l.item_name.clone().into(),
+                            Cell::Element(item_name(cx, l.item_name.clone(), (!l.serials.is_empty()).then(|| l.serials.join(", "))).into_any_element()),
                             Cell::Element(div().text_color(color(cx, tone)).font_weight(FontWeight::SEMIBOLD).child(format!("{sign}{}", format_number(l.quantity_change))).into_any_element()),
                             format_number(l.balance_after).into(),
                         ];

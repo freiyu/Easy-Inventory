@@ -347,7 +347,7 @@ fn a_partial_return_posts_the_counts_per_line_and_reads_back_the_history() {
             "createdAt": "2026-12-01T00:00:00.000Z", "allowedActions": ["return"] }))
     });
     let client = Client::new(&addr).unwrap();
-    let input = ezi_core::forms::loan_return(Lang::En, "2026-12-03", "retak", &[ezi_core::forms::ReturnFields { line_id: 11, good: "1", damaged: "1", lost: "0" }], "rid-1").unwrap();
+    let input = ezi_core::forms::loan_return(Lang::En, "2026-12-03", "retak", &[ezi_core::forms::ReturnFields { line_id: 11, good: "1", damaged: "1", lost: "0", units: None }], "rid-1").unwrap();
     let loan = client.return_loan(4, &input).unwrap();
     assert_eq!((loan.due_in_days, loan.lines[0].outstanding, loan.returns[0].lines[0].damaged), (Some(2), 1, 1));
     let seen = log.lock().unwrap().clone();

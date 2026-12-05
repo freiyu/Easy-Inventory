@@ -2,6 +2,7 @@
 #![cfg_attr(all(not(debug_assertions), windows), windows_subsystem = "windows")]
 
 mod activity;
+mod asset_card;
 mod assets;
 mod attachments;
 mod auth;
@@ -33,6 +34,7 @@ mod stock_count;
 mod stock_form;
 mod theme;
 mod trends;
+mod units;
 mod users;
 mod widgets;
 

@@ -22,10 +22,10 @@ use gpui_kit::*;
 
 use crate::item_form::Done;
 use crate::load::Load;
-use crate::loan_form::{LoanForm, ReturnForm};
+use crate::loan_form::{IssueForm, LoanForm, ReturnForm};
 use crate::reason::ReasonPrompt;
 use crate::state::{color, state, t};
-use crate::widgets::{confirm, toast, Badge, Callback, Cell, Chip, Column, DataTable, Paging, StatePanel, ToastKind, action_button, breadcrumb, detail, detail_half, detail_header, icon, page_header, person, progress_step, record_number, section_card, section_title, AlertBanner};
+use crate::widgets::{confirm, toast, Badge, Callback, Cell, Chip, Column, DataTable, Paging, StatePanel, ToastKind, action_button, breadcrumb, detail, detail_half, detail_header, icon, item_name, page_header, person, progress_step, record_number, section_card, section_title, AlertBanner};
 
 /// Rows per page: the dense layout of the redesign (PRD_REDESIGN.md 10.2).
 const PAGE_SIZE: u32 = 8;
@@ -39,6 +39,7 @@ enum View {
     Detail(i64),
     Form(Entity<LoanForm>),
     Return(Entity<ReturnForm>),
+    Issue(Entity<IssueForm>),
     Reject(Entity<ReasonPrompt>),
 }
 
@@ -335,6 +336,12 @@ impl LoansPage {
     }
 
     fn confirm_issue(&mut self, loan: &Loan, window: &mut Window, cx: &mut Context<Self>) {
+        // Serialized lines need the units picked first, which does not fit a yes/no dialog.
+        if loan.lines.iter().any(|l| l.serialized) {
+            let (client, loan, done) = (self.client.clone(), loan.clone(), self.finished(cx));
+            self.view = View::Issue(cx.new(|cx| IssueForm::new(client, loan, done, cx)));
+            return cx.notify();
+        }
         let (s, lang) = (t(cx), state(cx).lang);
         let this = cx.entity();
         let id = loan.id;
@@ -533,7 +540,8 @@ impl LoansPage {
                     .lines
                     .iter()
                     .map(|l| {
-                        let mut row: Vec<Cell> = vec![l.item_name.clone().into(), format!("{} {}", format_number(l.quantity), l.unit).into()];
+                        let still_out = (!l.units.is_empty()).then(|| format!("{}: {}", s.assets_still_out, l.units.iter().map(|u| u.serial.as_str()).collect::<Vec<_>>().join(", ")));
+                        let mut row: Vec<Cell> = vec![Cell::Element(item_name(cx, l.item_name.clone(), still_out).into_any_element()), format!("{} {}", format_number(l.quantity), l.unit).into()];
                         if issued {
                             row.push(i18n::returned_counts(lang, l.good, l.damaged, l.lost).into());
                             row.push(format_number(l.outstanding).into());
@@ -669,6 +677,7 @@ impl Render for LoansPage {
             View::Detail(id) => (1 << 32) | *id as u64,
             View::Form(_) => 2,
             View::Return(_) => 3,
+            View::Issue(_) => 5,
             View::Reject(_) => 4,
         };
         let element = match &self.view {
@@ -676,6 +685,7 @@ impl Render for LoansPage {
             View::Detail(_) => self.render_detail(cx),
             View::Form(form) => form.clone().into_any_element(),
             View::Return(form) => form.clone().into_any_element(),
+            View::Issue(form) => form.clone().into_any_element(),
             View::Reject(prompt) => prompt.clone().into_any_element(),
         };
         crate::motion::routed(cx, "loans", self.route.epoch(tag), element)

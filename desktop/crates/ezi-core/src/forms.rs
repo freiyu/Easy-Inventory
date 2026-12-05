@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use crate::api::Lang;
 use crate::i18n::{at_least, greater_than_zero, required, strings, too_long, whole_number};
-use crate::models::{UserInput, AdjustmentInput, GroupInput, ItemInput, LoanInput, NewItemInput, PurchaseInput, PurchaseLineInput, ReceiveInput, ReceiveLineInput, ReorderInput, ReorderLineInput, ReturnInput, ReturnLineInput, StockLineInput, StockMoveInput, SupplierInput};
+use crate::models::{UserInput, AdjustmentInput, GroupInput, ItemInput, LoanInput, NewItemInput, PurchaseInput, PurchaseLineInput, ReceiveInput, ReceiveLineInput, ReorderInput, ReorderLineInput, ReturnAsset, ReturnInput, ReturnLineInput, StockLineInput, StockMoveInput, SupplierInput};
 
 /// Field key to message. An empty map means the form is valid.
 pub type Errors = BTreeMap<&'static str, String>;
@@ -155,10 +155,15 @@ pub fn item(lang: Lang, f: &ItemFields, creating: bool) -> Result<ItemInput, Err
 pub type FieldErrors = BTreeMap<String, String>;
 
 /// One line as typed or chosen.
+#[derive(Default)]
 pub struct LineFields<'a> {
     pub item_id: Option<i64>,
     pub quantity: &'a str,
     pub unit_price: &'a str,
+    /// Serialized items only: serial numbers as typed (one per line) and warranty end (incoming), picked units (outgoing).
+    pub serials: &'a str,
+    pub warranty_end: &'a str,
+    pub asset_ids: &'a [i64],
 }
 
 /// A whole number of at least `min` (0 or 1), like the web's `wholeNumber`: empty is "required", `min` 1 says "greater than 0".
@@ -204,7 +209,8 @@ fn check_lines(lang: Lang, lines: &[LineFields], with_price: bool, e: &mut Field
         let quantity = whole_at_least(lang, s.fields_quantity, l.quantity, 1).map_err(|m| e.insert(format!("lines.{i}.quantity"), m)).ok();
         let price = if with_price { whole_at_least(lang, s.fields_unit_price, l.unit_price, 0).map_err(|m| e.insert(format!("lines.{i}.unitPrice"), m)).ok() } else { Some(0) };
         if let (true, Some(quantity), Some(price), Some(item_id)) = (ok, quantity, price, l.item_id) {
-            out.push(StockLineInput { item_id, quantity, unit_price: with_price.then_some(price) });
+            let asset_ids = (!l.asset_ids.is_empty()).then(|| l.asset_ids.to_vec());
+            out.push(StockLineInput { item_id, quantity, unit_price: with_price.then_some(price), serials: typed_serials(l.serials), warranty_end: filled(l.warranty_end), asset_ids });
         }
     }
     out
@@ -299,12 +305,27 @@ pub fn loan(lang: Lang, borrower_id: Option<i64>, lines: &[LineFields], loan_dat
     }
 }
 
+/// Serial numbers typed one per line; the server checks how many and that they differ.
+pub fn split_serials(text: &str) -> Vec<String> {
+    text.lines().map(str::trim).filter(|s| !s.is_empty()).map(String::from).collect()
+}
+
+fn typed_serials(text: &str) -> Option<Vec<String>> {
+    Some(split_serials(text)).filter(|s| !s.is_empty())
+}
+
+fn filled(text: &str) -> Option<String> {
+    Some(text.trim()).filter(|t| !t.is_empty()).map(String::from)
+}
+
 /// The three counts of one returned line as typed.
 pub struct ReturnFields<'a> {
     pub line_id: i64,
     pub good: &'a str,
     pub damaged: &'a str,
     pub lost: &'a str,
+    /// Serialized lines: each unit that came back with its condition; the three counts then come from this list.
+    pub units: Option<Vec<(i64, &'a str)>>,
 }
 
 /// What Good should show after Damaged or Lost changes: a unit counted there is taken off Good, so the line never
@@ -322,10 +343,16 @@ pub fn loan_return(lang: Lang, date: &str, notes: &str, lines: &[ReturnFields], 
     date_field_as(lang, "returnDate", s.fields_return_date, date, &mut e);
     let mut out = Vec::new();
     for (i, l) in lines.iter().enumerate() {
+        if let Some(units) = &l.units {
+            let count = |condition: &str| units.iter().filter(|(_, c)| *c == condition).count() as i64;
+            let assets = units.iter().map(|(id, c)| ReturnAsset { asset_id: *id, condition: c.to_string() }).collect();
+            out.push(ReturnLineInput { line_id: l.line_id, good: count("good"), damaged: count("damaged"), lost: count("lost"), assets: Some(assets) });
+            continue;
+        }
         let mut count = |key: &str, label: &str, raw: &str| whole_at_least(lang, label, raw, 0).map_err(|m| e.insert(format!("lines.{i}.{key}"), m)).ok();
         let (good, damaged, lost) = (count("good", s.fields_good, l.good), count("damaged", s.fields_damaged, l.damaged), count("lost", s.fields_lost, l.lost));
         if let (Some(good), Some(damaged), Some(lost)) = (good, damaged, lost) {
-            out.push(ReturnLineInput { line_id: l.line_id, good, damaged, lost });
+            out.push(ReturnLineInput { line_id: l.line_id, good, damaged, lost, assets: None });
         }
     }
     if !e.is_empty() {
@@ -427,10 +454,13 @@ pub fn reorder(lang: Lang, requester_id: Option<i64>, needed_by: &str, reason: &
 }
 
 /// One line of the receive form: the real unit price, and for a new item its minimum stock.
+#[derive(Default)]
 pub struct ReceiveLineFields<'a> {
     pub is_new: bool,
     pub unit_price: &'a str,
     pub minimum_stock: &'a str,
+    pub serials: &'a str,
+    pub warranty_end: &'a str,
 }
 
 /// Receiving a request (`receiveSchema`): the date, the supplier, and a price (and minimum stock for new items) per line.
@@ -446,7 +476,7 @@ pub fn receive(lang: Lang, date: &str, supplier_id: Option<i64>, lines: &[Receiv
         let price = whole_at_least(lang, s.fields_unit_price, l.unit_price, 0).map_err(|m| e.insert(format!("lines.{i}.unitPrice"), m)).ok();
         let minimum = if l.is_new { whole_at_least(lang, s.fields_minimum_stock, l.minimum_stock, 0).map_err(|m| e.insert(format!("lines.{i}.minimumStock"), m)).ok() } else { Some(0) };
         if let (Some(unit_price), Some(minimum_stock)) = (price, minimum) {
-            checked.push(ReceiveLineInput { unit_price, minimum_stock });
+            checked.push(ReceiveLineInput { unit_price, minimum_stock, serials: typed_serials(l.serials), warranty_end: filled(l.warranty_end) });
         }
     }
     match (e.is_empty(), supplier_id) {
@@ -576,6 +606,16 @@ mod tests {
     use super::*;
 
     #[test]
+    fn serials_units_and_conditions_go_into_the_bodies() {
+        let line = LineFields { item_id: Some(1), quantity: "2", unit_price: "5", serials: " A-1 \n\nA-2\n", warranty_end: " ", asset_ids: &[] };
+        let sent = stock_in(Lang::En, "2026-12-05", Some(1), &[line], "", "r").unwrap();
+        assert_eq!((sent.lines[0].serials.clone(), sent.lines[0].warranty_end.clone(), sent.lines[0].asset_ids.clone()), (Some(vec!["A-1".to_string(), "A-2".to_string()]), None, None));
+        let units = vec![(7, "good"), (8, "damaged"), (9, "good")];
+        let back = loan_return(Lang::En, "2026-12-05", "", &[ReturnFields { line_id: 3, good: "", damaged: "", lost: "", units: Some(units) }], "r").unwrap();
+        assert_eq!((back.lines[0].good, back.lines[0].damaged, back.lines[0].lost, back.lines[0].assets.as_ref().map(Vec::len)), (2, 1, 0, Some(3)));
+    }
+
+    #[test]
     fn reorder_needs_a_quantity_of_at_least_one_per_line() {
         let errors = reorder(Lang::En, None, "x", " ", &[(1, "2".into()), (2, "0".into())], "r").unwrap_err();
         let keys: Vec<&str> = errors.keys().map(String::as_str).collect();
@@ -586,7 +626,7 @@ mod tests {
 
     #[test]
     fn stock_forms_follow_the_web_schemas() {
-        let line = |item: Option<i64>, q: &'static str, p: &'static str| LineFields { item_id: item, quantity: q, unit_price: p };
+        let line = |item: Option<i64>, q: &'static str, p: &'static str| LineFields { item_id: item, quantity: q, unit_price: p, ..Default::default() };
         let ok = stock_in(Lang::En, "2026-11-23", Some(4), &[line(Some(1), "2", "1500"), line(Some(2), " 3 ", "0")], " hi ", "rid").unwrap();
         assert_eq!((ok.supplier_id, ok.lines.len(), ok.lines[0].quantity, ok.lines[0].unit_price, ok.lines[1].unit_price, ok.notes.as_str()), (Some(4), 2, 2, Some(1500), Some(0), "hi"));
         let json = serde_json::to_value(&ok).unwrap();
@@ -618,7 +658,7 @@ mod tests {
 
     #[test]
     fn loan_forms_follow_the_web_schemas() {
-        let line = |item: Option<i64>, q: &'static str| LineFields { item_id: item, quantity: q, unit_price: "" };
+        let line = |item: Option<i64>, q: &'static str| LineFields { item_id: item, quantity: q, unit_price: "", ..Default::default() };
         let ok = loan(Lang::En, Some(2), &[line(Some(1), "2")], "2026-11-23", "2026-11-26", " Rapat ", "", false, Some("rid")).unwrap();
         let json = serde_json::to_value(&ok).unwrap();
         assert!(json["submit"] == false && json["clientRequestId"] == "rid" && json["purpose"] == "Rapat" && json["lines"][0].get("unitPrice").is_none(), "{json}");
@@ -629,7 +669,7 @@ mod tests {
         let e = loan(Lang::En, Some(1), &[line(Some(1), "1")], "2026-11-26", "2026-11-23", "x", "", true, None).unwrap_err();
         assert_eq!(e["expectedReturnDate"], "Expected return date cannot be before the loan date.");
         assert_eq!(loan(Lang::Id, Some(1), &[line(Some(1), "1")], "2026-11-26", "2026-11-23", "x", "", true, None).unwrap_err()["expectedReturnDate"], "Tanggal kembali tidak boleh sebelum tanggal pinjam.");
-        let counted = |good: &'static str, damaged: &'static str| [ReturnFields { line_id: 9, good, damaged, lost: "0" }];
+        let counted = |good: &'static str, damaged: &'static str| [ReturnFields { line_id: 9, good, damaged, lost: "0", units: None }];
         let r = loan_return(Lang::En, " 2026-11-24 ", " ok ", &counted(" 2 ", "1"), "rid").unwrap();
         assert_eq!((r.return_date.as_str(), r.notes.as_str()), ("2026-11-24", "ok"));
         assert_eq!(serde_json::to_value(&r).unwrap()["lines"], serde_json::json!([{ "lineId": 9, "good": 2, "damaged": 1, "lost": 0 }]));
@@ -660,9 +700,9 @@ mod tests {
         assert_eq!((e["neededBy"].as_str(), e["reason"].as_str()), ("Needed by is required.", "Reason is required."));
         assert_eq!(purchase(Lang::En, Some(1), &[], "2026-12-01", "x", "", true, None).unwrap_err()["lines"], "Add at least one item.");
 
-        let r = receive(Lang::En, "2026-11-23", Some(3), &[ReceiveLineFields { is_new: false, unit_price: "1500", minimum_stock: "" }, ReceiveLineFields { is_new: true, unit_price: "2000", minimum_stock: "5" }], " ok ").unwrap();
+        let r = receive(Lang::En, "2026-11-23", Some(3), &[ReceiveLineFields { is_new: false, unit_price: "1500", minimum_stock: "", ..Default::default() }, ReceiveLineFields { is_new: true, unit_price: "2000", minimum_stock: "5", ..Default::default() }], " ok ").unwrap();
         assert_eq!((r.supplier_id, r.lines[0].unit_price, r.lines[0].minimum_stock, r.lines[1].minimum_stock, r.notes.as_str()), (3, 1500, 0, 5, "ok"));
-        let e = receive(Lang::En, "", None, &[ReceiveLineFields { is_new: true, unit_price: "x", minimum_stock: "" }, ReceiveLineFields { is_new: false, unit_price: "", minimum_stock: "" }], "").unwrap_err();
+        let e = receive(Lang::En, "", None, &[ReceiveLineFields { is_new: true, unit_price: "x", minimum_stock: "", ..Default::default() }, ReceiveLineFields { is_new: false, unit_price: "", minimum_stock: "", ..Default::default() }], "").unwrap_err();
         assert_eq!((e["date"].as_str(), e["supplierId"].as_str()), ("Date received is required.", "Select a supplier."));
         assert_eq!((e["lines.0.unitPrice"].as_str(), e["lines.0.minimumStock"].as_str(), e["lines.1.unitPrice"].as_str()), ("Unit price (IDR) must be a whole number.", "Minimum stock is required.", "Unit price (IDR) is required."));
     }

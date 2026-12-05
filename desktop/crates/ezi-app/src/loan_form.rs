@@ -22,6 +22,7 @@ use crate::item_form::Done;
 use crate::lines::{LineMode, LinesEditor};
 use crate::load::Load;
 use crate::state::{color, state, t};
+use crate::units::{UnitPicker, Wanted};
 use crate::widgets::{toast, FormField, StatePanel, ToastKind, action_button, breadcrumb, form_actions, page_header, pair, section_card, section_title, AlertBanner};
 
 type Choice = Entity<SelectState<SearchableVec<String>>>;
@@ -229,6 +230,9 @@ impl Render for LoanForm {
 
 // ------------------------------------------------------------------ return
 
+/// The conditions a returned unit can have, in the order of the choices (`returnSchema`).
+const CONDITIONS: [&str; 3] = ["good", "damaged", "lost"];
+
 pub struct ReturnForm {
     client: Arc<Client>,
     loan: Loan,
@@ -252,6 +256,8 @@ struct ReturnRow {
     good: Entity<InputState>,
     damaged: Entity<InputState>,
     lost: Entity<InputState>,
+    /// Serialized lines: each unit still out and the choice of what happens to it.
+    units: Option<Vec<(i64, SharedString, Choice)>>,
 }
 
 impl ReturnForm {
@@ -265,7 +271,20 @@ impl ReturnForm {
             .filter(|l| l.outstanding > 0)
             .map(|l| {
                 let mut input = |value: String| cx.new(|cx| InputState::new(window, cx).default_value(value));
-                ReturnRow { line_id: l.id, name: l.item_name.clone().into(), outstanding: l.outstanding, good: input(l.outstanding.to_string()), damaged: input("0".into()), lost: input("0".into()) }
+                let (good, damaged, lost) = (input(l.outstanding.to_string()), input("0".into()), input("0".into()));
+                // A unit comes back good unless the Admin says otherwise, like the counts.
+                let units = l.serialized.then(|| {
+                    let s = t(cx);
+                    let options = [s.fields_good, s.fields_damaged, s.fields_lost, s.assets_still_out];
+                    l.units
+                        .iter()
+                        .map(|u| {
+                            let list = SearchableVec::new(options.map(String::from).to_vec());
+                            (u.id, u.serial.clone().into(), cx.new(|cx| SelectState::new(list, Some(IndexPath::default().row(0)), window, cx)))
+                        })
+                        .collect()
+                });
+                ReturnRow { line_id: l.id, name: l.item_name.clone().into(), outstanding: l.outstanding, good, damaged, lost, units }
             })
             .collect();
         let mut form = ReturnForm { client, loan, lines, request_id: forms::new_request_id(), date, notes, errors: FieldErrors::new(), form_error: None, busy: false, on_done, _subscriptions: Vec::new() };
@@ -310,7 +329,15 @@ impl ReturnForm {
         }
         let lang = state(cx).lang;
         let typed: Vec<_> = self.lines.iter().map(|r| (r.line_id, r.good.read(cx).value(), r.damaged.read(cx).value(), r.lost.read(cx).value())).collect();
-        let counts: Vec<ReturnFields> = typed.iter().map(|(id, good, damaged, lost)| ReturnFields { line_id: *id, good, damaged, lost }).collect();
+        let counts: Vec<ReturnFields> = typed
+            .iter()
+            .zip(&self.lines)
+            .map(|((id, good, damaged, lost), row)| {
+                // The fourth choice (still out) is left out of what is sent.
+                let units = row.units.as_ref().map(|units| units.iter().filter_map(|(unit, _, choice)| CONDITIONS.get(choice.read(cx).selected_index(cx).map_or(0, |i| i.row)).map(|c| (*unit, *c))).collect());
+                ReturnFields { line_id: *id, good, damaged, lost, units }
+            })
+            .collect();
         let body = match forms::loan_return(lang, &self.date.read(cx).value(), &self.notes.read(cx).value(), &counts, &self.request_id) {
             Ok(b) => b,
             Err(e) => {
@@ -393,7 +420,12 @@ impl Render for ReturnForm {
                                     .child(div().font_weight(FontWeight::BOLD).text_color(color(cx, Token::Heading)).child(row.name.clone()))
                                     .child(div().text_size(px(theme::TEXT_META)).text_color(color(cx, Token::MutedForeground)).child(i18n::still_out_line(lang, row.outstanding))),
                             )
-                            .child(div().flex().items_start().gap(px(theme::SPACE_3)).child(count("good", s.fields_good, &row.good)).child(count("damaged", s.fields_damaged, &row.damaged)).child(count("lost", s.fields_lost, &row.lost)))
+                            .map(|d| match &row.units {
+                                Some(units) => d
+                                    .child(div().flex().flex_wrap().gap(px(theme::SPACE_3)).children(units.iter().map(|(_, serial, choice)| div().w(px(theme::LINE_PRICE_WIDTH)).child(FormField::new(serial.to_string(), Select::new(choice).large())))))
+                                    .children(error(&format!("lines.{i}.assets")).map(AlertBanner::danger)),
+                                None => d.child(div().flex().items_start().gap(px(theme::SPACE_3)).child(count("good", s.fields_good, &row.good)).child(count("damaged", s.fields_damaged, &row.damaged)).child(count("lost", s.fields_lost, &row.lost))),
+                            })
                     }))
                     .child(pair(
                         FormField::new(s.fields_return_date.to_string(), Input::new(&self.date).large()).required().error(error("returnDate")),
@@ -408,6 +440,100 @@ impl Render for ReturnForm {
                         form_actions()
                             .child(action_button("return-cancel", s.common_cancel, None, false).disabled(self.busy).on_click(move |_, w, cx| cancel(Some(id), w, cx)))
                             .child(action_button("return-save", if self.busy { s.common_saving } else { s.loans_return_confirm }, None, true).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.save(window, cx)))),
+                    ),
+            )
+    }
+}
+
+// ------------------------------------------------------------------ hand over serialized units
+
+/// Handing over a loan with serialized lines (requirement 6.4): the Admin picks which units leave.
+pub struct IssueForm {
+    client: Arc<Client>,
+    loan: Loan,
+    /// (line id, item name, quantity, picker) of the serialized lines.
+    picks: Vec<(i64, SharedString, i64, Entity<UnitPicker>)>,
+    error: Option<SharedString>,
+    busy: bool,
+    on_done: Done,
+}
+
+impl IssueForm {
+    pub fn new(client: Arc<Client>, loan: Loan, on_done: Done, cx: &mut Context<Self>) -> Self {
+        let picks = loan
+            .lines
+            .iter()
+            .filter(|l| l.serialized)
+            .map(|l| {
+                let client = client.clone();
+                (l.id, l.item_name.clone().into(), l.quantity, cx.new(|cx| UnitPicker::new(client, l.item_id, &l.item_name, Wanted::Fixed(l.quantity), cx)))
+            })
+            .collect();
+        IssueForm { client, loan, picks, error: None, busy: false, on_done }
+    }
+
+    fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.busy {
+            return;
+        }
+        let lang = state(cx).lang;
+        let picks: Vec<(i64, Vec<i64>)> = self.picks.iter().map(|(line, _, _, picker)| (*line, picker.read(cx).chosen())).collect();
+        // Say which item is short before asking the server.
+        if let Some((_, name, quantity, _)) = self.picks.iter().zip(&picks).find(|(p, sent)| sent.1.len() as i64 != p.2).map(|(p, _)| p) {
+            self.error = Some(format!("{name}: {}", i18n::unit_count(lang, *quantity)).into());
+            cx.notify();
+            return;
+        }
+        (self.busy, self.error) = (true, None);
+        cx.notify();
+        let (client, id) = (self.client.clone(), self.loan.id);
+        cx.spawn_in(window, async move |this, cx| {
+            let result = cx.background_executor().spawn(async move { client.issue_loan_units(id, &picks) }).await;
+            this.update_in(cx, |this, window, cx| {
+                this.busy = false;
+                match result {
+                    Ok(()) => {
+                        let text = t(cx).loans_issued;
+                        toast(window, cx, ToastKind::Success, text);
+                        (this.on_done.clone())(Some(id), window, cx);
+                    }
+                    Err(e) => this.error = Some(e.fields().into_iter().next().map_or_else(|| error_message(state(cx).lang, &e), |(_, v)| v).into()),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+}
+
+impl Render for IssueForm {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let s = t(cx);
+        let id = self.loan.id;
+        let title = i18n::loan_issue_title(state(cx).lang, &self.loan.number);
+        let (back, cancel, busy) = (self.on_done.clone(), self.on_done.clone(), self.busy);
+        let items = self.loan.lines.iter().map(|l| div().text_size(px(theme::TEXT_BODY)).child(format!("{} x {}", l.item_name, l.quantity)));
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(theme::PANEL_GAP))
+            .child(breadcrumb(cx, "issue-back", s.loans_title, self.loan.number.clone(), move |w, cx| {
+                if !busy {
+                    back(Some(id), w, cx)
+                }
+            }))
+            .child(page_header(cx, title, s.loans_issue_body, Vec::new()))
+            .child(
+                section_card(cx)
+                    .max_w(px(theme::FORM_WIDE_WIDTH))
+                    .child(div().flex().flex_col().p(px(theme::SPACE_3)).rounded(px(theme::RADIUS_BLOCK)).bg(color(cx, Token::Muted)).children(items))
+                    .children(self.picks.iter().map(|(_, _, _, picker)| picker.clone()))
+                    .children(self.error.clone().map(AlertBanner::danger))
+                    .child(
+                        form_actions()
+                            .child(action_button("issue-cancel", s.common_cancel, None, false).disabled(self.busy).on_click(move |_, w, cx| cancel(Some(id), w, cx)))
+                            .child(action_button("issue-save", if self.busy { s.common_saving } else { s.loans_issue_confirm }, None, true).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.save(window, cx)))),
                     ),
             )
     }

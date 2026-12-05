@@ -10,7 +10,7 @@ use ezi_core::format::{days_from_today, format_number, today};
 use ezi_core::i18n::{self, error_message};
 use ezi_core::models::{NameOption, Purchase, UserOption};
 use ezi_core::theme::{self, Token};
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::input::{Input, InputEvent, InputState, TextareaState};
 use gpui_kit::component::select::{SearchableVec, Select, SelectEvent, SelectState};
 use gpui_kit::component::{Disableable, IndexPath};
 use gpui_kit::component::Sizable;
@@ -21,6 +21,7 @@ use crate::item_form::Done;
 use crate::load::Load;
 use crate::purchase_lines::PurchaseLinesEditor;
 use crate::state::{color, state, t};
+use crate::units::{serials_box, serials_field};
 use crate::widgets::{toast, FormField, StatePanel, ToastKind, action_button, breadcrumb, form_actions, page_header, section_card, section_title, AlertBanner};
 
 type Choice = Entity<SelectState<SearchableVec<String>>>;
@@ -228,6 +229,8 @@ pub struct ReceiveForm {
     /// One price and one minimum stock per request line, in the request's order.
     prices: Vec<Entity<InputState>>,
     minimums: Vec<Entity<InputState>>,
+    /// Serialized lines only: the new serial numbers and their warranty end.
+    serials: Vec<Option<(Entity<TextareaState>, Entity<InputState>)>>,
     errors: FieldErrors,
     form_error: Option<SharedString>,
     busy: bool,
@@ -243,6 +246,17 @@ impl ReceiveForm {
         let prices: Vec<_> = purchase.lines.iter().map(|l| cx.new(|cx| InputState::new(window, cx).default_value(if l.new_item.is_some() { String::new() } else { l.last_purchase_price.unwrap_or(0).to_string() }))).collect();
         let minimums: Vec<_> = purchase.lines.iter().map(|_| cx.new(|cx| InputState::new(window, cx))).collect();
         let mut subs = Vec::new();
+        let serials: Vec<_> = purchase
+            .lines
+            .iter()
+            .map(|l| {
+                l.serialized.then(|| {
+                    let (input, watch) = serials_box(window, cx);
+                    subs.push(watch);
+                    (input, cx.new(|cx| InputState::new(window, cx)))
+                })
+            })
+            .collect();
         for input in prices.iter().chain(minimums.iter()) {
             subs.push(cx.subscribe_in(input, window, |_, _, ev: &InputEvent, _, cx| {
                 if let InputEvent::Change = ev {
@@ -252,7 +266,7 @@ impl ReceiveForm {
         }
         // The supplier a reorder draft suggests, else a line item's preferred one.
         let preferred = purchase.supplier_id.or_else(|| purchase.lines.iter().find_map(|l| l.preferred_supplier_id));
-        let mut form = ReceiveForm { client, purchase, suppliers: Load::Loading, supplier_select: None, supplier_pick: preferred, date, notes, prices, minimums, errors: FieldErrors::new(), form_error: None, busy: false, on_done, _subscriptions: subs };
+        let mut form = ReceiveForm { client, purchase, suppliers: Load::Loading, supplier_select: None, supplier_pick: preferred, date, notes, prices, minimums, serials, errors: FieldErrors::new(), form_error: None, busy: false, on_done, _subscriptions: subs };
         // Enter in a field sends the form, like the web forms.
         let inputs: Vec<Entity<InputState>> = [form.date.clone(), form.notes.clone()].into_iter().chain(form.prices.iter().cloned()).chain(form.minimums.iter().cloned()).collect();
         for input in inputs {
@@ -308,7 +322,8 @@ impl ReceiveForm {
         }
         let lang = state(cx).lang;
         let (prices, minimums): (Vec<String>, Vec<String>) = (self.prices.iter().map(|p| p.read(cx).value().to_string()).collect(), self.minimums.iter().map(|p| p.read(cx).value().to_string()).collect());
-        let fields: Vec<ReceiveLineFields> = self.purchase.lines.iter().enumerate().map(|(i, l)| ReceiveLineFields { is_new: l.new_item.is_some(), unit_price: &prices[i], minimum_stock: &minimums[i] }).collect();
+        let serials: Vec<(String, String)> = self.serials.iter().map(|x| x.as_ref().map_or_else(Default::default, |(typed, warranty)| (typed.read(cx).value().to_string(), warranty.read(cx).value().to_string()))).collect();
+        let fields: Vec<ReceiveLineFields> = self.purchase.lines.iter().enumerate().map(|(i, l)| ReceiveLineFields { is_new: l.new_item.is_some(), unit_price: &prices[i], minimum_stock: &minimums[i], serials: &serials[i].0, warranty_end: &serials[i].1 }).collect();
         let body = match forms::receive(lang, &self.date.read(cx).value(), self.supplier_pick, &fields, &self.notes.read(cx).value()) {
             Ok(b) => b,
             Err(e) => {
@@ -382,6 +397,13 @@ impl Render for ReceiveForm {
                                 .when(new, |d| d.child(div().flex_1().child(FormField::new(s.fields_minimum_stock.to_string(), Input::new(&self.minimums[i]).large()).required().hint(s.items_minimum_hint).error(error(&format!("lines.{i}.minimumStock"))))))
                                 .child(div().flex_1().child(FormField::new(s.fields_unit_price.to_string(), Input::new(&self.prices[i]).large()).required().error(error(&format!("lines.{i}.unitPrice"))))),
                         )
+                        .children(self.serials[i].as_ref().map(|(typed, warranty)| {
+                            div()
+                                .flex()
+                                .gap(px(theme::SPACE_3))
+                                .child(div().flex_1().min_w_0().child(serials_field(typed, Some(l.quantity), error(&format!("lines.{i}.serials")), cx)))
+                                .child(div().w(px(theme::LINE_PRICE_WIDTH)).child(FormField::new(s.fields_warranty_end.to_string(), Input::new(warranty).large()).error(error(&format!("lines.{i}.warrantyEnd")))))
+                        }))
                 });
                 section_card(cx)
                     .max_w(px(theme::FORM_WIDE_WIDTH))

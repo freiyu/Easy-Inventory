@@ -277,7 +277,7 @@ export const en = {
     unitCount: (n: number) => (n === 1 ? "Choose exactly 1 unit." : `Choose exactly ${n} units.`),
     serialDuplicate: "Each serial number may appear only once.",
     serialTaken: (serial: string) => `Serial number ${serial} is already used for this item.`,
-    assetsRequired: (name: string) => `${name} is tracked by serial number. Give the serial numbers or choose the units (web app).`,
+    assetsRequired: (name: string) => `${name} is tracked by serial number. Give the serial numbers or choose the units.`,
     notSerialized: (name: string) => `${name} is not tracked by serial number.`,
     assetUnknown: "That unit does not belong to this item.",
     assetNotAvailable: (serial: string) => `Unit ${serial} has changed since you opened this page. Reload and try again.`,

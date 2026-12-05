@@ -37,7 +37,7 @@ strings! {
     auth_sign_in, auth_signing_in, auth_sign_in_title, auth_sign_in_intro, auth_setup_eyebrow, auth_setup_title, auth_setup_info, auth_setup_submit, auth_setup_done, auth_go_to_sign_in, auth_password_hint, auth_change_title, auth_change_forced_body, auth_change_submit, auth_change_done, auth_current_wrong, fields_email, fields_password, fields_current_password, fields_new_password, fields_confirm_password, fields_full_name, validation_email, validation_password_length, validation_password_match,
     dashboard_title, dashboard_admin_desc, dashboard_kpi_total, dashboard_kpi_total_caption, dashboard_kpi_stock, dashboard_kpi_stock_out, dashboard_kpi_stock_low, dashboard_kpi_approvals, dashboard_kpi_approvals_caption, dashboard_needs_attention, dashboard_view_all_items, dashboard_all_good, dashboard_col_item, dashboard_col_category, dashboard_col_stock, dashboard_col_minimum, dashboard_col_status, dashboard_my_active_loans, dashboard_my_loans_kpi, dashboard_available_kpi, dashboard_view_my_loans, dashboard_no_active_loans, dashboard_no_active_loans_body, dashboard_col_loan, dashboard_col_items, dashboard_col_due, status_stock_admin_safe, status_stock_admin_low, status_stock_admin_out, status_stock_staff_safe, status_stock_staff_low, status_stock_staff_out, status_loan_draft, status_loan_pending_approval, status_loan_approved, status_loan_rejected, status_loan_borrowed, status_loan_completed, status_loan_cancelled, status_loan_overdue,
     items_title, items_desc_admin, items_desc_staff, items_search_placeholder, items_all_categories, items_all_subcategories, items_stock_status_filter, items_availability_filter, items_all_stock_status, items_all_availability, items_col_name, items_col_category, items_col_subcategory, items_col_stock, items_col_minimum, items_col_unit, items_col_availability, items_inactive_tag, items_empty_title, items_empty_filtered, items_empty_filtered_body, items_record_status_filter, items_active_only, items_inactive_only, items_all_records, items_details_card, items_stock_card, items_current_stock, items_minimum_stock, items_reserved, items_available_for_loan, items_last_price, items_movements, items_movements_empty, items_col_date, items_col_type, items_col_change, items_col_balance, items_col_ref, items_col_user, items_created_at, items_updated_at, items_staff_stock_note, items_qr_card, items_print_label, items_photo_none, items_not_found_back, items_add_desc, items_edit_desc, items_all_pill, fields_category, fields_subcategory, fields_unit, fields_preferred_supplier, fields_location, common_notes, status_tx_type_in, status_tx_type_out, status_tx_type_adjustment, status_tx_type_loan_issue, status_tx_type_loan_return, status_tx_type_reversal,
-    items_add, items_edit, items_deactivate, items_activate, items_delete, items_add_title, items_edit_title, items_section_basic, items_section_stock, items_section_purchasing, items_field_code, items_field_name, items_code_hint, items_code_auto, items_opening_hint, items_opening_read_only, items_minimum_hint, items_no_supplier, items_save_item, items_saved_add, items_saved_edit, items_deactivate_body, items_activate_body, items_delete_body, items_deactivated, items_activated, items_deleted, items_field_photo, items_photo_hint, items_photo_unusable, items_photo_remove, items_photo_selected, items_photo_save_failed, item_import_button, item_import_title, item_import_desc, item_import_file_label, item_import_reading, item_import_preview_title, item_import_col_line, item_import_col_result, item_import_status_ready, item_import_status_skipped, item_import_status_error, item_import_status_imported, item_import_another, item_import_backup_note, item_import_confirming, item_import_back_to_items, fields_name, fields_opening_stock, fields_minimum_stock, fields_last_price, fields_supplier, validation_select_category, validation_select_subcategory, validation_select_unit, validation_select_supplier, errors_photo_empty, errors_photo_type, errors_photo_too_big, errors_attachment_empty, errors_attachment_type, errors_attachment_too_big, errors_attachment_limit, errors_attachment_only_incoming, attachments_title, attachments_hint, attachments_add, attachments_uploading, attachments_item, attachments_download, attachments_remove, attachments_remove_title, attachments_remove_body, attachments_added, attachments_removed, attachments_empty, attachments_full, assets_title, assets_intro, assets_mark, assets_marked, assets_add, assets_add_body, assets_added, assets_stop, assets_stop_body, assets_stopped, assets_edit, assets_save, assets_saved, assets_change_status, assets_new_status, assets_pick_status, assets_serials, assets_one_per_line, assets_purchase_date, assets_held_by, assets_empty, assets_loading, assets_none_available, assets_still_out, assets_open_item, assets_quantity_first, assets_warranty_soon, assets_warranty_expired, assets_status_available, assets_status_borrowed, assets_status_damaged, assets_status_lost, assets_status_retired,
+    items_add, items_edit, items_deactivate, items_activate, items_delete, items_add_title, items_edit_title, items_section_basic, items_section_stock, items_section_purchasing, items_field_code, items_field_name, items_code_hint, items_code_auto, items_opening_hint, items_opening_read_only, items_minimum_hint, items_no_supplier, items_save_item, items_saved_add, items_saved_edit, items_deactivate_body, items_activate_body, items_delete_body, items_deactivated, items_activated, items_deleted, items_field_photo, items_photo_hint, items_photo_unusable, items_photo_remove, items_photo_selected, items_photo_save_failed, item_import_button, item_import_title, item_import_desc, item_import_file_label, item_import_reading, item_import_preview_title, item_import_col_line, item_import_col_result, item_import_status_ready, item_import_status_skipped, item_import_status_error, item_import_status_imported, item_import_another, item_import_backup_note, item_import_confirming, item_import_back_to_items, fields_name, fields_opening_stock, fields_minimum_stock, fields_last_price, fields_supplier, validation_select_category, validation_select_subcategory, validation_select_unit, validation_select_supplier, errors_photo_empty, errors_photo_type, errors_photo_too_big, errors_attachment_empty, errors_attachment_type, errors_attachment_too_big, errors_attachment_limit, errors_attachment_only_incoming, attachments_title, attachments_hint, attachments_add, attachments_uploading, attachments_item, attachments_download, attachments_remove, attachments_remove_title, attachments_remove_body, attachments_added, attachments_removed, attachments_empty, attachments_full, fields_serial, fields_warranty_end, stock_count_by_serial, errors_asset_adjustment, errors_count_serialized, assets_title, assets_intro, assets_mark, assets_marked, assets_add, assets_add_body, assets_added, assets_stop, assets_stop_body, assets_stopped, assets_edit, assets_save, assets_saved, assets_change_status, assets_new_status, assets_pick_status, assets_serials, assets_one_per_line, assets_purchase_date, assets_held_by, assets_empty, assets_loading, assets_none_available, assets_still_out, assets_open_item, assets_quantity_first, assets_warranty_soon, assets_warranty_expired, assets_status_available, assets_status_borrowed, assets_status_damaged, assets_status_lost, assets_status_retired,
     common_export_excel, common_exporting,
     backup_title, backup_description, backup_backup_now, backup_creating, backup_warning, backup_last_backup, backup_last_caption, backup_kept, backup_available, backup_col_file, backup_col_created, backup_col_type, backup_col_size, backup_download, backup_downloading, backup_restore_note, backup_empty_title, backup_empty_body, users_title, users_description, users_add, users_search_placeholder, users_all_roles, users_caption, users_col_name, users_col_email, users_col_role, users_col_status, users_col_last_login, users_never, users_must_change, users_empty_title, users_add_title, users_edit_title, users_add_desc, users_save, users_saved, users_role_hint, users_edit, users_reset_password, users_deactivate, users_activate, users_deactivate_body, users_activate_body, users_reset_body, users_deactivated, users_activated, users_temp_title, users_temp_close, activity_title, activity_description, activity_search_placeholder, activity_all_modules, activity_all_users, activity_caption, activity_col_time, activity_col_user, activity_col_action, activity_col_module, activity_col_ref, activity_col_details, activity_empty_title, activity_empty_filtered, activity_system, profile_title, profile_description, profile_account, profile_last_login, profile_password_card, profile_password_body, fields_role, status_backup_kind_automatic, status_backup_kind_manual, status_backup_kind_before_update, status_backup_kind_before_import, status_backup_kind_before_restore,
     expenses_title, expenses_description, expenses_this_month, expenses_last12, expenses_range_invalid, expenses_range_too_long, expenses_total_value, expenses_total_caption, expenses_purchase_count, expenses_purchase_caption, expenses_by_month, expenses_col_month, expenses_col_purchases, expenses_col_value, expenses_caption, expenses_empty_title, expenses_empty_body, expenses_empty_action, reports_title, reports_description, reports_tab_stock, reports_tab_movements, reports_tab_loans, reports_search_stock, reports_search_movements, reports_search_loans, reports_col_code, reports_col_item, reports_col_category, reports_col_unit, reports_col_stock, reports_col_minimum, reports_col_status, reports_col_date, reports_col_type, reports_col_change, reports_col_balance, reports_col_user, reports_col_ref, reports_col_loan, reports_col_borrower, reports_col_loan_date, reports_col_expected, reports_col_returned, reports_stock_caption, reports_movements_caption, reports_loans_caption, reports_empty_title, reports_empty_body, reports_all_loan_statuses, reports_overdue_highlight, common_from, common_to,
@@ -351,6 +351,11 @@ pub const EN: Strings = Strings {
     attachments_removed: "Attachment removed.",
     attachments_empty: "No attachments yet.",
     attachments_full: "This record has 3 attachments. Remove one to add another.",
+    fields_serial: "Serial number",
+    fields_warranty_end: "Warranty ends",
+    stock_count_by_serial: "By serial",
+    errors_asset_adjustment: "This item is tracked by serial number. Change the status of a unit, or add serial numbers, on the item page.",
+    errors_count_serialized: "Items tracked by serial number are not part of a stock count.",
     assets_title: "Units and serial numbers",
     assets_intro: "Track every unit by its serial number: who holds it, its condition and its warranty.",
     assets_mark: "Track by serial number",
@@ -1211,6 +1216,11 @@ pub const ID: Strings = Strings {
     attachments_removed: "Lampiran dihapus.",
     attachments_empty: "Belum ada lampiran.",
     attachments_full: "Sudah ada 3 lampiran. Hapus satu untuk menambah lagi.",
+    fields_serial: "Nomor seri",
+    fields_warranty_end: "Garansi berakhir",
+    stock_count_by_serial: "Per nomor seri",
+    errors_asset_adjustment: "Barang ini dilacak per nomor seri. Ubah status unit, atau tambah nomor seri, di halaman barang.",
+    errors_count_serialized: "Barang bernomor seri tidak ikut Hitung Stok.",
     assets_title: "Unit dan nomor seri",
     assets_intro: "Lacak setiap unit lewat nomor serinya: siapa pemegangnya, kondisinya dan garansinya.",
     assets_mark: "Lacak per nomor seri",
@@ -2217,6 +2227,76 @@ pub fn purchase_reject_title(lang: Lang, n: &str) -> String {
 
 pub fn purchase_cancel_title(lang: Lang, n: &str) -> String {
     match lang { Lang::En => format!("Cancel {n}?"), Lang::Id => format!("Batalkan {n}?") }
+}
+
+pub fn assets_typed(lang: Lang, n: usize, of: i64) -> String {
+    match lang { Lang::En => format!("{n} of {of} typed, one per line."), Lang::Id => format!("{n} dari {of} terisi, satu per baris.") }
+}
+
+pub fn assets_chosen(lang: Lang, n: usize, of: i64) -> String {
+    match lang { Lang::En => format!("{n} of {of} chosen."), Lang::Id => format!("{n} dari {of} dipilih.") }
+}
+
+pub fn assets_pick_for(lang: Lang, name: &str) -> String {
+    match lang { Lang::En => format!("Units of {name}"), Lang::Id => format!("Unit {name}") }
+}
+
+pub fn assets_mark_title(lang: Lang, name: &str) -> String {
+    match lang { Lang::En => format!("Track {name} by serial number"), Lang::Id => format!("Lacak {name} per nomor seri") }
+}
+
+pub fn assets_mark_body(lang: Lang, stock: i64) -> String {
+    match (lang, stock) {
+        (Lang::En, 0) => "Stock is 0, so no serial number is needed yet.".into(),
+        (Lang::En, n) => format!("Type one serial number for each of the {n} units in stock."),
+        (Lang::Id, 0) => "Stok 0, jadi belum perlu nomor seri.".into(),
+        (Lang::Id, n) => format!("Isi {n} nomor seri, satu untuk setiap unit yang ada."),
+    }
+}
+
+pub fn assets_stop_title(lang: Lang, name: &str) -> String {
+    match lang { Lang::En => format!("Stop tracking {name} by serial number?"), Lang::Id => format!("Berhenti melacak {name} per nomor seri?") }
+}
+
+pub fn assets_unit_title(serial: &str) -> String {
+    format!("Unit {serial}")
+}
+
+pub fn assets_status_title(lang: Lang, serial: &str) -> String {
+    match lang { Lang::En => format!("Change status of {serial}"), Lang::Id => format!("Ubah status {serial}") }
+}
+
+pub fn assets_status_body(lang: Lang, now: &str) -> String {
+    match lang {
+        Lang::En => format!("Now: {now}. Only Available units count as stock. A retired unit cannot change again."),
+        Lang::Id => format!("Sekarang: {now}. Hanya unit Tersedia yang dihitung sebagai stok. Unit yang dihentikan tidak bisa diubah lagi."),
+    }
+}
+
+pub fn unit_count(lang: Lang, n: i64) -> String {
+    match lang {
+        Lang::En => format!("Choose exactly {n} {}.", if n == 1 { "unit" } else { "units" }),
+        Lang::Id => format!("Pilih tepat {n} unit."),
+    }
+}
+
+pub fn count_skipped_serial(lang: Lang, names: &str) -> String {
+    match lang {
+        Lang::En => format!("Not counted here, tracked by serial number: {names}."),
+        Lang::Id => format!("Tidak dihitung di sini karena dilacak per nomor seri: {names}."),
+    }
+}
+
+pub fn asset_status_label(lang: Lang, status: crate::models::AssetStatus) -> &'static str {
+    use crate::models::AssetStatus::*;
+    let s = strings(lang);
+    match status {
+        Available => s.assets_status_available,
+        Borrowed => s.assets_status_borrowed,
+        Damaged => s.assets_status_damaged,
+        Lost => s.assets_status_lost,
+        Retired => s.assets_status_retired,
+    }
 }
 
 /// "Attachment 2 (PDF)".

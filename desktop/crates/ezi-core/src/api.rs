@@ -320,6 +320,41 @@ impl Client {
         self.json(self.send("PUT", path, &[], Body::Raw { bytes, content_type: content_type.to_string() })?)
     }
 
+    // Serialized assets (Admin). A successful write is followed by reading the item again, so the bodies are not kept.
+
+    pub fn assets(&self, item_id: i64, available_only: bool) -> Result<Vec<crate::models::Asset>, ApiError> {
+        let query: &[(&str, &str)] = if available_only { &[("status", "Available")] } else { &[] };
+        Ok(self.get::<Vec<crate::models::Asset>>(&format!("/items/{item_id}/assets"), query)?.data)
+    }
+
+    pub fn serialize_item(&self, item_id: i64, serials: &[String]) -> Result<(), ApiError> {
+        self.post::<serde_json::Value, _>(&format!("/items/{item_id}/serialize"), &serde_json::json!({ "serials": serials })).map(|_| ())
+    }
+
+    pub fn unserialize_item(&self, item_id: i64) -> Result<(), ApiError> {
+        self.delete::<serde_json::Value>(&format!("/items/{item_id}/serialize")).map(|_| ())
+    }
+
+    pub fn add_assets(&self, item_id: i64, serials: &[String], reason: &str, warranty_end: Option<&str>) -> Result<(), ApiError> {
+        let body = serde_json::json!({ "serials": serials, "reason": reason, "warrantyEnd": warranty_end });
+        self.post::<serde_json::Value, _>(&format!("/items/{item_id}/assets"), &body).map(|_| ())
+    }
+
+    pub fn update_asset(&self, id: i64, serial: &str, purchase_date: Option<&str>, warranty_end: Option<&str>, notes: &str) -> Result<(), ApiError> {
+        let body = serde_json::json!({ "serial": serial, "purchaseDate": purchase_date, "warrantyEnd": warranty_end, "notes": notes });
+        self.put::<serde_json::Value, _>(&format!("/assets/{id}"), &body).map(|_| ())
+    }
+
+    pub fn set_asset_status(&self, id: i64, status: crate::models::AssetStatus, reason: &str) -> Result<(), ApiError> {
+        self.post::<serde_json::Value, _>(&format!("/assets/{id}/status"), &serde_json::json!({ "status": status, "reason": reason })).map(|_| ())
+    }
+
+    /// Issues a loan with serialized lines: `picks` are (loan line id, the unit ids that leave).
+    pub fn issue_loan_units(&self, id: i64, picks: &[(i64, Vec<i64>)]) -> Result<(), ApiError> {
+        let assets: Vec<serde_json::Value> = picks.iter().map(|(line, ids)| serde_json::json!({ "lineId": line, "assetIds": ids })).collect();
+        self.post::<serde_json::Value, _>(&format!("/loans/{id}/issue"), &serde_json::json!({ "assets": assets })).map(|_| ())
+    }
+
     /// Adds a receipt or photo to a record (`parent` like `/purchase-requests/3`). The server reads the type from the bytes.
     pub fn add_attachment(&self, parent: &str, bytes: Vec<u8>) -> Result<crate::models::Attachment, ApiError> {
         let body = Body::Raw { bytes, content_type: "application/octet-stream".to_string() };

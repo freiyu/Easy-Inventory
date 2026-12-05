@@ -278,7 +278,7 @@ export const id: Strings = {
     unitCount: (n: number) => `Pilih tepat ${n} unit.`,
     serialDuplicate: "Setiap nomor seri hanya boleh muncul sekali.",
     serialTaken: (serial: string) => `Nomor seri ${serial} sudah dipakai pada barang ini.`,
-    assetsRequired: (name: string) => `${name} dilacak per nomor seri. Isi nomor serinya atau pilih unitnya (aplikasi web).`,
+    assetsRequired: (name: string) => `${name} dilacak per nomor seri. Isi nomor serinya atau pilih unitnya.`,
     notSerialized: (name: string) => `${name} tidak dilacak per nomor seri.`,
     assetUnknown: "Unit itu bukan milik barang ini.",
     assetNotAvailable: (serial: string) => `Keadaan unit ${serial} sudah berubah. Muat ulang lalu coba lagi.`,

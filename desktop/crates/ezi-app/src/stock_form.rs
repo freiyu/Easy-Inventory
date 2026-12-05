@@ -64,6 +64,9 @@ impl MoveForm {
         let destination = cx.new(|cx| InputState::new(window, cx));
         let notes = cx.new(|cx| InputState::new(window, cx));
         let lines = cx.new(|cx| LinesEditor::new(client.clone(), mode, Vec::new(), window, cx));
+        if mode == LineMode::Out {
+            lines.update(cx, |l, _| l.picks_units());
+        }
         // The lines editor shows its own total and errors; this form only asks it to redraw nothing more.
         let mut form = MoveForm {
             client,
@@ -237,6 +240,11 @@ pub struct AdjustForm {
     _subscriptions: Vec<Subscription>,
 }
 
+/// The adjustment form asks the shell to open an item (a serialized item is changed on its own page).
+pub struct OpenItem(pub i64);
+
+impl EventEmitter<OpenItem> for AdjustForm {}
+
 impl AdjustForm {
     pub fn new(client: Arc<Client>, on_done: Callback, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let date = cx.new(|cx| InputState::new(window, cx).default_value(today()));
@@ -297,7 +305,7 @@ impl AdjustForm {
     }
 
     fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.busy || !matches!(self.items, Load::Ready(_)) {
+        if self.busy || !matches!(self.items, Load::Ready(_)) || self.picked().is_some_and(|i| i.serialized) {
             return;
         }
         let lang = state(cx).lang;
@@ -375,6 +383,16 @@ impl Render for AdjustForm {
                 section_card(cx)
                     .max_w(px(theme::FORM_WIDE_WIDTH))
                     .child(FormField::new(s.fields_item.to_string(), Select::new(select).placeholder(s.ui_pick_item).large()).required().hint(s.stock_adj_item_hint).error(error("itemId")))
+                    .children(item.filter(|i| i.serialized).map(|i| {
+                        let id = i.id;
+                        div()
+                            .flex()
+                            .flex_col()
+                            .items_start()
+                            .gap(px(theme::SPACE_2))
+                            .child(AlertBanner::info(s.errors_asset_adjustment))
+                            .child(action_button("adjust-open-item", s.assets_open_item, None, false).on_click(cx.listener(move |_, _, _, cx| cx.emit(OpenItem(id)))))
+                    }))
                     .child(FormField::new(s.fields_date.to_string(), Input::new(&self.date).large()).required().error(error("date")))
                     .child(
                         div()
@@ -392,7 +410,7 @@ impl Render for AdjustForm {
                                 let done = self.on_done.clone();
                                 move |_, w, cx| done(w, cx)
                             }))
-                            .child(action_button("adjust-save", if self.busy { s.common_saving } else { s.stock_save_adj }, None, true).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.save(window, cx)))),
+                            .child(action_button("adjust-save", if self.busy { s.common_saving } else { s.stock_save_adj }, None, true).disabled(self.busy || item.is_some_and(|i| i.serialized)).on_click(cx.listener(|this, _, window, cx| this.save(window, cx)))),
                     )
                     .into_any_element()
             }

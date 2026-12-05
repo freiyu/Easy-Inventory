@@ -189,7 +189,7 @@ export async function moveAssets(c: Ctx, itemId: number, ops: AssetOp[], cause: 
   }
 }
 
-/** A client that names no units at all (desktop, older web) gets the item's name and no field, so it shows as a banner. */
+/** A client that names no units at all (an older version) gets the item's name and no field, so it shows as a banner. */
 export function requireUnits(item: string, given: unknown[]) {
   if (given.length === 0) throw fail("BUSINESS_RULE_VIOLATION", t.errors.assetsRequired(item));
 }

@@ -32,6 +32,7 @@ use crate::purchases::PurchasesPage;
 use crate::trends::{RecordOutgoing, TrendsPage};
 use crate::reports::ReportsPage;
 use crate::stock::StockPage;
+use crate::stock_form::OpenItem;
 use crate::users::UsersPage;
 use crate::shell::{AppShell, PageBuilder};
 use crate::state::{color, state, t, AppState};
@@ -363,11 +364,16 @@ impl AuthGate {
             move |_, _, ev: &ItemAction, window, cx| match *ev {
                 ItemAction::Outgoing(id) => go(Go::ScanOut(id), window, cx),
                 ItemAction::Loan(id) => go(Go::ScanLoan(id), window, cx),
+                ItemAction::ShowLoan(id) => go(Go::Loan(id), window, cx),
             }
         })];
         if let Some(admin) = &master {
             let go = go.clone();
             self.page_events.push(cx.subscribe_in(&admin.trends, window, move |_, _, _: &RecordOutgoing, window, cx| go(Go::Outgoing, window, cx)));
+        }
+        if let Some(admin) = &master {
+            let go = go.clone();
+            self.page_events.push(cx.subscribe_in(&admin.stock, window, move |_, _, ev: &OpenItem, window, cx| go(Go::Item(ev.0), window, cx)));
         }
         let dashboard = cx.new(|cx| Dashboard::new(client.clone(), go, cx));
         let content: PageBuilder = {

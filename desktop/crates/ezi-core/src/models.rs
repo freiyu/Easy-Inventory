@@ -179,6 +179,9 @@ pub struct Item {
     pub reserved: Option<i64>,
     #[serde(default)]
     pub movements: Vec<Movement>,
+    /// Tracked by serial number (Admin only).
+    #[serde(default)]
+    pub serialized: bool,
 }
 
 impl Item {
@@ -260,6 +263,9 @@ pub struct StockLine {
     #[serde(rename = "unitPrice")]
     pub unit_price: Option<i64>,
     pub total: Option<i64>,
+    /// The serial numbers this transaction moved (empty for items not tracked by serial).
+    #[serde(default)]
+    pub serials: Vec<String>,
 }
 
 /// A stock transaction as the list and the detail show it (`StockTxDto` in `frontend/src/lib/api/stock.ts`).
@@ -307,13 +313,20 @@ impl StockTx {
     }
 }
 
-#[derive(Clone, Debug, serde::Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, serde::Serialize, PartialEq, Eq, Default)]
 pub struct StockLineInput {
     #[serde(rename = "itemId")]
     pub item_id: i64,
     pub quantity: i64,
     #[serde(rename = "unitPrice", skip_serializing_if = "Option::is_none")]
     pub unit_price: Option<i64>,
+    /// Serialized items only: new serial numbers and their warranty (incoming), or the chosen units (outgoing).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub serials: Option<Vec<String>>,
+    #[serde(rename = "warrantyEnd", skip_serializing_if = "Option::is_none")]
+    pub warranty_end: Option<String>,
+    #[serde(rename = "assetIds", skip_serializing_if = "Option::is_none")]
+    pub asset_ids: Option<Vec<i64>>,
 }
 
 /// Body of incoming stock (`supplier_id` set) and outgoing stock (`destination` set).
@@ -367,6 +380,11 @@ pub struct LoanLine {
     pub current_stock: Option<i64>,
     #[serde(rename = "availableForLoan")]
     pub available_for_loan: Option<i64>,
+    /// Tracked by serial number, and the units still out on this line (the borrower sees their own).
+    #[serde(default)]
+    pub serialized: bool,
+    #[serde(default)]
+    pub units: Vec<UnitRef>,
 }
 
 /// A loan as the list and the detail show it (`LoanDto` in `frontend/src/lib/api/loans.ts`).
@@ -472,6 +490,9 @@ pub struct ReturnLineInput {
     pub good: i64,
     pub damaged: i64,
     pub lost: i64,
+    /// Serialized lines only: the condition of each unit that came back.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub assets: Option<Vec<ReturnAsset>>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
@@ -534,6 +555,9 @@ pub struct CountLine {
     pub system_stock: Option<i64>,
     pub counted: Option<i64>,
     pub difference: Option<i64>,
+    /// Tracked by serial number: counted by unit instead, so a save skips it.
+    #[serde(default)]
+    pub serialized: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
@@ -662,6 +686,8 @@ pub struct PurchaseLine {
     pub last_purchase_price: Option<i64>,
     #[serde(rename = "preferredSupplierId")]
     pub preferred_supplier_id: Option<i64>,
+    #[serde(default)]
+    pub serialized: bool,
 }
 
 /// A purchase request as the list and the detail show it (`PurchaseDto` in `frontend/src/lib/api/purchases.ts`).
@@ -762,6 +788,10 @@ pub struct ReceiveLineInput {
     pub unit_price: i64,
     #[serde(rename = "minimumStock")]
     pub minimum_stock: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub serials: Option<Vec<String>>,
+    #[serde(rename = "warrantyEnd", skip_serializing_if = "Option::is_none")]
+    pub warranty_end: Option<String>,
 }
 
 /// Body of receive: one entry per request line, in order (full receipt only). A new item gets its code from the server.
@@ -881,6 +911,52 @@ pub struct BackupFile {
     pub kind: String,
     #[serde(rename = "sizeKb")]
     pub size_kb: i64,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, serde::Serialize, PartialEq, Eq)]
+pub enum AssetStatus {
+    Available,
+    Borrowed,
+    Damaged,
+    Lost,
+    Retired,
+}
+
+/// One unit of a serialized item (Admin).
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+pub struct Asset {
+    pub id: i64,
+    pub serial: String,
+    pub status: AssetStatus,
+    #[serde(rename = "purchaseDate")]
+    pub purchase_date: Option<String>,
+    #[serde(rename = "warrantyEnd")]
+    pub warranty_end: Option<String>,
+    /// Set by the server: `expired`, or `soon` (within 30 days).
+    pub warranty: Option<String>,
+    pub notes: String,
+    #[serde(rename = "loanId")]
+    pub loan_id: Option<i64>,
+    #[serde(rename = "loanNumber")]
+    pub loan_number: String,
+    #[serde(rename = "holderName")]
+    pub holder_name: String,
+    /// Something happened to this unit after it was registered.
+    pub moved: bool,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+pub struct UnitRef {
+    pub id: i64,
+    pub serial: String,
+}
+
+#[derive(Clone, Debug, serde::Serialize, PartialEq, Eq)]
+pub struct ReturnAsset {
+    #[serde(rename = "assetId")]
+    pub asset_id: i64,
+    /// `good`, `damaged` or `lost`.
+    pub condition: String,
 }
 
 /// One receipt or photo of a record. `kind` is the file's real type: `jpg`, `png`, `webp` or `pdf`.

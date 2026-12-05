@@ -11,7 +11,7 @@ use ezi_core::i18n::{self, error_message};
 use ezi_core::models::{Item, LookupItem};
 use ezi_core::theme::{self, Token};
 use gpui_kit::assets::IconName;
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::input::{Input, InputEvent, InputState, TextareaState};
 use gpui_kit::component::select::{SearchableVec, Select, SelectEvent, SelectState};
 use gpui_kit::component::{Disableable, IndexPath, Sizable};
 use gpui_kit::prelude::*;
@@ -21,6 +21,7 @@ use std::sync::Arc;
 use crate::load::Load;
 use crate::scan::{ScanEvent, ScanPanel};
 use crate::state::{color, state, t};
+use crate::units::{serials_box, serials_field, UnitPicker, Wanted};
 use crate::widgets::{action_button, toast, FormField, StatePanel, ToastKind};
 
 type Choice = Entity<SelectState<SearchableVec<String>>>;
@@ -39,6 +40,10 @@ struct Row {
     pick: Option<usize>,
     quantity: Entity<InputState>,
     price: Entity<InputState>,
+    /// Serialized items only: new serial numbers and their warranty (incoming), or the unit picker (outgoing).
+    serials: Entity<TextareaState>,
+    warranty: Entity<InputState>,
+    units: Option<Entity<UnitPicker>>,
     /// Added by the person (not there from the start): it fades and rises in once.
     fresh: bool,
     _subscriptions: Vec<Subscription>,
@@ -49,11 +54,14 @@ pub struct LineValues {
     pub item_id: Option<i64>,
     pub quantity: String,
     pub unit_price: String,
+    pub serials: String,
+    pub warranty_end: String,
+    pub asset_ids: Vec<i64>,
 }
 
 impl LineValues {
     pub fn fields(&self) -> LineFields<'_> {
-        LineFields { item_id: self.item_id, quantity: &self.quantity, unit_price: &self.unit_price }
+        LineFields { item_id: self.item_id, quantity: &self.quantity, unit_price: &self.unit_price, serials: &self.serials, warranty_end: &self.warranty_end, asset_ids: &self.asset_ids }
     }
 }
 
@@ -67,6 +75,8 @@ pub struct LinesEditor {
     rows: Vec<Row>,
     next_key: usize,
     errors: FieldErrors,
+    /// Outgoing stock names the units that leave; a loan request does not (they are chosen when it is handed over).
+    pick_units: bool,
     /// Open while "Scan" is in use (outgoing and loan forms).
     scan: Option<(Entity<ScanPanel>, Subscription)>,
 }
@@ -74,9 +84,13 @@ pub struct LinesEditor {
 impl LinesEditor {
     /// `initial` is (item id, quantity) for an edit form; empty starts with one empty row.
     pub fn new(client: Arc<Client>, mode: LineMode, initial: Vec<(i64, i64)>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let mut editor = LinesEditor { client, mode, initial, items: Load::Loading, labels: Vec::new(), rows: Vec::new(), next_key: 0, errors: FieldErrors::new(), scan: None };
+        let mut editor = LinesEditor { client, mode, initial, items: Load::Loading, labels: Vec::new(), rows: Vec::new(), next_key: 0, errors: FieldErrors::new(), pick_units: false, scan: None };
         editor.load(window, cx);
         editor
+    }
+
+    pub fn picks_units(&mut self) {
+        self.pick_units = true;
     }
 
     /// Starts the form with this item (opened from a scan). Call before the items have loaded.
@@ -119,6 +133,7 @@ impl LinesEditor {
             }
         }
         toast(window, cx, ToastKind::Success, i18n::scan_added(lang, &found.name));
+        self.reset_units(cx);
         cx.notify();
     }
 
@@ -150,6 +165,7 @@ impl LinesEditor {
                     }
                 }
                 this.items = Load::from_result(result);
+                this.reset_units(cx);
                 cx.notify();
             })
             .ok();
@@ -163,7 +179,9 @@ impl LinesEditor {
         let select = cx.new(|cx| SelectState::new(SearchableVec::new(self.labels.clone()), None, window, cx));
         let quantity = cx.new(|cx| InputState::new(window, cx));
         let price = cx.new(|cx| InputState::new(window, cx));
-        let mut subs = Vec::new();
+        let (serials, watch) = serials_box(window, cx);
+        let warranty = cx.new(|cx| InputState::new(window, cx));
+        let mut subs = vec![watch];
         subs.push(cx.subscribe_in(&select, window, move |this, _, ev: &SelectEvent<SearchableVec<String>>, window, cx| {
             let SelectEvent::Confirm(label) = ev;
             this.picked(key, label.clone(), window, cx);
@@ -175,7 +193,7 @@ impl LinesEditor {
                 }
             }));
         }
-        self.rows.push(Row { key, select, pick: None, quantity, price, fresh: false, _subscriptions: subs });
+        self.rows.push(Row { key, select, pick: None, quantity, price, serials, warranty, units: None, fresh: false, _subscriptions: subs });
         cx.notify();
     }
 
@@ -183,6 +201,12 @@ impl LinesEditor {
         let index = label.and_then(|l| self.labels.iter().position(|x| *x == l));
         let (mode, last_price) = (self.mode, index.and_then(|i| self.items_ready().get(i)).and_then(|i| i.last_purchase_price));
         if let Some(row) = self.rows.iter_mut().find(|r| r.key == key) {
+            // Another item: what was typed or picked for the old one does not apply.
+            if row.pick != index {
+                row.units = None;
+                row.serials.update(cx, |i, cx| i.set_value("", window, cx));
+                row.warranty.update(cx, |i, cx| i.set_value("", window, cx));
+            }
             row.pick = index;
             // Incoming stock starts from the price last paid, as the web form does; a price already typed is kept.
             if mode == LineMode::In && row.price.read(cx).value().trim().is_empty() {
@@ -190,7 +214,22 @@ impl LinesEditor {
                 row.price.update(cx, |p, cx| p.set_value(price, window, cx));
             }
         }
+        self.reset_units(cx);
         cx.notify();
+    }
+
+    /// Gives each outgoing row of a serialized item its unit picker, once.
+    fn reset_units(&mut self, cx: &mut Context<Self>) {
+        if !self.pick_units {
+            return;
+        }
+        let Load::Ready(items) = &self.items else { return };
+        for row in self.rows.iter_mut().filter(|r| r.units.is_none()) {
+            if let Some(item) = row.pick.and_then(|p| items.get(p)).filter(|i| i.serialized) {
+                let (client, quantity) = (self.client.clone(), row.quantity.clone());
+                row.units = Some(cx.new(|cx| UnitPicker::new(client, item.id, &item.name, Wanted::Typed(quantity), cx)));
+            }
+        }
     }
 
     fn items_ready(&self) -> &[Item] {
@@ -208,6 +247,9 @@ impl LinesEditor {
                 item_id: r.pick.and_then(|i| self.items_ready().get(i)).map(|i| i.id),
                 quantity: r.quantity.read(cx).value().to_string(),
                 unit_price: r.price.read(cx).value().to_string(),
+                serials: r.serials.read(cx).value().to_string(),
+                warranty_end: r.warranty.read(cx).value().to_string(),
+                asset_ids: r.units.as_ref().map_or_else(Vec::new, |u| u.read(cx).chosen()),
             })
             .collect()
     }
@@ -219,6 +261,12 @@ impl LinesEditor {
     }
 
     pub fn set_errors(&mut self, errors: FieldErrors, cx: &mut Context<Self>) {
+        for (i, row) in self.rows.iter().enumerate() {
+            if let Some(units) = &row.units {
+                let error = errors.get(&format!("lines.{i}.assetIds")).cloned();
+                units.update(cx, |u, cx| u.set_error(error, cx));
+            }
+        }
         self.errors = errors;
         cx.notify();
     }
@@ -252,11 +300,6 @@ impl Render for LinesEditor {
                 .flex()
                 .items_start()
                 .gap(px(theme::SPACE_3))
-                .p(px(theme::SPACE_3))
-                .rounded(px(theme::RADIUS_INPUT))
-                .border_1()
-                .border_color(color(cx, Token::Border))
-                .bg(color(cx, Token::Muted))
                 .child(div().flex_1().min_w_0().child(FormField::new(s.fields_item.to_string(), Select::new(&row.select).large().placeholder(s.ui_pick_item)).required().error(error("itemId"))))
                 .child(div().w(px(theme::LINE_QUANTITY_WIDTH)).child(quantity))
                 .when(mode == LineMode::In, |d| d.child(div().w(px(theme::LINE_PRICE_WIDTH)).child(FormField::new(s.fields_unit_price.to_string(), Input::new(&row.price).large()).required().error(error("unitPrice")))))
@@ -270,6 +313,30 @@ impl Render for LinesEditor {
                             })),
                     ),
                 );
+            let serialized = item.is_some_and(|it| it.serialized);
+            let extra: Option<AnyElement> = match mode {
+                LineMode::In if serialized => Some(
+                    div()
+                        .flex()
+                        .gap(px(theme::SPACE_3))
+                        .child(div().flex_1().min_w_0().child(serials_field(&row.serials, row.quantity.read(cx).value().trim().parse().ok(), error("serials"), cx)))
+                        .child(div().w(px(theme::LINE_PRICE_WIDTH)).child(FormField::new(s.fields_warranty_end.to_string(), Input::new(&row.warranty).large()).error(error("warrantyEnd"))))
+                        .into_any_element(),
+                ),
+                LineMode::Out if serialized => row.units.as_ref().map(|u| u.clone().into_any_element()),
+                _ => None,
+            };
+            let line = div()
+                .flex()
+                .flex_col()
+                .gap(px(theme::SPACE_3))
+                .p(px(theme::SPACE_3))
+                .rounded(px(theme::RADIUS_INPUT))
+                .border_1()
+                .border_color(color(cx, Token::Border))
+                .bg(color(cx, Token::Muted))
+                .child(line)
+                .children(extra);
             // A row the person added fades and rises in (4 px, once); deleting a row is instant.
             if row.fresh { crate::motion::enter(("line-row", key), std::time::Duration::ZERO, m.route, m.rise_row, line) } else { line.into_any_element() }
         });

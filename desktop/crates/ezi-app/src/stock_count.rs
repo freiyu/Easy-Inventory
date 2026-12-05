@@ -74,6 +74,8 @@ struct ItemChooser {
     select: Option<Choice>,
     chosen: Vec<Item>,
     error: Option<SharedString>,
+    /// The last pick was a serialized item.
+    refused: bool,
     _subscription: Option<Subscription>,
 }
 
@@ -83,7 +85,7 @@ fn label_of(item: &Item) -> String {
 
 impl ItemChooser {
     fn new(client: Arc<Client>, taken: HashSet<i64>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let mut chooser = ItemChooser { client, taken, items: Vec::new(), select: None, chosen: Vec::new(), error: None, _subscription: None };
+        let mut chooser = ItemChooser { client, taken, items: Vec::new(), select: None, chosen: Vec::new(), error: None, refused: false, _subscription: None };
         chooser.load(window, cx);
         chooser
     }
@@ -100,7 +102,9 @@ impl ItemChooser {
                         this._subscription = Some(cx.subscribe_in(&select, window, |this, select, ev: &SelectEvent<SearchableVec<String>>, window, cx| {
                             let SelectEvent::Confirm(label) = ev;
                             let picked = label.as_ref().and_then(|l| this.items.iter().find(|i| &label_of(i) == l)).cloned();
-                            this.chosen.extend(picked);
+                            // Counted by unit instead (6.4).
+                            this.refused = picked.as_ref().is_some_and(|i| i.serialized);
+                            this.chosen.extend(picked.filter(|i| !i.serialized));
                             select.update(cx, |s, cx| s.set_selected_index(None, window, cx));
                             this.offer(window, cx);
                         }));
@@ -162,7 +166,7 @@ impl Render for ItemChooser {
                 StatePanel::error(cx, message, move |w, cx| this.update(cx, |c, cx| c.load(w, cx)))
             }))
             .when(self.select.is_none() && self.error.is_none(), |d| d.child(muted(cx).child(s.common_loading)))
-            .children(field)
+            .children(field.map(|f| f.error(self.refused.then(|| s.errors_count_serialized.to_string()))))
             .children(rows)
     }
 }
@@ -585,7 +589,7 @@ impl CountDetail {
 
     fn next_field(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
         let lines = self.visible(cx);
-        let next = lines.iter().position(|l| l.item_id == id).and_then(|i| lines.get(i + 1)).and_then(|l| self.rows.get(&l.item_id));
+        let next = lines.iter().position(|l| l.item_id == id).and_then(|i| lines[i + 1..].iter().find(|l| !l.serialized)).and_then(|l| self.rows.get(&l.item_id));
         match next {
             Some(row) => row.input.update(cx, |i, cx| i.focus(window, cx)),
             None => {
@@ -828,7 +832,14 @@ impl CountDetail {
                     let compare = i18n::count_compare(lang, &format_number(l.system_stock.unwrap_or(0)), &format_number(l.counted.unwrap_or(0)), &l.unit);
                     div().flex().justify_between().gap(px(theme::SPACE_3)).child(div().min_w_0().child(l.name.clone()).child(muted(cx).child(compare))).child(difference(cx, l.difference))
                 });
-                let body = div().flex().flex_col().gap(px(theme::SPACE_3)).child(div().child(i18n::count_save_body(lang, totals.differences, totals.not_counted))).children(list);
+                let skipped: Vec<&str> = count.lines.iter().filter(|l| l.serialized).map(|l| l.name.as_str()).collect();
+                let body = div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(theme::SPACE_3))
+                    .child(div().child(i18n::count_save_body(lang, totals.differences, totals.not_counted)))
+                    .children((!skipped.is_empty()).then(|| muted(cx).child(i18n::count_skipped_serial(lang, &skipped.join(", ")))))
+                    .children(list);
                 let action = action_button("count-save-confirm", saving(s.stock_count_save_confirm), None, true)
                     .on_click(cx.listener(|this, _, w, cx| this.send(t(cx).stock_count_saved, |c, id| c.save_stock_count(id), w, cx)));
                 (i18n::count_save_title(lang, &count.head.name).into(), body, action)
@@ -895,7 +906,10 @@ impl CountDetail {
                         .child(div().flex_1().min_w_0().child(strong(cx, line.name.clone())).child(muted(cx).flex().flex_wrap().gap(px(theme::SPACE_1)).child(div().font_family(theme::FONT_MONO).child(line.code.clone())).child(format!("· {}", info.join(" · ")))))
                         .child(difference(cx, line.difference))
                         // A click anywhere else sends the number too: it does not take the focus here, unlike in a browser.
-                        .child(div().w(px(theme::LINE_QUANTITY_WIDTH)).child(Input::new(&row.input).large()).on_mouse_down_out(cx.listener(move |this, _, w, cx| this.commit(item, w, cx))))
+                        .child(match line.serialized {
+                            true => muted(cx).w(px(theme::LINE_QUANTITY_WIDTH)).child(s.stock_count_by_serial).into_any_element(),
+                            false => div().w(px(theme::LINE_QUANTITY_WIDTH)).child(Input::new(&row.input).large()).on_mouse_down_out(cx.listener(move |this, _, w, cx| this.commit(item, w, cx))).into_any_element(),
+                        })
                         .child(remove_button(SharedString::from(format!("count-remove-{item}")), i18n::count_remove_item(lang, &line.name)).on_click(cx.listener(move |this, _, w, cx| this.confirm_remove(&removed, w, cx)))),
                 )
                 .children(row.error.clone().map(|e| div().flex().justify_end().text_size(px(theme::TEXT_META)).text_color(color(cx, Token::DangerIcon)).child(e))),

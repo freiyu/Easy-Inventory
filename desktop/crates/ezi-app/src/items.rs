@@ -18,6 +18,7 @@ use gpui_kit::component::IndexPath;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
+use crate::asset_card::{AssetCard, AssetEvent};
 use crate::item_form::{Done, ItemForm};
 use crate::item_import::ItemImport;
 use crate::load::Load;
@@ -68,6 +69,8 @@ pub struct ItemsPage {
     list_generation: u32,
     detail: Load<Item>,
     photo: Option<Arc<Vec<u8>>>,
+    /// Admin only: units and serial numbers of the shown item.
+    assets: Option<(Entity<AssetCard>, Subscription)>,
     detail_generation: u32,
     form: Option<Entity<ItemForm>>,
     import: Option<Entity<ItemImport>>,
@@ -127,6 +130,7 @@ impl ItemsPage {
             list_generation: 0,
             detail: Load::Loading,
             photo: None,
+            assets: None,
             detail_generation: 0,
             form: None,
             import: None,
@@ -458,6 +462,7 @@ impl ItemsPage {
         self.view = View::Detail(id);
         self.detail = Load::Loading;
         self.photo = None;
+        self.assets = None;
         self.detail_generation += 1;
         let (generation, client) = (self.detail_generation, self.client.clone());
         cx.notify();
@@ -476,6 +481,14 @@ impl ItemsPage {
                     match result {
                         Ok((item, photo)) => {
                             this.photo = photo.map(Arc::new);
+                            if this.admin {
+                                let card = cx.new(|cx| AssetCard::new(this.client.clone(), &item, cx));
+                                let events = cx.subscribe(&card, move |this, _, ev: &AssetEvent, cx| match *ev {
+                                    AssetEvent::Changed => this.open_detail(id, cx),
+                                    AssetEvent::ShowLoan(loan) => cx.emit(ItemAction::ShowLoan(loan)),
+                                });
+                                this.assets = Some((card, events));
+                            }
                             this.detail = Load::Ready(item);
                         }
                         Err(e) => this.detail = Load::Failed(e),
@@ -728,6 +741,7 @@ impl ItemsPage {
                     .child(breadcrumb(cx, "items-back", s.items_title, current, move |_, cx| back.update(cx, |p, cx| p.show_list(cx))))
                     .child(detail_header(cx, item.name.clone(), badges, header_desc, actions))
                     .child(div().flex().items_start().gap(px(theme::PANEL_GAP)).child(div().flex().flex_col().flex_1().min_w_0().gap(px(theme::PANEL_GAP)).child(stock).child(details)).child(side))
+                    .children(self.assets.as_ref().map(|(card, _)| card.clone()))
                     .children(movements)
                     .into_any_element()
             }
@@ -755,6 +769,8 @@ fn movement_look(kind: &str) -> (IconName, Token, Token) {
 pub enum ItemAction {
     Outgoing(i64),
     Loan(i64),
+    /// Open this loan (the holder of a unit).
+    ShowLoan(i64),
 }
 
 impl EventEmitter<ItemAction> for ItemsPage {}

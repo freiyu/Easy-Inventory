@@ -6,6 +6,7 @@
 use ezi_core::api::{Client, ErrorCode, Password, Role};
 use ezi_core::api::Lang;
 use ezi_core::forms::{self, ReceiveLineFields};
+use ezi_core::models::AssetStatus;
 use ezi_core::models::{AdjustmentInput, GroupInput, GroupRow, ImportStatus, ItemInput, LoanInput, LoanStatus, NewItemInput, StockStatus, PurchaseInput, PurchaseLineInput, PurchaseStatus, ReturnInput, StockLineInput, StockMoveInput, SupplierInput, SupplierRow};
 use serde_json::{json, Value};
 
@@ -191,7 +192,7 @@ fn the_client_works_against_the_real_backend() {
     // Stock transactions through the typed calls: incoming, outgoing, the refusal of an outgoing request over the stock,
     // an adjustment, the list filters and the void with its reason. Staff may not use any of it.
     let today = ezi_core::format::today();
-    let lines = |q: i64, p: Option<i64>| vec![StockLineInput { item_id: id, quantity: q, unit_price: p }];
+    let lines = |q: i64, p: Option<i64>| vec![StockLineInput { item_id: id, quantity: q, unit_price: p, ..Default::default() }];
     let mv = |lines: Vec<StockLineInput>, supplier: Option<i64>, destination: Option<&str>| StockMoveInput {
         date: today.clone(), supplier_id: supplier, destination: destination.map(String::from), lines, notes: "uji".into(), client_request_id: forms::new_request_id(),
     };
@@ -233,7 +234,7 @@ fn the_client_works_against_the_real_backend() {
     // The server's rules come back as its messages: over the available stock is refused, an Admin may approve their own request (rule of 2026-12-04).
     let staff_id = staff.me().unwrap().id;
     let admin_id = me.id;
-    let loan_lines = |q: i64| vec![StockLineInput { item_id: id, quantity: q, unit_price: None }];
+    let loan_lines = |q: i64| vec![StockLineInput { item_id: id, quantity: q, unit_price: None, ..Default::default() }];
     let input = |borrower: i64, q: i64, submit: bool, request: Option<&str>| LoanInput {
         borrower_id: borrower, lines: loan_lines(q), loan_date: today.clone(), expected_return_date: ezi_core::format::days_from_today(3), purpose: "Rapat".into(), notes: "".into(), submit,
         client_request_id: request.map(String::from),
@@ -274,7 +275,7 @@ fn the_client_works_against_the_real_backend() {
     let counts_for = |chip: &str| admin.loans(&[("status", chip), ("pageSize", "500")]).unwrap().data.len();
     assert!(counts_for("Borrowed") >= 1 && counts_for("closed") >= 2, "the status filters the web page uses");
     assert_eq!(admin.loans(&[("borrowerId", &staff_id.to_string())]).unwrap().data.iter().filter(|l| l.borrower_id != staff_id).count(), 0);
-    let all_good = |l: &ezi_core::models::Loan| l.lines.iter().map(|x| ezi_core::models::ReturnLineInput { line_id: x.id, good: x.outstanding, damaged: 0, lost: 0 }).collect::<Vec<_>>();
+    let all_good = |l: &ezi_core::models::Loan| l.lines.iter().map(|x| ezi_core::models::ReturnLineInput { line_id: x.id, good: x.outstanding, damaged: 0, lost: 0, assets: None }).collect::<Vec<_>>();
     let early = admin.return_loan(edited.id, &ReturnInput { return_date: "2000-01-01".into(), notes: "".into(), lines: all_good(&borrowed), client_request_id: ezi_core::forms::new_request_id() }).unwrap_err();
     assert!(matches!(early.code(), Some(ErrorCode::Validation | ErrorCode::BusinessRule)), "a return before the loan date is refused: {early:?}");
     let returned = admin.return_loan(edited.id, &ReturnInput { return_date: today.clone(), notes: "Lengkap".into(), lines: all_good(&borrowed), client_request_id: ezi_core::forms::new_request_id() }).unwrap();
@@ -313,7 +314,7 @@ fn the_client_works_against_the_real_backend() {
     assert!(pending_before >= 3, "the closed tab is a comma list of two statuses: {pending_before}");
     assert_eq!(admin.purchase_action(draft.id, "approve").unwrap().status, PurchaseStatus::Approved);
     let items_before = admin.items(&[("pageSize", "1")]).unwrap().meta.unwrap().total;
-    let receive_input = |date: &str, supplier: i64, price_a: &str, min: &str| forms::receive(Lang::En, date, Some(supplier), &[ReceiveLineFields { is_new: false, unit_price: price_a, minimum_stock: "" }, ReceiveLineFields { is_new: true, unit_price: "2500", minimum_stock: min }], "datang").unwrap();
+    let receive_input = |date: &str, supplier: i64, price_a: &str, min: &str| forms::receive(Lang::En, date, Some(supplier), &[ReceiveLineFields { is_new: false, unit_price: price_a, minimum_stock: "", ..Default::default() }, ReceiveLineFields { is_new: true, unit_price: "2500", minimum_stock: min, ..Default::default() }], "datang").unwrap();
     let supplier_id = sup["id"].as_i64().unwrap();
     let stock_before = admin.item(id).unwrap().current_stock.unwrap();
     let received = admin.receive_purchase(draft.id, &receive_input(&today, supplier_id, "1800", "2")).unwrap();
@@ -356,7 +357,7 @@ fn the_client_works_against_the_real_backend() {
     let mine = drafts.iter().find(|p| p.supplier_id == Some(supplier_id)).expect("a draft with the suggested supplier");
     assert_eq!(mine.supplier_name, "Toko Rust");
     assert!(admin.reorder_preview().unwrap().iter().all(|g| g.lines.iter().all(|l| l.item_id != low.id)), "an item on an open request is not suggested again");
-    admin.stock_move("out", &StockMoveInput { date: today.clone(), supplier_id: None, destination: Some("Rapat".into()), lines: vec![StockLineInput { item_id: low.id, quantity: 1, unit_price: None }], notes: "".into(), client_request_id: forms::new_request_id() }).unwrap();
+    admin.stock_move("out", &StockMoveInput { date: today.clone(), supplier_id: None, destination: Some("Rapat".into()), lines: vec![StockLineInput { item_id: low.id, quantity: 1, unit_price: None, ..Default::default() }], notes: "".into(), client_request_id: forms::new_request_id() }).unwrap();
     let trends = admin.trends(Some(low.id)).unwrap();
     assert!(trends.top.iter().any(|r| r.item_id == low.id && r.transactions == 1), "{:?}", trends.top);
     let one = trends.item.unwrap();
@@ -449,6 +450,50 @@ fn the_client_works_against_the_real_backend() {
     let again = Client::new(&url).unwrap();
     assert!(again.login("staf@rust.test", &Password::new("staf-pass-1")).is_err(), "the old password no longer works");
     assert!(again.login("staf@rust.test", &Password::new("staf-pass-2")).is_ok(), "the new one does");
+
+    // Serialized assets (requirement 6.4): tracking, units, stock in and out, a loan by unit and a receipt with serials.
+    let cam: Value = admin.post("/items", &json!({ "name": "Kamera Rust", "categoryId": cat["id"], "subcategoryId": sub["id"], "unit": "pcs", "openingStock": 2, "minimumStock": 0, "lastPurchasePrice": 500, "supplierId": sup["id"] })).unwrap().data;
+    let cam = cam["id"].as_i64().unwrap();
+    admin.serialize_item(cam, &["SN-1".into(), "SN-2".into()]).unwrap();
+    assert!(admin.item(cam).unwrap().serialized);
+    assert_eq!(staff.assets(cam, false).unwrap_err().code(), Some(&ErrorCode::Forbidden));
+    admin.add_assets(cam, &["SN-3".into()], "Beli", Some(&ezi_core::format::days_from_today(10))).unwrap();
+    let units = admin.assets(cam, false).unwrap();
+    assert_eq!((units.len(), units[2].warranty.as_deref(), units[2].status), (3, Some("soon"), AssetStatus::Available));
+    admin.update_asset(units[0].id, "SN-1A", None, None, "gores").unwrap();
+    admin.set_asset_status(units[2].id, AssetStatus::Damaged, "retak").unwrap();
+    let typed = forms::LineFields { item_id: Some(cam), quantity: "2", unit_price: "500", serials: "SN-4\nSN-5\n", ..Default::default() };
+    let received = admin.stock_move("in", &forms::stock_in(Lang::En, &today, sup["id"].as_i64(), &[typed], "", &forms::new_request_id()).unwrap()).unwrap();
+    assert_eq!(admin.stock_transaction(received.id).unwrap().lines[0].serials, vec!["SN-4", "SN-5"]);
+    let free = admin.assets(cam, true).unwrap();
+    assert_eq!(free.len(), 4);
+    let out = forms::LineFields { item_id: Some(cam), quantity: "1", asset_ids: &[free[3].id], ..Default::default() };
+    admin.stock_move("out", &forms::stock_out(Lang::En, &today, "Gudang", &[out], "", &forms::new_request_id()).unwrap()).unwrap();
+    assert!(admin.stock_adjust(&forms::adjustment(Lang::En, &today, Some(cam), "9", 3, "salah", &forms::new_request_id()).unwrap()).is_err(), "no adjustment of a serialized item");
+    let count = admin.create_stock_count(&ezi_core::models::CountInput { name: "Seri".into(), scope: "items".into(), category_id: None, subcategory_id: None, location: None, item_ids: Some(vec![id]) }).unwrap();
+    assert!(admin.add_count_items(count.head.id, &[cam]).is_err(), "serialized items are not counted");
+
+    let wanted = vec![StockLineInput { item_id: cam, quantity: 2, ..Default::default() }];
+    let loan = admin.save_loan(None, &LoanInput { borrower_id: staff_id, lines: wanted, loan_date: today.clone(), expected_return_date: ezi_core::format::days_from_today(3), purpose: "Foto".into(), notes: "".into(), submit: true, client_request_id: Some(forms::new_request_id()) }).unwrap();
+    assert!(loan.lines[0].serialized && loan.lines[0].units.is_empty());
+    admin.loan_action(loan.id, "approve").unwrap();
+    assert!(admin.loan_action(loan.id, "issue").is_err(), "units must be chosen");
+    let free = admin.assets(cam, true).unwrap();
+    admin.issue_loan_units(loan.id, &[(loan.lines[0].id, vec![free[0].id, free[1].id])]).unwrap();
+    let held = staff.loan(loan.id).unwrap();
+    assert_eq!(held.lines[0].units.iter().map(|u| u.id).collect::<Vec<_>>(), vec![free[0].id, free[1].id]);
+    assert_eq!(admin.assets(cam, false).unwrap().iter().filter(|u| u.loan_id == Some(loan.id) && u.holder_name == "Staf Rust").count(), 2);
+    let back = forms::ReturnFields { line_id: held.lines[0].id, good: "", damaged: "", lost: "", units: Some(vec![(free[0].id, "good"), (free[1].id, "damaged")]) };
+    let done = admin.return_loan(loan.id, &forms::loan_return(Lang::En, &today, "", &[back], &forms::new_request_id()).unwrap()).unwrap();
+    assert_eq!((done.status, done.lines[0].good, done.lines[0].damaged, done.lines[0].units.len()), (LoanStatus::Completed, 1, 1, 0));
+
+    let request = admin.save_purchase(None, &purchase_input(vec![PurchaseLineInput { item_id: Some(cam), quantity: 1, new_item: None }], admin_id, true, Some(&forms::new_request_id()))).unwrap();
+    admin.purchase_action(request.id, "approve").unwrap();
+    assert!(admin.purchase(request.id).unwrap().lines[0].serialized);
+    let line = forms::ReceiveLineFields { unit_price: "700", serials: "SN-9", warranty_end: "2030-01-01", ..Default::default() };
+    admin.receive_purchase(request.id, &forms::receive(Lang::En, &today, sup["id"].as_i64().unwrap().into(), &[line], "").unwrap()).unwrap();
+    assert!(admin.assets(cam, true).unwrap().iter().any(|u| u.serial == "SN-9" && u.warranty_end.as_deref() == Some("2030-01-01")));
+    assert!(admin.unserialize_item(cam).is_err(), "units have moved");
 
     // Logout ends the session on the server too.
     admin.logout().unwrap();
