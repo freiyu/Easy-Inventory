@@ -82,6 +82,8 @@ Data dan password tidak berubah. Halaman pilihan di installer menampilkan piliha
 
 **Dari versi 1.2 ke 1.3.1.** PC versi 1.2 memperbarui diri otomatis (kecuali pembaruan otomatis dimatikan). Struktur database diperbarui otomatis, sesudah backup "Before update". Pinjaman lama yang sudah selesai dicatat sebagai dikembalikan dalam keadaan baik. Sesudah update, tekan Ctrl+F5 di browser.
 
+**Dari versi 1.3.1 ke 1.3.2.** PC versi 1.3.1 memperbarui diri otomatis (kecuali pembaruan otomatis dimatikan). Struktur database diperbarui otomatis, sesudah backup "Before update"; tidak ada data lama yang diubah. Sesudah update, tekan Ctrl+F5 di browser.
+
 **Dari versi 1.0 atau 1.1 (satu kali, manual).** Versi sebelum 1.2 tidak bisa memperbarui dirinya sendiri, jadi pasang versi terbaru sekali dengan installer seperti di atas (klik ganda dan tekan Berikutnya; pilihan lama sudah terisi). Setelah itu EZI memperbarui diri otomatis (lihat [ADMIN-GUIDE.md](ADMIN-GUIDE.md) bagian 4). Tanpa jendela, dari PowerShell **Administrator**:
 
 ```powershell

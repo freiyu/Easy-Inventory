@@ -67,6 +67,7 @@ Jika restore gagal, jendela menyebut nama file backup "Before restore". Jalankan
 4. Jalankan installer **versi sebelumnya**. Installer ini juga membuat backup "before-update" baru dari data versi baru: **bukan** file itu yang dipulihkan.
    - Khusus kembali dari 1.3 ke 1.2: sesudah pemasangan, hapus folder yang namanya diawali `202612` di `C:\Program Files\EZI\app\prisma\migrations` (minta izin Administrator). Tanpa ini, langkah Restore menerapkan lagi perubahan database versi 1.3 pada data lama.
 5. **Restore dari backup**, lalu pilih file yang Anda catat di langkah 2.
+   - Kembali dari 1.3.2 ke 1.3.1 tidak perlu langkah tambahan: installer 1.3.1 membersihkan sendiri berkas perubahan database yang lebih baru.
 6. Periksa data. Data yang dibuat sesudah versi baru dipasang tidak ikut. Jangan pernah memulihkan database tanpa backup "before-update". Nyalakan lagi pembaruan otomatis hanya sesudah ada rilis perbaikan.
 
 ### QR code dan foto barang
@@ -77,7 +78,7 @@ Halaman detail barang menampilkan **foto** barang (satu foto, JPEG, PNG, atau We
 
 ## 5. Admin kedua
 
-Admin boleh menyetujui pinjaman atau pengajuan beli **miliknya sendiri** (mulai 1.3.0 Patch 2). Menolak milik sendiri tidak bisa; batalkan saja. Admin juga boleh membatalkan draf pengajuan beli milik Staff. Tetap buat minimal **dua akun Admin** supaya EZI bisa dikelola jika satu Admin lupa password.
+Admin boleh menyetujui pinjaman atau pengajuan beli **miliknya sendiri** (mulai 1.3.2). Menolak milik sendiri tidak bisa; batalkan saja. Admin juga boleh membatalkan draf pengajuan beli milik Staff. Tetap buat minimal **dua akun Admin** supaya EZI bisa dikelola jika satu Admin lupa password.
 
 ## 6. Export Excel
 
@@ -119,3 +120,32 @@ Simpan **ditolak** bila ada barang yang akan menjadi negatif atau sudah nonaktif
 ### Scan QR lewat foto
 
 Tombol **Scan** ada di halaman Barang, barang keluar, form peminjaman, dan Hitung Stok. Di HP, tombol itu membuka kamera: foto label QR-nya, atau ketik kodenya bila tidak terbaca. Foto tidak dikirim ke server. Di EZI Desktop, pilih file foto atau ketik kodenya. Kamera langsung (tanpa memotret) belum tersedia.
+
+## 10. Baru di versi 1.3.2
+
+Semua fitur di bagian ini khusus Admin, kecuali disebut lain. Foto lampiran ikut dalam backup dan kembali saat restore.
+
+### Draf pengajuan beli dari stok menipis
+
+Di **Pengajuan beli**, tekan **Buat draf dari stok menipis**. EZI mendaftar barang aktif yang menipis atau habis dan belum ada di pengajuan terbuka. Ubah jumlahnya bila perlu, lalu **Buat draf**: satu draf per supplier langganan. Draf belum diajukan; periksa dulu.
+
+### Tren
+
+Menu **Tren** menampilkan barang keluar selama 12 bulan terakhir: barang yang paling sering keluar, dan grafik per bulan, rata-rata, serta perkiraan habis untuk satu barang. Transaksi batal dan peminjaman tidak dihitung.
+
+### Lampiran nota atau foto
+
+Pengajuan beli dan barang masuk bisa diberi lampiran: JPEG, PNG, WebP, atau PDF, paling banyak 3 file, masing-masing 5 MB. Foto yang lebih besar diperkecil otomatis.
+
+### Barang bernomor seri
+
+Di halaman barang, kartu **Unit dan nomor seri** > **Lacak per nomor seri**, lalu isi satu nomor seri untuk tiap stok yang ada. Sesudah itu:
+
+- Barang masuk dan terima pembelian meminta nomor seri unit baru (dan boleh tanggal akhir garansi).
+- Barang keluar dan penyerahan pinjaman meminta Anda memilih unitnya. Pengembalian dicatat per unit: Baik, Rusak, Hilang, atau belum kembali.
+- **Penyesuaian stok** dan **Hitung Stok** tidak dipakai untuk barang ini; ubah status unitnya di halaman barang.
+- Garansi yang habis dalam 30 hari ditandai.
+- Staff hanya melihat nomor seri unit yang ada di pinjamannya sendiri.
+
+**Penting:** EZI Desktop versi lama tidak bisa mengisi nomor seri. Pastikan PC yang memakai EZI Desktop sudah 1.3.2 sebelum menandai barang pertama.
+

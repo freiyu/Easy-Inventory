@@ -20,13 +20,13 @@ pub const APP_NAME: &str = "EZI";
 /// The version as one contiguous text inside the binary: `installer/stage.sh` greps `ezi.exe` for it, so a stale exe is not packed.
 pub const VERSION_MARKER: &str = concat!("ezi-version:", env!("CARGO_PKG_VERSION"));
 
-/// The app version, taken from Cargo.toml (kept equal to the web app and installer version, 1.3.1 for this release).
+/// The app version, taken from Cargo.toml (kept equal to the web app and installer version, 1.3.2 for this release).
 /// It is read from `VERSION_MARKER`, so the marker stays in the binary.
 pub fn version() -> &'static str {
     &VERSION_MARKER["ezi-version:".len()..]
 }
 
-/// Window title, for example "EZI 1.3.1".
+/// Window title, for example "EZI 1.3.2".
 pub fn window_title() -> String {
     format!("{APP_NAME} {}", version())
 }
