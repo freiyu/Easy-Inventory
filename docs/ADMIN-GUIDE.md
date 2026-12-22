@@ -68,6 +68,7 @@ Jika restore gagal, jendela menyebut nama file backup "Before restore". Jalankan
    - Khusus kembali dari 1.3 ke 1.2: sesudah pemasangan, hapus folder yang namanya diawali `202612` di `C:\Program Files\EZI\app\prisma\migrations` (minta izin Administrator). Tanpa ini, langkah Restore menerapkan lagi perubahan database versi 1.3 pada data lama.
 5. **Restore dari backup**, lalu pilih file yang Anda catat di langkah 2.
    - Kembali dari 1.3.2 ke 1.3.1 tidak perlu langkah tambahan: installer 1.3.1 membersihkan sendiri berkas perubahan database yang lebih baru.
+   - Kembali dari 1.4.0 ke 1.3.2: database tidak berubah. Versi 1.3.2 hanya menyimpan **14 backup secara total**, jadi saat dipasang ia bisa menghapus backup lama, termasuk file "before-update" Anda. Salinan dari langkah 2 wajib ada; taruh kembali ke folder `backups` sebelum Restore.
 6. Periksa data. Data yang dibuat sesudah versi baru dipasang tidak ikut. Jangan pernah memulihkan database tanpa backup "before-update". Nyalakan lagi pembaruan otomatis hanya sesudah ada rilis perbaikan.
 
 ### QR code dan foto barang
@@ -149,3 +150,11 @@ Di halaman barang, kartu **Unit dan nomor seri** > **Lacak per nomor seri**, lal
 
 **Penting:** EZI Desktop versi lama tidak bisa mengisi nomor seri. Pastikan PC yang memakai EZI Desktop sudah 1.3.2 sebelum menandai barang pertama.
 
+## 11. Baru di versi 1.4.0
+
+- **Reset password** mengeluarkan pengguna itu dari semua perangkat. Kalau Admin mereset password sendiri, perangkat yang sedang dipakai tetap masuk.
+- **Ganti password** mengeluarkan akun itu dari perangkat lain.
+- **Batas login salah** kini juga berlaku untuk percobaan yang dikirim bersamaan.
+- **Nama barang** tidak bisa sama dalam satu area, juga lewat form tambah dan ubah. Barang kembar yang sudah ada tetap bisa diubah selama nama dan areanya tidak diganti.
+- **Tanggal** barang masuk, barang keluar, dan penyesuaian tidak boleh sesudah hari ini.
+- **Backup** otomatis disimpan 14 terbaru, terpisah dari 14 backup lain (bagian 1). Ruang disk yang dipakai bisa sampai dua kali lipat.

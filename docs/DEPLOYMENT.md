@@ -69,4 +69,4 @@ Only after human approval (push and releases wait for the stage approval):
 2. Create a GitHub Release for that tag and upload `EZI-Setup-<version>.exe`, `SHA256SUMS.txt`, and release notes, including migration notes.
 3. Publish the same release in the public repository [freiyu/Easy-Inventory-Releases](https://github.com/freiyu/Easy-Inventory-Releases), which holds only the user guides, `LICENSE`, `THIRD-PARTY-NOTICES.md`, and the releases (this source repository is private). Copy the four user guides and the notices there when they change.
 
-No GitHub Actions, code signing, portable ZIP, or VPS/cloud deployment (PRD 1.4, 11.6).
+GitHub Actions only runs checks (`.github/workflows/ci.yml`); it does not build or publish releases. No code signing, portable ZIP, or VPS/cloud deployment (PRD 1.4, 11.6).
