@@ -58,7 +58,7 @@ export default function AdjustmentPage() {
               {(p) => <ItemPicker {...p} value={itemId} item={item} onChange={(x) => { setItem(x ?? undefined); setPhysical(""); }} />}
             </Field>
             <Field label={t.fields.date} required error={errors.date}>
-              {(p) => <Input {...p} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}
+              {(p) => <Input {...p} type="date" max={today()} value={date} onChange={(e) => setDate(e.target.value)} />}
             </Field>
           </div>
           <div aria-live="polite" className="px-(--card-spacing) empty:hidden">

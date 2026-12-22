@@ -279,9 +279,17 @@ export async function insertItem(c: Ctx, input: ItemInput) {
   return item.id;
 }
 
+/** BR-31 on the item form: a name is used once per area, in any case. Import and purchase receipt check it themselves. */
+async function checkItemName(tx: Tx, input: ItemInput, id?: number) {
+  const twin = await tx.item.findFirst({ where: { name: input.name, categoryId: input.categoryId, ...(id ? { NOT: { id } } : {}) }, select: { id: true } });
+  if (twin) throw fail("CONFLICT", e.fix, { name: e.itemNameUsed });
+}
+
 export function createItem(actor: SessionUser, input: ItemInput) {
   return write(actor, async (c) => {
+    await lockItemNames(c.tx);
     await checkItemRefs(c.tx, input);
+    await checkItemName(c.tx, input);
     return oneItem(c, await insertItem(c, input));
   });
 }
@@ -289,11 +297,14 @@ export function createItem(actor: SessionUser, input: ItemInput) {
 /** BR-32: the code never changes, even when the category or subcategory does. Stock is changed only by transactions (BR-02). */
 export function updateItem(actor: SessionUser, id: number, input: ItemInput) {
   return write(actor, async (c) => {
-    // Category and subcategory before item, the same order as purchase receive and import (PRD 7.4: no deadlock).
+    // Names, then category and subcategory, then item: the same order as purchase receive and import (PRD 7.4: no deadlock).
+    await lockItemNames(c.tx);
     await lockCategories(c.tx, [input.categoryId], [input.subcategoryId]);
     const item = await c.tx.item.findUnique({ where: { id } });
     if (!item) throw notFound();
     await checkItemRefs(c.tx, input, item);
+    // Only a new name or area is checked, so twins made before this rule can still be edited.
+    if (lc(input.name) !== lc(item.name) || input.categoryId !== item.categoryId) await checkItemName(c.tx, input, id);
     await c.tx.item.update({
       where: { id },
       data: {

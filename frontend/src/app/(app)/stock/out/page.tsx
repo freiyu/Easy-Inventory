@@ -54,7 +54,7 @@ function OutgoingStockForm() {
         <Card className="max-w-225 gap-6">
           <div className="grid gap-4 px-(--card-spacing) sm:grid-cols-2">
             <Field label={t.fields.date} required error={errors.date}>
-              {(p) => <Input {...p} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}
+              {(p) => <Input {...p} type="date" max={today()} value={date} onChange={(e) => setDate(e.target.value)} />}
             </Field>
             <Field label={t.fields.destination} required error={errors.destination}>
               {(p) => <Input {...p} placeholder={t.fields.destinationHint} value={destination} onChange={(e) => setDestination(e.target.value)} />}

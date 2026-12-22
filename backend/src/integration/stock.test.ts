@@ -142,3 +142,42 @@ describe("activity log (PRD 4.12)", () => {
     for (const a of ["Item created", "Item updated", "Category deleted", "Incoming stock posted", "Outgoing stock posted", "Transaction voided"]) expect(actions, a).toContain(a);
   });
 });
+
+describe("item names and stock dates", () => {
+  let areaId: number;
+  const item = (name: string, extra: object = {}) =>
+    ({ name, categoryId: areaId, subcategoryId: data.subcategoryId, unit: "pcs", openingStock: 0, minimumStock: 0, lastPurchasePrice: 0, supplierId: null, ...extra });
+  beforeAll(async () => {
+    areaId = (await admin.ok("POST", "/categories", { name: "Gudang", code: "GDG" })).id;
+  });
+
+  it("refuses a second item with the same name in one area, on add and on edit (BR-31)", async () => {
+    await admin.ok("POST", "/items", item("Kabel HDMI"));
+    const twice = await admin.post("/items", item("kabel hdmi"));
+    expect(twice.status).toBe(409);
+    expect(twice.body.error.fields.name).toBeTruthy();
+    const other = await admin.ok("POST", "/items", item("Kabel VGA"));
+    expect((await admin.put(`/items/${other.id}`, item("Kabel HDMI"))).status).toBe(409);
+    // The same name in another area is another item.
+    const elsewhere = await admin.ok("POST", "/items", item("Kabel HDMI", { categoryId: data.categoryId }));
+    expect((await admin.put(`/items/${elsewhere.id}`, item("Kabel HDMI"))).status).toBe(409); // moving it in is refused too
+    // A pair of twins made before this rule can still be edited, as long as name and area stay.
+    await prisma.item.update({ where: { id: other.id }, data: { name: "Kabel HDMI" } });
+    await admin.ok("PUT", `/items/${other.id}`, item("Kabel HDMI", { minimumStock: 2 }));
+  });
+
+  it("refuses a date after today on incoming, outgoing and adjustment", async () => {
+    const tomorrow = new Date(Date.parse(TODAY) + 86_400_000).toISOString().slice(0, 10);
+    const { id } = await admin.ok("POST", "/items", item("Toner", { openingStock: 5 }));
+    for (const [path, body] of [
+      ["/stock/in", { supplierId: data.supplierId, lines: [{ itemId: id, quantity: 1, unitPrice: 1 }], notes: "" }],
+      ["/stock/out", { destination: "Ruang rapat", lines: [{ itemId: id, quantity: 1 }], notes: "" }],
+      ["/stock/adjustment", { itemId: id, physical: 3, reason: "Hitung ulang" }],
+    ] as const) {
+      const r = await admin.post(path, { ...body, date: tomorrow });
+      expect(r.status, path).toBe(422);
+      expect(r.body.error.fields.date, path).toBeTruthy();
+    }
+    expect((await prisma.item.findUniqueOrThrow({ where: { id } })).currentStock).toBe(5);
+  });
+});

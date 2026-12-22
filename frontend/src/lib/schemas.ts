@@ -1,6 +1,7 @@
 // Form validation (PRD 6.5). Zod parses raw form strings; the backend re-checks
 // every business rule (backend/src/schemas.ts and services).
 import { z } from "zod";
+import { today } from "./format";
 import { t } from "./strings";
 import type { ApiError, PurchaseLine } from "./types";
 
@@ -23,6 +24,8 @@ const wholeNumber = (label: string, min: number) =>
 const emailField = text(f.email).regex(/^\S+@\S+\.\S+$/, v.email);
 const passwordField = () => z.string().min(8, v.passwordLength).max(200, v.passwordLength);
 const dateField = (label: string) => z.string().min(1, v.required(label));
+/** Stock movements are recorded after they happen (the backend checks the same). */
+const pastDate = dateField(f.date).refine((d) => d <= today(), v.dateInFuture);
 
 export const loginSchema = z.object({
   email: text(f.email),
@@ -98,7 +101,7 @@ const incomingLine = z.object({
   unitPrice: wholeNumber(f.unitPrice, 0),
 });
 export const incomingSchema = z.object({
-  date: dateField(f.date),
+  date: pastDate,
   supplierId: idField(v.selectSupplier),
   lines: z.array(incomingLine).min(1, v.atLeastOneLine),
   notes: optText,
@@ -110,14 +113,14 @@ const outgoingLine = z.object({
   quantity: wholeNumber(f.quantity, 1),
 });
 export const outgoingSchema = z.object({
-  date: dateField(f.date),
+  date: pastDate,
   destination: text(f.destination),
   lines: z.array(outgoingLine).min(1, v.atLeastOneLine),
   notes: optText,
 });
 
 export const adjustmentSchema = z.object({
-  date: dateField(f.date),
+  date: pastDate,
   itemId: idField(v.selectItem),
   physical: wholeNumber(f.physicalStock, 0),
   reason: text(f.reason),

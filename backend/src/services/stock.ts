@@ -5,7 +5,7 @@ import { totalsByItem } from "../domain/rules";
 import { fail, notFound } from "../http";
 import { attachmentDto } from "./attachments";
 import { ALL_ROWS, clampPage, filterId, filterValue, pageParams, sortParam, type Query } from "../list";
-import { t, type StockTxType } from "../shared";
+import { dayDiff, t, type StockTxType } from "../shared";
 import {
   assertActive, iso, lockItems, lockRow, log, num, once, postTransaction, reader, requestKey, reservedByItem, toDate, write, ymd, newUnits, pickedUnits, type AssetOp, type AssetStatus, type Ctx, type SessionUser,
 } from "./core";
@@ -185,13 +185,22 @@ export async function postIncoming(c: Ctx, input: IncomingInput): Promise<number
   return id;
 }
 
+/** A movement is recorded when it has happened, so a later day is a typing mistake. */
+function notFuture(c: Ctx, date: string) {
+  if (dayDiff(c.today, date) > 0) throw fail("VALIDATION_ERROR", e.fix, { date: t.validation.dateInFuture });
+}
+
 export function stockIn(actor: SessionUser, input: IncomingInput) {
-  return idempotent(actor, input.clientRequestId, () => write(actor, (c) => postIncoming(c, input)));
+  return idempotent(actor, input.clientRequestId, () => write(actor, (c) => {
+    notFuture(c, input.date);
+    return postIncoming(c, input);
+  }));
 }
 
 /** Outgoing stock must not use units reserved by approved loans (PRD 4.5, BR-07). */
 export function stockOut(actor: SessionUser, input: { date: string; destination: string; lines: { itemId: number; quantity: number; assetIds?: number[] }[]; notes: string; clientRequestId?: string }) {
   return idempotent(actor, input.clientRequestId, () => write(actor, async (c) => {
+    notFuture(c, input.date);
     const items = await lockItems(c.tx, input.lines.map((l) => l.itemId));
     assertActive(items.values());
     const reserved = await reservedByItem(c.tx, [...items.keys()]);
@@ -216,6 +225,7 @@ export function stockOut(actor: SessionUser, input: { date: string; destination:
 
 export function stockAdjustment(actor: SessionUser, input: { date: string; itemId: number; physical: number; reason: string; clientRequestId?: string }) {
   return idempotent(actor, input.clientRequestId, () => write(actor, async (c) => {
+    notFuture(c, input.date);
     const item = (await lockItems(c.tx, [input.itemId])).get(input.itemId)!;
     assertActive([item]);
     if (item.serialized) throw fail("BUSINESS_RULE_VIOLATION", e.assetAdjustment);
