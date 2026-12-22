@@ -58,7 +58,7 @@ api.get("/update/idle", async (req, res) => {
 
 api.use(requireAuth);
 api.get("/auth/me", (req, res) => send(res, me(req)));
-api.post("/auth/change-password", async (req, res) => send(res, await changePassword(me(req), parse(s.changePasswordSchema, req.body))));
+api.post("/auth/change-password", async (req, res) => send(res, await changePassword(me(req), req.sessionId!, parse(s.changePasswordSchema, req.body))));
 api.get("/dashboard/summary", async (req, res) => send(res, await rep.dashboardSummary(ctx(req))));
 
 // Items (Staff read a limited view; the service leaves out the Admin fields)
@@ -230,7 +230,7 @@ api.put("/users/:id", admin, async (req, res) => send(res, await updateUser(me(r
 for (const kind of KINDS) {
   api.post(`/users/:id/${kind}`, admin, async (req, res) => send(res, await setUserStatus(me(req), id(req), status(kind))));
 }
-api.post("/users/:id/reset-password", admin, async (req, res) => send(res, await resetUserPassword(me(req), id(req))));
+api.post("/users/:id/reset-password", admin, async (req, res) => send(res, await resetUserPassword(me(req), id(req), req.sessionId!)));
 api.get("/activity-log/modules", admin, async (req, res) => send(res, await activityModules(ctx(req))));
 api.get("/activity-log", admin, async (req, res) => sendList(res, await listActivity(ctx(req), q(req))));
 

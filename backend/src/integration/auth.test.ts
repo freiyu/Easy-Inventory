@@ -101,6 +101,38 @@ describe("sessions and authorization", () => {
     expect((await c.post("/auth/login", { email: "locked@test.example", password: "x" })).status).toBe(429);
   });
 
+  it("checks only 5 of many password guesses sent at the same moment", async () => {
+    const guess = () => new Client(server.base).post("/auth/login", { email: "burst@test.example", password: "x" });
+    const statuses = (await Promise.all(Array.from({ length: 20 }, guess))).map((r) => r.status);
+    expect(statuses.filter((s) => s === 401)).toHaveLength(5);
+    expect(statuses.filter((s) => s === 429)).toHaveLength(15);
+  });
+
+  it("signs a user out everywhere when an Admin resets the password", async () => {
+    const { client: old, id } = await addUser(admin, server.base, "Lost Phone", "lost.phone@test.example", "Staff");
+    await admin.ok("POST", `/users/${id}/reset-password`);
+    expect((await old.post("/auth/change-password", { password: "taken-over-1" })).status).toBe(401);
+    expect((await old.get("/auth/me")).status).toBe(401);
+  });
+
+  it("keeps the Admin who resets their own password signed in on this device only", async () => {
+    const { client: here, id } = await addUser(admin, server.base, "Second Admin", "second.admin@test.example", "Admin");
+    const elsewhere = new Client(server.base);
+    await elsewhere.ok("POST", "/auth/login", { email: "second.admin@test.example", password: PASSWORD });
+    await here.ok("POST", `/users/${id}/reset-password`);
+    expect((await here.get("/auth/me")).status).toBe(200);
+    expect((await elsewhere.get("/auth/me")).status).toBe(401);
+  });
+
+  it("signs the other devices out when a password is changed", async () => {
+    const { client: here } = await addUser(admin, server.base, "Two Devices", "two.devices@test.example", "Staff");
+    const elsewhere = new Client(server.base);
+    await elsewhere.ok("POST", "/auth/login", { email: "two.devices@test.example", password: PASSWORD });
+    await here.ok("POST", "/auth/change-password", { current: PASSWORD, password: "another-pass-2" });
+    expect((await here.get("/auth/me")).status).toBe(200);
+    expect((await elsewhere.get("/auth/me")).status).toBe(401);
+  });
+
   it("forces a temporary password to be changed before anything else", async () => {
     const created = await admin.ok("POST", "/users", { name: "New Staff", email: "new.staff@test.example", role: "Staff" });
     const c = new Client(server.base);

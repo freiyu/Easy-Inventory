@@ -83,13 +83,15 @@ export function setUserStatus(actor: SessionUser, id: number, status: "Active" |
   });
 }
 
-export async function resetUserPassword(actor: SessionUser, id: number) {
+/** Ends the user's sessions too; an Admin resetting their own password keeps the one they are using. */
+export async function resetUserPassword(actor: SessionUser, id: number, sessionId: string) {
   const password = tempPassword();
   const passwordHash = await hashPassword(password);
   return write(actor, async (c) => {
     const user = await c.tx.user.findUnique({ where: { id } });
     if (!user) throw notFound();
     await c.tx.user.update({ where: { id }, data: { passwordHash, mustChangePassword: true } });
+    await c.tx.session.deleteMany({ where: { userId: id, id: { not: sessionId } } });
     await log(c, "Password reset", "Users", user.email);
     return { tempPassword: password };
   });

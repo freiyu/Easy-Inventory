@@ -85,6 +85,7 @@ proof-of-work/
 /frontend/AGENTS.md
 /docs/docs-1.2/
 /docs/docs-1.3/
+/docs/docs-1.4/
 /desktop/target/
 # Local cargo settings of one machine (for example where the build cache lives).
 /desktop/.cargo/

@@ -19,6 +19,8 @@ declare global {
   namespace Express {
     interface Request {
       user?: SessionUser;
+      /** The stored id of the session that carries this request. */
+      sessionId?: string;
     }
   }
 }
@@ -48,7 +50,10 @@ export const loadSession: RequestHandler = async (req, _res, next) => {
   const token = req.signedCookies?.[COOKIE];
   if (typeof token === "string" && token) {
     const s = await prisma.session.findUnique({ where: { id: sha256(token) }, include: { user: { include: { role: true } } } });
-    if (s && s.expiresAt > new Date() && s.user.status === "Active") req.user = userDto(s.user);
+    if (s && s.expiresAt > new Date() && s.user.status === "Active") {
+      req.user = userDto(s.user);
+      req.sessionId = s.id;
+    }
     else if (s) await prisma.session.delete({ where: { id: s.id } }).catch(() => undefined);
   }
   next();
@@ -136,11 +141,11 @@ export async function login(req: Request, res: Response, input: { email: string;
   const key = `${email}|${req.ip}`;
   const now = Date.now();
   checkLock(key, now);
+  recordFailure(key, now); // counted before the slow password check, so guesses sent together cannot all pass; a success clears it
   const user = email ? await prisma.user.findUnique({ where: { email }, include: { role: true } }) : null;
   const good = user ? await verifyPassword(user.passwordHash, input.password) : (await verifyPassword(await DUMMY_HASH, input.password), false);
   // One generic message for every failure (PRD 3.4).
   if (!user || !good || user.status !== "Active") {
-    recordFailure(key, now);
     // PRD 4.12: failed sign-ins are logged too (the typed email, never the password).
     await prisma.activityLog.create({ data: { userId: user?.id ?? null, action: "Failed login", module: "Auth", reference: email.slice(0, 200) } });
     throw fail("UNAUTHENTICATED", t.errors.invalidLogin);
@@ -159,8 +164,8 @@ export async function logout(req: Request, res: Response) {
   return null;
 }
 
-/** The current password is required, except when a temporary password must be replaced (PRD 3.4). */
-export async function changePassword(actor: SessionUser, input: { current?: string; password: string }) {
+/** The current password is required, except when a temporary password must be replaced (PRD 3.4). Other sessions end. */
+export async function changePassword(actor: SessionUser, sessionId: string, input: { current?: string; password: string }) {
   const passwordHash = await hashPassword(input.password);
   return write(actor, async (c) => {
     const user = await c.tx.user.findUniqueOrThrow({ where: { id: actor.id } });
@@ -168,6 +173,7 @@ export async function changePassword(actor: SessionUser, input: { current?: stri
       throw fail("VALIDATION_ERROR", t.errors.fix, { current: t.errors.currentPassword });
     }
     const updated = await c.tx.user.update({ where: { id: actor.id }, data: { passwordHash, mustChangePassword: false }, include: { role: true } });
+    await c.tx.session.deleteMany({ where: { userId: actor.id, id: { not: sessionId } } });
     await log(c, "Password changed", "Auth", actor.email);
     return userDto(updated);
   });
