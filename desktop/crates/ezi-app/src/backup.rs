@@ -152,7 +152,7 @@ impl Render for BackupPage {
                     .flex()
                     .gap(px(theme::SPACE_4))
                     .child(KpiCard::new(s.backup_last_backup, latest.map_or("-".to_string(), |f| format_date_time(&f.created_at))).caption(s.backup_last_caption))
-                    .child(KpiCard::new(s.backup_kept, i18n::backup_kept_value(lang, total, BACKUP_RETENTION)).caption(i18n::backup_kept_caption(lang, BACKUP_RETENTION)));
+                    .child(KpiCard::new(s.backup_kept, i18n::backup_kept_value(lang, total, BACKUP_RETENTION * 2)).caption(i18n::backup_kept_caption(lang, BACKUP_RETENTION)));
                 let columns = vec![Column::new(s.backup_col_file), Column::new(s.backup_col_created).width(150.), Column::new(s.backup_col_type).width(170.), Column::new(s.backup_col_size).right().width(90.), Column::new(s.backup_download).width(130.)];
                 let busy = self.downloading;
                 let rows: Vec<Vec<Cell>> = files

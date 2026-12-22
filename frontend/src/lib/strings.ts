@@ -1159,7 +1159,7 @@ export const en = {
     lastBackup: "Last backup",
     lastCaption: "Automatic backups run once a day",
     kept: "Backups kept",
-    keptCaption: (n: number) => `The latest ${n} are kept; older ones are removed`,
+    keptCaption: (n: number) => `The latest ${n} automatic backups and the latest ${n} others are kept; older ones are removed`,
     keptValue: (n: number, max: number) => `${n} of ${max}`,
     available: "Available backups",
     colFile: "File name",

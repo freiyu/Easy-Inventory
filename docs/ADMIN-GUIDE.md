@@ -13,7 +13,7 @@ EZI membuat backup sendiri:
 - **Sebelum import CSV** dan **sebelum restore**.
 - **Manual** lewat halaman **Backup** di EZI (Admin) atau **Start Menu > EZI Inventory > Backup sekarang**.
 
-EZI menyimpan **14 backup terbaru** di `C:\ProgramData\EZI\backups`; yang lebih lama dihapus otomatis.
+EZI menyimpan **14 backup otomatis terbaru** dan **14 backup lain terbaru** (manual, sebelum update, sebelum import, sebelum restore) di `C:\ProgramData\EZI\backups`; yang lebih lama dihapus otomatis.
 
 **Penting:** backup itu ada di PC yang sama. Jika hard disk PC host rusak, backupnya ikut hilang. Karena itu, **seminggu sekali** buka halaman **Backup** di EZI, unduh backup terbaru, lalu simpan di flashdisk atau PC lain. Tanpa salinan di luar PC host, data tidak bisa dipulihkan jika PC host rusak.
 

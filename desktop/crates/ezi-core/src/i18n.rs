@@ -2355,7 +2355,7 @@ pub fn backup_kept_value(lang: Lang, n: u32, max: u32) -> String {
 }
 
 pub fn backup_kept_caption(lang: Lang, n: u32) -> String {
-    match lang { Lang::En => format!("The latest {n} are kept; older ones are removed"), Lang::Id => format!("{n} cadangan terbaru disimpan; yang lebih lama dihapus") }
+    match lang { Lang::En => format!("The latest {n} automatic backups and the latest {n} others are kept; older ones are removed"), Lang::Id => format!("{n} cadangan otomatis dan {n} cadangan lain yang terbaru disimpan; yang lebih lama dihapus") }
 }
 
 /// The kind of a backup file as the server names it (`Automatic`, `Manual`, `Before update`, ...); an unknown kind is shown as it is.
@@ -2575,7 +2575,7 @@ mod tests {
     fn backup_and_user_texts_equal_the_web_apps() {
         assert_eq!((backup_created(Lang::En, "a.sql").as_str(), backup_created(Lang::Id, "a.sql").as_str()), ("Backup a.sql created.", "Cadangan a.sql dibuat."));
         assert_eq!((backup_kept_value(Lang::En, 3, 14).as_str(), backup_kept_value(Lang::Id, 3, 14).as_str()), ("3 of 14", "3 dari 14"));
-        assert_eq!(backup_kept_caption(Lang::Id, 14), "14 cadangan terbaru disimpan; yang lebih lama dihapus");
+        assert_eq!(backup_kept_caption(Lang::Id, 14), "14 cadangan otomatis dan 14 cadangan lain yang terbaru disimpan; yang lebih lama dihapus");
         assert_eq!((user_reset_title(Lang::En, "Ani").as_str(), user_reset_title(Lang::Id, "Ani").as_str()), ("Reset password for Ani?", "Reset password Ani?"));
         assert_eq!(user_temp_body(Lang::En, "Ani"), "Give this password to Ani in person. It is shown only once, and they must change it at next sign-in.");
         assert_eq!(backup_kind_label(Lang::En, "Something new"), "Something new");

@@ -1160,7 +1160,7 @@ export const id: Strings = {
     lastBackup: "Cadangan terakhir",
     lastCaption: "Cadangan otomatis dibuat sekali sehari",
     kept: "Cadangan yang disimpan",
-    keptCaption: (n: number) => `${n} cadangan terbaru disimpan; yang lebih lama dihapus`,
+    keptCaption: (n: number) => `${n} cadangan otomatis dan ${n} cadangan lain yang terbaru disimpan; yang lebih lama dihapus`,
     keptValue: (n: number, max: number) => `${n} dari ${max}`,
     available: "Daftar cadangan",
     colFile: "Nama file",

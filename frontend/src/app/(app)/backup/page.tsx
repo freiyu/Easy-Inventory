@@ -103,7 +103,7 @@ export default function BackupPage() {
       <LoadGate load={list}>
         <div className="mb-(--panel-gap) grid gap-4 sm:grid-cols-2 sm:gap-(--panel-gap)">
           <KpiCard label={t.backup.lastBackup} value={latest ? formatDateTime(latest.createdAt) : "-"} caption={t.backup.lastCaption} icon={CalendarClock} />
-          <KpiCard label={t.backup.kept} value={t.backup.keptValue(total, BACKUP_RETENTION)} caption={t.backup.keptCaption(BACKUP_RETENTION)} icon={Archive} />
+          <KpiCard label={t.backup.kept} value={t.backup.keptValue(total, BACKUP_RETENTION * 2)} caption={t.backup.keptCaption(BACKUP_RETENTION)} icon={Archive} />
         </div>
         <h2 className="mb-3 text-(length:--text-section) leading-tight font-(weight:--weight-heavy) text-heading">{t.backup.available}</h2>
         <DataTable

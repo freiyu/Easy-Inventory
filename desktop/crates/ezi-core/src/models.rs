@@ -897,7 +897,7 @@ pub struct ActivityRow {
     pub created_at: String,
 }
 
-/// How many backup files the server keeps (`BACKUP_RETENTION` in `frontend/src/lib/constants.ts`; a test compares).
+/// How many backup files of each group (automatic, others) the server keeps (`BACKUP_RETENTION` in `frontend/src/lib/constants.ts`; a test compares).
 pub const BACKUP_RETENTION: u32 = 14;
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]

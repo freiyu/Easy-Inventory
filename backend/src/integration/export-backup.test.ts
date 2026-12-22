@@ -5,7 +5,7 @@ import { gunzipSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as XLSX from "xlsx";
 import { prisma } from "../db";
-import { backupDir, restoreDump, startDailyBackup } from "../services/backup";
+import { backupDir, createBackup, restoreDump, startDailyBackup } from "../services/backup";
 import { clientFor, dropAllTables } from "./global-setup";
 import { Client, ledgerMismatches, masterData, resetData, setupAccounts, startServer, TODAY } from "./helpers";
 
@@ -105,9 +105,16 @@ describe("database backup and restore", () => {
     expect(await ledgerMismatches()).toEqual([]);
   });
 
-  it("keeps only the latest 14 backups", async () => {
-    for (let i = 0; i < 14; i++) await admin.ok("POST", "/backup/database");
-    const list = await admin.call("GET", "/backup/database?pageSize=50");
-    expect(list.body.meta.total).toBe(14);
+  it("keeps the latest 14 daily backups and the latest 14 others, so neither pushes the other out", async () => {
+    const kept = async () => (await admin.call("GET", "/backup/database?pageSize=50")).body.data as { kind: string; fileName: string }[];
+    const daily = await createBackup(null, "Automatic");
+    for (let i = 0; i < 15; i++) await admin.ok("POST", "/backup/database");
+    let list = await kept();
+    expect(list.filter((b) => b.kind !== "Automatic")).toHaveLength(14);
+    expect(list.map((b) => b.fileName)).toContain(daily.fileName);
+    for (let i = 0; i < 14; i++) await createBackup(null, "Automatic");
+    list = await kept();
+    expect(list.filter((b) => b.kind === "Automatic")).toHaveLength(14);
+    expect(list).toHaveLength(28);
   });
 });

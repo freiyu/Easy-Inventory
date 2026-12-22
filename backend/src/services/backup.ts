@@ -1,5 +1,5 @@
-// Database backups (PRD 2.6): mysqldump into gzip files in the data folder, latest 14 kept, one automatic
-// backup per day while EZI runs. Backups are files, not rows (PRD 6.1). Restore is not an API: the host tool
+// Database backups (PRD 2.6): mysqldump into gzip files in the data folder, latest 14 automatic and latest 14
+// other ones kept, one automatic backup per day while EZI runs. Backups are files, not rows (PRD 6.1). Restore is not an API: the host tool
 // (tools/cli.ts) calls restoreDump.
 import { spawn } from "node:child_process";
 import { createReadStream, createWriteStream } from "node:fs";
@@ -99,7 +99,7 @@ async function* withPhotos(dumpOutput: Readable) {
 
 let queue: Promise<unknown> = Promise.resolve();
 
-/** Creates one backup file, then keeps only the latest 14 (PRD 2.6). Runs one at a time. */
+/** Creates one backup file, then drops the ones past retention (PRD 2.6). Runs one at a time. */
 export function createBackup(actor: SessionUser | null, kind: Kind = "Manual"): Promise<BackupFile> {
   const run = queue.then(async () => {
     const dir = backupDir();
@@ -120,7 +120,10 @@ export function createBackup(actor: SessionUser | null, kind: Kind = "Manual"): 
       throw fail("INTERNAL_ERROR", t.errors.server);
     }
     const all = await files();
-    for (const old of all.slice(BACKUP_RETENTION)) await rm(old.path, { force: true });
+    // Daily backups have their own quota, so a burst of manual or pre-import ones cannot push the daily history out.
+    for (const group of [all.filter((f) => f.kind === "Automatic"), all.filter((f) => f.kind !== "Automatic")]) {
+      for (const old of group.slice(BACKUP_RETENTION)) await rm(old.path, { force: true });
+    }
     await prisma.activityLog.create({ data: { userId: actor?.id ?? null, action: "Backup created", module: "Backup", reference: fileName, metadata: kind } });
     return strip(all.find((f) => f.fileName === fileName)!);
   });
